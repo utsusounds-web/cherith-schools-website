@@ -1,0 +1,36 @@
+{% extends "family/layout.html" %}
+{% block title %}Classes &amp; meetings · {{ site.name }}{% endblock %}
+{% block family %}
+<div class="familyhead">
+  <div><h1>Classes &amp; meetings</h1><p class="lead">Virtual lessons, parent meetings and school broadcasts you are invited to.</p></div>
+  <a class="btn ghostdark inline" href="{{ url_for('family_history') }}">Past sessions</a>
+</div>
+
+{% if sessions %}
+<div class="sessionlist">
+  {% for x in sessions %}<a class="sessioncard" href="{{ url_for('family_session', sid=x.id) }}">
+    <span class="sessionkind">{{ session_label(x) }}</span>
+    <strong>{{ x.title }}</strong>
+    <span class="meta">{{ x.starts_at|comm_dt if x.starts_at else 'Any time' }} · {{ x.duration_min }} minutes</span>
+    <span class="meta">Host: {{ x.host_name }}{% if x.viewers %} · {{ x.viewers }} watching{% endif %}</span>
+    <span class="sessionfoot">
+      {% if x.status == 'live' %}<span class="pill live"><span class="dotlive"></span> Live now</span><span class="btn small inline">Join</span>
+      {% else %}<span class="pill scheduled">Scheduled</span><span class="btn ghostdark small inline">Details</span>{% endif %}
+    </span>
+  </a>{% endfor %}
+</div>
+{% else %}
+<div class="card empty"><p>No classes or meetings are scheduled for your family right now.</p>
+  <p class="meta">Teachers schedule virtual classes from the staff admin. You will see them here and in the notices from your child’s teacher.</p></div>
+{% endif %}
+
+<section class="card">
+  <h2>Before you join</h2>
+  <ul class="list">
+    <li>Use a quiet place and check your camera and microphone before the lesson.</li>
+    <li>Pupils join muted. Raise a hand in the room if you want to speak.</li>
+    <li>Do not share the room link or screenshots of other pupils.</li>
+    <li>Lessons are not recorded automatically. If a lesson is recorded, the school will tell you first.</li>
+  </ul>
+</section>
+{% endblock %}

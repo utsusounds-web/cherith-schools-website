@@ -1,0 +1,12 @@
+# Private data, keys and backups never belong in git or release archives
+data/
+*.sqlite3
+*.zip
+school.env
+.env
+
+# Python bytecode and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/

@@ -1,0 +1,23 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}New virtual class · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Schedule a virtual class</h1>
+<p class="lead">The class teachers and every family in the class are invited automatically. Materials you upload for the class appear with it.</p>
+{% include "admin/_comm_tabs.html" %}
+<form method="post" class="card formbox wideform">{{ csrf_field() }}
+  <div class="field"><label for="class_id">Class <span class="req">*</span></label>
+    <select id="class_id" name="class_id" required><option value="">Choose a class…</option>
+      {% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if selected == c.id }}>{{ c.name }}</option>{% endfor %}</select>
+    {% if not classes %}<div class="help">You have no assigned classes. Ask an administrator to add you to a class first.</div>{% endif %}</div>
+  <div class="field"><label for="title">Lesson name</label>
+    <input id="title" name="title" maxlength="120" placeholder="e.g. Mathematics — fractions"></div>
+  <div class="field"><label for="description">Lesson notes (optional)</label>
+    <textarea id="description" name="description" maxlength="2000" rows="4" placeholder="What will the class cover?"></textarea></div>
+  <div class="twofields">
+    <div class="field"><label for="starts_at">Starts</label><input id="starts_at" name="starts_at" type="datetime-local" value="{{ default_start }}"></div>
+    <div class="field"><label for="duration">Length (minutes)</label><input id="duration" name="duration" type="number" min="15" max="240" value="60"></div>
+  </div>
+  <p class="meta">The waiting room setting comes from <a href="{{ url_for('comm_settings') }}">Media settings</a>. Recording is off unless the school arranges it and tells the class.</p>
+  <div class="stickybar"><button class="btn">Schedule class</button><a class="btn ghostdark" href="{{ url_for('comm_classes') }}">Cancel</a></div>
+</form>
+{% endblock %}

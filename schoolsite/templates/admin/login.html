@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block body %}<main class="center"><div class="loginbox">
+{% if site.logo_url %}<img class="biglogo" src="{{ site.logo_url }}" alt="">{% endif %}
+<h1>{{ site.name }}</h1><p class="lead">Admin login</p>
+{% for cat, m in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}">{{ m }}</div>{% endfor %}
+<form method="post">{{ csrf_field() }}
+  <div class="field"><label for="u">Username</label><input id="u" type="text" name="username" required autocomplete="username" autocapitalize="none"></div>
+  <div class="field"><label for="p">Password</label><input id="p" type="password" name="password" required autocomplete="current-password"></div>
+  <button class="btn">Log in</button>
+</form><p class="small"><a href="{{ url_for('home') }}">← Back to the website</a></p></div></main>{% endblock %}

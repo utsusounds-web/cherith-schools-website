@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="thanks">
+  <div class="check-mark" aria-hidden="true">✓</div>
+  <h2>{{ heading }}</h2>
+  {% if ref %}<p class="meta" style="margin:0">Your reference number</p><div class="ref">{{ ref }}</div>{% endif %}
+  {% if tracking_code %}<div class="card"><h3>Save your private tracking code</h3><p class="tracking-code">{{ tracking_code }}</p><p>Keep this code private. It is needed with your reference to check progress.</p><a class="btn" href="{{ url_for('track_application') }}">Track application</a></div>{% endif %}
+  {% if next_steps %}<div class="next"><h3>What happens next</h3><p style="margin:0">{{ next_steps }}</p></div>{% endif %}
+  <p><a class="btn" href="{{ url_for('home') }}">Back to the home page</a> <a class="btn ghost" href="{{ again }}">{{ again_label }}</a></p>
+</div>
+{% endblock %}

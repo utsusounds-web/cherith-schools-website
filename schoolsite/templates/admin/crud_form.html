@@ -1,0 +1,10 @@
+{% extends "admin/base_admin.html" %}
+{% from "_forms.html" import fields as render_fields %}
+{% block title %}{{ 'Edit' if editing else 'Add' }} {{ singular|lower }} · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>{{ 'Edit' if editing else 'Add' }} {{ singular|lower }}</h1>
+<form method="post" enctype="multipart/form-data" class="formbox wideform">{{ csrf_field() }}
+  {{ render_fields(fields, values, errors) }}
+  <div class="stickybar"><button class="btn">Save</button><a class="btn ghostdark" href="{{ url_for(slug + '_list') }}">Cancel</a></div>
+</form>
+{% endblock %}

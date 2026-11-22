@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<div class="guestroom">
+  <div class="callhead">
+    <div><span class="eyebrow">Private invitation</span><h1>{{ session.title }}</h1>
+      <p class="meta">Joined as {{ name }} · {{ live_count }} connected</p></div>
+    <form method="post">{{ csrf_field() }}<input type="hidden" name="leave" value="1"><button class="btn ghostdark">Leave</button></form>
+  </div>
+  {% if not request.is_secure and not request.host.startswith(('127.0.0.1', 'localhost', '[::1]')) %}
+  <div class="msg error">This page is not using HTTPS, so the browser will block the camera and microphone. Open the site over HTTPS.</div>
+  {% endif %}
+  {% include "partials/room_stage.html" %}
+  <p class="meta">You joined with a private link. Do not share the link. The session is not recorded.</p>
+</div>
+{% endblock %}

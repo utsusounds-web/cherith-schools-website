@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section magsection"><div class="wrap">
+  <p class="meta"><a href="{{ url_for('magazine') }}">← All magazine issues</a></p>
+  <div class="magissuehead">
+    <div class="magcover large">{% if issue.cover %}<img src="{{ upload_url(issue.cover) }}" alt="Cover of {{ issue.title }}">{% else %}<span class="magyear">{{ issue.year }}</span>{% endif %}</div>
+    <div class="magintrotext">
+      <span class="eyebrow">SS3 · {{ issue.year }}</span>
+      <h1>{{ issue.title }}</h1>
+      {% if issue.intro %}<div class="prose">{{ issue.intro|rich }}</div>{% endif %}
+      <p class="meta">{{ entries|length }} {{ 'pupil' if entries|length == 1 else 'pupils' }} · {{ 'Family sign-in opens the full articles.' if not signed_in else 'You are signed in, so every article is open.' }}</p>
+    </div>
+  </div>
+
+  {% if entries %}
+  <div class="cards magpeople">{% for e in entries %}
+    <article class="card magperson">
+      {% if e.photo %}<img class="magphoto" src="{{ upload_url(e.photo) }}" alt="{{ e.name }}">{% else %}<div class="magphoto magempty">{{ e.name[:1]|upper }}</div>{% endif %}
+      <div class="pad">
+        <div class="magname"><h3>{{ e.name }}</h3>{% if e.position %}<span class="pill magpos">{{ e.position }}</span>{% endif %}</div>
+        <a class="btn ghost small" href="{{ url_for('magazine_article', year=issue.year, eid=e.id) }}">Read full article</a>
+      </div>
+    </article>{% endfor %}
+  </div>
+  {% else %}<p class="lead">No entries have been published for this issue yet.</p>{% endif %}
+</div></section>
+{% endblock %}

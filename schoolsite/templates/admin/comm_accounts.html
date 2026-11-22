@@ -1,0 +1,63 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Family portal accounts · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Family portal accounts</h1>
+<p class="lead">Parent and pupil accounts for messages, meetings, virtual classes and approved media. Temporary passwords are shown once, then stored only as a hash.</p>
+{% include "admin/_comm_tabs.html" %}
+
+{% if passwords %}
+<section class="card secretcard">
+  <div class="cardhead"><h2>Temporary passwords — copy them now</h2><button type="button" class="btn small inline" data-print>Print this list</button></div>
+  <p class="msg success">These passwords will not be shown again. Give each one directly to the family and ask them to change it at first sign-in.</p>
+  <div class="scroll"><table>
+    <tr><th>Username</th><th>Temporary password</th><th>Name</th><th>Pupil</th><th>Type</th></tr>
+    {% for p in passwords %}<tr><td><code>{{ p.username }}</code></td><td><code>{{ p.password }}</code></td><td>{{ p.name }}</td><td>{{ p.child }}</td><td>{{ p.role|capitalize }}</td></tr>{% endfor %}
+  </table></div>
+  <p class="meta">Sign-in address: <code>{{ url_for('family_login', _external=True) }}</code></p>
+</section>
+{% endif %}
+
+<div class="twocol">
+  <section class="card">
+    <h2>Create an account</h2>
+    <form method="post" action="{{ url_for('comm_account_create') }}">{{ csrf_field() }}
+      <div class="field"><label for="student_id">Pupil</label>
+        <select id="student_id" name="student_id" required><option value="">Choose a pupil…</option>
+          {% for s in students %}<option value="{{ s.id }}">{{ s.name }} — {{ s.class_name }} ({{ s.admission_no }})</option>{% endfor %}</select></div>
+      <div class="field"><label for="role">Account type</label>
+        <select id="role" name="role"><option value="parent">Parent or guardian</option><option value="student">Pupil</option></select>
+        <div class="help">Parents see messages, meetings and family media. Pupil accounts can join approved classes and see class materials.</div></div>
+      <button class="btn inline">Create account</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Create accounts for everyone</h2>
+    <p>Creates a parent and a pupil account for every active pupil who does not already have one. This can produce a long password list, so do it when you can hand the details out.</p>
+    <form method="post" action="{{ url_for('comm_account_create_all') }}" data-confirm="Create missing family accounts for every active pupil?">{{ csrf_field() }}<button class="btn ghostdark inline">Create missing accounts</button></form>
+    <p class="meta">Class groups are updated automatically when an account is created.</p>
+  </section>
+</div>
+
+<section class="card">
+  <div class="cardhead"><h2>Accounts <span class="badge">{{ rows_count }}</span></h2><a href="{{ url_for('comm_settings') }}">Media settings</a></div>
+  {% if rows %}<div class="scroll"><table>
+    <tr><th>Username</th><th>Name</th><th>Type</th><th>Pupil</th><th>Class</th><th>Status</th><th>Last sign-in</th><th></th></tr>
+    {% for a in rows %}<tr>
+      <td><code>{{ a.username }}</code></td>
+      <td>{{ a.display_name }}</td>
+      <td>{{ a.role|capitalize }}</td>
+      <td>{{ a.child }}{% if a.admission_no %} <span class="meta">({{ a.admission_no }})</span>{% endif %}</td>
+      <td>{{ a.class_name }}</td>
+      <td><span class="pill {{ 'live' if a.active else 'ended' }}">{{ 'Active' if a.active else 'Off' }}</span></td>
+      <td>{{ a.last_login|comm_dt if a.last_login else 'Never' }}</td>
+      <td class="actions">
+        <form method="post" action="{{ url_for('comm_account_reset', aid=a.id) }}" data-confirm="Reset this password? The family will need the new temporary password.">{{ csrf_field() }}<button class="link">Reset password</button></form>
+        <form method="post" action="{{ url_for('comm_account_toggle', aid=a.id) }}">{{ csrf_field() }}<button class="link">{{ 'Switch off' if a.active else 'Switch on' }}</button></form>
+      </td>
+    </tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No family accounts yet. Create one above, or import pupils and create accounts for everyone.</p>{% endif %}
+</section>
+
+<p class="meta">Accounts follow the pupil record. If a pupil is removed, the portal account stops working. Message history is kept for the school’s records.</p>
+{% endblock %}

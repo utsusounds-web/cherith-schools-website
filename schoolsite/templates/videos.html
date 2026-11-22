@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block mainclass %}wide{% endblock %}
+{% block content %}
+{% if s.videos_intro %}<div class="prose intro">{{ s.videos_intro|rich }}</div>{% endif %}
+{% if videos %}<div class="videos">
+{% for v in videos %}
+  <article class="video">
+    <div class="vframe">
+      {% if v.kind == 'upload' %}
+      <video controls preload="metadata" playsinline src="{{ upload_url(v.source) }}"></video>
+      {% else %}
+      <iframe src="{{ v.source }}" title="{{ v.title }}" loading="lazy"
+              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      {% endif %}
+    </div>
+    <h2>{{ v.title }}</h2>
+    {% if v.description %}<p>{{ v.description }}</p>{% endif %}
+  </article>
+{% endfor %}</div>
+{% else %}<p>Videos will appear here as they are added.</p>{% endif %}
+{% endblock %}

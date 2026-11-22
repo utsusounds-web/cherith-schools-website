@@ -1,0 +1,20 @@
+{% extends "family/layout.html" %}
+{% block title %}Messages · {{ site.name }}{% endblock %}
+{% block family %}
+<div class="familyhead">
+  <div><h1>Messages</h1><p class="lead">Conversations with your child’s teachers and the school office.</p></div>
+  <a class="btn inline" href="{{ url_for('family_compose') }}">+ New message</a>
+</div>
+
+{% if cards %}
+<div class="minilist cards">
+  {% for c in cards %}<a class="minirow" href="{{ url_for('family_thread', tid=c.row.id) }}">
+    <span class="avatar">{{ c.label[:1]|upper }}</span>
+    <span class="minimain"><strong>{{ c.label }}</strong><small>{{ c.last.sender }}: {{ c.last.text }}</small></span>
+    <span class="miniend">{% if c.unread %}<span class="badge">{{ c.unread }}</span>{% endif %}<time>{{ c.last.at|comm_dt }}</time></span>
+  </a>{% endfor %}
+</div>
+{% else %}
+<div class="card empty"><p>No conversations yet.</p><a class="btn inline" href="{{ url_for('family_compose') }}">Write to a teacher</a></div>
+{% endif %}
+{% endblock %}

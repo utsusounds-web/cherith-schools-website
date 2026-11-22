@@ -1,0 +1,52 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ row.title }} · Media · {{ site.name }}{% endblock %}
+{% block admin %}
+<div class="callhead">
+  <div><a class="backlink" href="{{ url_for('comm_media_page') }}">← Media library</a>
+    <h1>{{ row.title }}</h1>
+    <p class="meta">{{ row.kind|capitalize }} · {{ row.size|comm_size }} · uploaded {{ row.created|comm_dt }}
+      {% if row.archived %}<span class="pill archived">Archived</span>{% endif %}</p></div>
+  <div class="actions">
+    <a class="btn inline" href="{{ url_for('media_file', mid=row.id, download=1) }}">Download</a>
+    <a class="btn ghostdark inline" href="{{ url_for('media_file', mid=row.id) }}" target="_blank" rel="noopener">Open file</a>
+  </div>
+</div>
+
+<div class="mediadetail">
+  <section class="card previewbox">
+    {% if row.kind == 'photo' %}
+      <img src="{{ url_for('media_file', mid=row.id) }}" alt="{{ row.title }}">
+    {% elif row.kind == 'video' %}
+      <video controls preload="metadata" src="{{ url_for('media_file', mid=row.id) }}"></video>
+    {% elif row.kind == 'audio' %}
+      <div class="audiofile"><span class="fileicon big">♪</span><audio controls preload="metadata" src="{{ url_for('media_file', mid=row.id) }}"></audio></div>
+    {% else %}
+      <div class="docfile"><span class="fileicon big">▤</span><p>{{ row.mime or 'Document' }}</p><a class="btn inline" href="{{ url_for('media_file', mid=row.id, download=1) }}">Download document</a></div>
+    {% endif %}
+  </section>
+  <aside class="card">
+    <h2>Details</h2>
+    {% if row.description %}<p>{{ row.description }}</p>{% endif %}
+    <dl class="deflist">
+      <dt>Type</dt><dd>{{ row.kind|capitalize }} ({{ row.mime or 'unknown' }})</dd>
+      <dt>Size</dt><dd>{{ row.size|comm_size }}</dd>
+      <dt>Folder</dt><dd>{{ row.folder_name or 'No folder' }}</dd>
+      <dt>Class</dt><dd>{{ row.class_name or 'All classes' }}</dd>
+      <dt>Event date</dt><dd>{{ row.event_date or '—' }}</dd>
+      <dt>Who can see it</dt><dd>{{ {'staff':'Staff only','class':'The class and its families','family':'All family accounts'}.get(row.visibility, row.visibility) }}</dd>
+      <dt>Uploaded by</dt><dd>{{ row.uploaded_by_kind|capitalize }} #{{ row.uploaded_by_id }}</dd>
+    </dl>
+    {% if can('owner') or (row.uploaded_by_kind == 'staff' and row.uploaded_by_id == comm_me_id()) %}
+    <div class="actions">
+      <form method="post" action="{{ url_for('comm_media_archive', mid=row.id) }}">{{ csrf_field() }}
+        <input type="hidden" name="back" value="{{ url_for('comm_media_detail', mid=row.id) }}">
+        <button class="btn ghostdark inline">{{ 'Restore to library' if row.archived else 'Archive' }}</button></form>
+      <form method="post" action="{{ url_for('comm_media_delete', mid=row.id) }}" data-confirm="Delete this file permanently? This cannot be undone.">{{ csrf_field() }}
+        <button class="btn danger inline">Delete</button></form>
+    </div>
+    {% else %}<p class="meta">Only the uploader or the school owner can archive or delete this file.</p>{% endif %}
+  </aside>
+</div>
+
+<p class="meta">The download link is checked on every request. Copying the address to someone without access will not work.</p>
+{% endblock %}

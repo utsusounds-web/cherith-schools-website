@@ -1,0 +1,11 @@
+{% extends "admin/base_admin.html" %}
+{% from "_forms.html" import fields as render_fields %}
+{% block title %}{{ 'Edit' if editing else 'New' }} magazine issue · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>{{ 'Edit' if editing else 'New' }} magazine issue</h1>
+<p class="lead">The year names the issue and keeps one issue per year. The cover and introduction appear on the public magazine page.</p>
+<form method="post" enctype="multipart/form-data" class="formbox wideform">{{ csrf_field() }}
+  {{ render_fields(fields, values, errors) }}
+  <div class="stickybar"><button class="btn">Save issue</button><a class="btn ghostdark" href="{{ url_for('magazine_admin') }}">Cancel</a></div>
+</form>
+{% endblock %}

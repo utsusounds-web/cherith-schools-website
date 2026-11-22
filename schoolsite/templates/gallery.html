@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block mainclass %}wide{% endblock %}
+{% block content %}
+{% if s.gallery_intro %}<div class="prose intro">{{ s.gallery_intro|rich }}</div>{% endif %}
+{% if albums %}<p class="filters"><a class="chip {{ 'on' if not album }}" href="{{ url_for('gallery_page') }}">All</a>{% for a in albums %}<a class="chip {{ 'on' if a == album }}" href="{{ url_for('gallery_page', album=a) }}">{{ a }}</a>{% endfor %}</p>{% endif %}
+<div class="photos">{% for g in photos %}<figure>
+  <button type="button" class="photobtn" data-lightbox data-src="{{ upload_url(g.filename) }}" data-caption="{{ g.title or '' }}" aria-label="Open photo{{ ': ' ~ g.title if g.title else '' }}">
+    <img src="{{ upload_url(g.filename) }}" alt="{{ g.title or site.name ~ ' photo' }}" loading="lazy"></button>
+  {% if g.title %}<figcaption>{{ g.title }}</figcaption>{% endif %}</figure>
+{% else %}<p>Photos will appear here.</p>{% endfor %}</div>
+{% endblock %}

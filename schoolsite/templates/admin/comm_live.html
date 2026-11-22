@@ -1,0 +1,39 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Live events · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Live events</h1>
+<p class="lead">School assemblies, parent meetings, graduation and events broadcast to the school. Viewers watch and cannot interrupt the presenters.</p>
+{% include "admin/_comm_tabs.html" %}
+
+{% if can_host %}
+<div class="actions topactions"><a class="btn inline" href="{{ url_for('comm_live_new') }}">+ Schedule a live event</a></div>
+{% else %}
+<p class="meta">Only owners and admissions staff can schedule a broadcast. You can watch events below.</p>
+{% endif %}
+
+<section class="card">
+  {% if sessions %}<div class="scroll"><table>
+    <tr><th>Event</th><th>Starts</th><th>Status</th><th>Watching</th><th>Access</th><th></th></tr>
+    {% for x in sessions %}<tr class="{{ 'dim' if x.status in ('ended','cancelled') }}">
+      <td><strong>{{ x.title }}</strong>{% if x.description %}<br><span class="meta">{{ x.description[:120] }}</span>{% endif %}</td>
+      <td>{{ x.starts_at|comm_dt if x.starts_at else 'Any time' }}</td>
+      <td><span class="pill {{ x.status }}">{{ x.status|capitalize }}</span></td>
+      <td>{{ x.viewers }}</td>
+      <td>{{ 'Whole school' if x.access == 'school' else 'Invited' }}</td>
+      <td class="actions"><a href="{{ url_for('comm_session', sid=x.id) }}">Manage</a>
+        {% if x.status == 'live' %}<a href="{{ url_for('comm_session_join', sid=x.id) }}">Open broadcast</a>{% endif %}</td>
+    </tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No live events yet.{% if can_host %} <a href="{{ url_for('comm_live_new') }}">Schedule the first broadcast</a>.{% endif %}</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Broadcast rules</h2>
+  <ul class="list">
+    <li>Only approved presenters can speak, turn on a camera or share a screen. Everyone else joins as a viewer with microphone and camera off.</li>
+    <li>Only owners and admissions staff can schedule an event. The host can add presenters from the event page.</li>
+    <li>Viewers can use the chat if the host allows it, but cannot take over the broadcast.</li>
+    <li>Events are not recorded automatically. If an event is recorded, tell everyone first and keep the recording in the Media Library with the right access.</li>
+  </ul>
+</section>
+{% endblock %}

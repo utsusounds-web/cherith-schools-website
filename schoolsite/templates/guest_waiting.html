@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block head %}<meta http-equiv="refresh" content="20"><meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<div class="authwrap">
+  <div class="authcard">
+    <span class="eyebrow">Private invitation</span>
+    <h1>{{ session.title }}</h1>
+    <p class="lead">{{ label }} has not started yet.</p>
+    <p class="meta">You are waiting as <strong>{{ name }}</strong>. Host {{ session.host_name }} will open the room{% if session.starts_at %} at {{ session.starts_at|comm_dt }}{% endif %}.</p>
+    <p class="meta">This page checks again every 20 seconds. Keep it open.</p>
+    <form method="post">{{ csrf_field() }}<input type="hidden" name="leave" value="1"><button class="btn ghostdark">Leave</button></form>
+  </div>
+</div>
+{% endblock %}

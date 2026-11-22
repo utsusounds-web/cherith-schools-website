@@ -1,0 +1,32 @@
+{% extends "family/layout.html" %}
+{% block title %}Media · {{ site.name }}{% endblock %}
+{% block family %}
+<div class="familyhead"><div><h1>Media library</h1><p class="lead">Photos, recordings, documents and class materials shared with your family.</p></div></div>
+
+<nav class="filterpills" aria-label="Media type">
+  <a href="{{ url_for('family_media') }}" class="{{ 'on' if not kind }}">All</a>
+  <a href="{{ url_for('family_media', kind='photo') }}" class="{{ 'on' if kind == 'photo' }}">Photos</a>
+  <a href="{{ url_for('family_media', kind='video') }}" class="{{ 'on' if kind == 'video' }}">Videos</a>
+  <a href="{{ url_for('family_media', kind='audio') }}" class="{{ 'on' if kind == 'audio' }}">Audio</a>
+  <a href="{{ url_for('family_media', kind='document') }}" class="{{ 'on' if kind == 'document' }}">Documents</a>
+</nav>
+
+{% if rows %}
+<div class="mediagrid">
+  {% for m in rows %}<div class="mediacard">
+    <a class="media-thumb" href="{{ url_for('media_file', mid=m.id) }}" target="_blank" rel="noopener">
+      {% if m.thumb %}<img src="{{ url_for('media_file', mid=m.id, thumb=1) }}" alt="" loading="lazy">
+      {% else %}<span class="fileicon big">{{ {'photo':'▧','video':'▶','audio':'♪','document':'▤'}.get(m.kind, '▤') }}</span>{% endif %}
+    </a>
+    <span class="media-name">{{ m.title }}</span>
+    {% if m.description %}<span class="meta">{{ m.description[:90] }}</span>{% endif %}
+    <span class="meta">{{ m.kind|capitalize }} · {{ m.size|comm_size }}{% if m.class_name %} · {{ m.class_name }}{% endif %} · {{ m.created|comm_dt }}</span>
+    <span class="actions"><a href="{{ url_for('media_file', mid=m.id) }}" target="_blank" rel="noopener">Open</a>
+      <a href="{{ url_for('media_file', mid=m.id, download=1) }}">Download</a></span>
+  </div>{% endfor %}
+</div>
+{% else %}
+<div class="card empty"><p>No media shared with your family yet.</p>
+  <p class="meta">Class materials, photos and recordings approved for families appear here.</p></div>
+{% endif %}
+{% endblock %}

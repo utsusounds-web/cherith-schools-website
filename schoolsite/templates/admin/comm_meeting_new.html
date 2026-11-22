@@ -1,0 +1,19 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}New meeting · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Schedule a meeting</h1>
+<p class="lead">A private meeting room for staff and invited families. Invitations are added on the next page.</p>
+{% include "admin/_comm_tabs.html" %}
+<form method="post" class="card formbox wideform">{{ csrf_field() }}
+  <div class="field"><label for="title">Meeting name <span class="req">*</span></label>
+    <input id="title" name="title" required maxlength="120" placeholder="JSS 2 parent meeting"></div>
+  <div class="field"><label for="description">Agenda or notes (optional)</label>
+    <textarea id="description" name="description" maxlength="2000" rows="4" placeholder="What will be discussed?"></textarea></div>
+  <div class="twofields">
+    <div class="field"><label for="starts_at">Starts</label><input id="starts_at" name="starts_at" type="datetime-local" value="{{ default_start }}"></div>
+    <div class="field"><label for="duration">Length (minutes)</label><input id="duration" name="duration" type="number" min="15" max="240" value="45"></div>
+  </div>
+  <label class="check"><input type="checkbox" name="waiting" value="1" checked> Waiting room: people wait until the host opens the meeting</label>
+  <div class="stickybar"><button class="btn">Schedule meeting</button><a class="btn ghostdark" href="{{ url_for('comm_calls') }}">Cancel</a></div>
+</form>
+{% endblock %}

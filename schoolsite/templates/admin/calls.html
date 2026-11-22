@@ -1,0 +1,54 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Calls · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Parent and staff calls</h1>
+<p class="lead">A private video room for one meeting. Send the invitation link directly to the parent or colleague; anyone with the link can join while the room is open.</p>
+<p class="meta">You see the rooms you created. Owners see every room.</p>
+
+{% if not request.is_secure and not request.host.startswith(('127.0.0.1', 'localhost', '[::1]')) %}
+<p class="msg error">This page is not using HTTPS. Invitation links will open over HTTP, and browsers will block the camera and microphone. Put the site behind HTTPS before sending a link to a family.</p>
+{% endif %}
+
+{% if invite %}
+<div class="card invitecard">
+  <h2>Invitation link</h2>
+  <p>Send this to the other person now. It is not shown again, but you can create a new link at any time.</p>
+  <div class="copyrow"><input id="invite-link" value="{{ invite }}" readonly aria-label="Invitation link"><button type="button" class="btn small inline" data-copy="#invite-link">Copy</button></div>
+  <p class="meta">Rooms are hosted on {{ video_domain }}. Camera and microphone need HTTPS in a real browser (localhost is fine for testing).</p>
+</div>
+{% endif %}
+
+<div class="twocol">
+<section class="card"><h2>Create a room</h2>
+<form method="post" action="{{ url_for('calls_admin') }}">{{ csrf_field() }}
+  <div class="field"><label for="ct">Meeting name</label><input id="ct" name="title" required maxlength="100" placeholder="JSS 2 parent meeting"></div>
+  <div class="field"><label for="ca">Who is it for?</label><select id="ca" name="audience"><option value="parent">Parent or guardian</option><option value="staff">Staff member</option></select></div>
+  <div class="field"><label for="ch">Link works for</label><select id="ch" name="hours"><option value="1">1 hour</option><option value="24" selected>24 hours</option><option value="72">3 days</option><option value="168">7 days</option></select></div>
+  <button class="btn inline">Create room and get link</button>
+</form></section>
+<section class="card"><h2>How it works</h2>
+<p><strong>1. Create a room</strong> and copy the private link.</p>
+<p><strong>2. Send it directly</strong> by WhatsApp or to the parent’s email. Never post it in a group or on social media.</p>
+<p><strong>3. Join from the list</strong> when it is time. The other person opens the link; the browser asks for camera and microphone.</p>
+<p><strong>4. Close the room</strong> afterwards. If a link is shared by mistake, use <em>New link</em> to cancel it.</p>
+<p class="meta">The school does not record calls. Rooms are hosted on {{ video_domain }}. Anyone with the link can join while it is open, so send it only to the right person.</p>
+</section></div>
+
+<h2>Rooms</h2>
+<div class="scroll"><table>
+  <tr><th>Meeting</th><th>For</th><th>Created by</th><th>Link ends</th><th>Status</th><th></th></tr>
+  {% for r in rooms %}<tr class="{{ 'dim' if not r.open }}">
+    <td><strong>{{ r.title }}</strong></td>
+    <td>{{ 'Parent' if r.audience == 'parent' else 'Staff' }}</td>
+    <td>{{ r.host }}</td>
+    <td>{{ r.expires_text }}</td>
+    <td>{{ r.status }}</td>
+    <td class="actions">
+      {% if r.open %}<a href="{{ url_for('call_staff_join', cid=r.id) }}">Join</a>
+      <form method="post" action="{{ url_for('call_link', cid=r.id) }}" data-confirm="Create a new link? The old link will stop working.">{{ csrf_field() }}<button class="link">New link</button></form>
+      <form method="post" action="{{ url_for('call_close', cid=r.id) }}" data-confirm="Close this room now?">{{ csrf_field() }}<button class="link">Close</button></form>
+      {% else %}<span class="meta">Ended</span>{% endif %}
+    </td>
+  </tr>{% else %}<tr><td colspan="6">No rooms yet. Create one above.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

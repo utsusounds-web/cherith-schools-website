@@ -1,0 +1,24 @@
+{% extends "family/layout.html" %}
+{% block title %}History · {{ site.name }}{% endblock %}
+{% block family %}
+<div class="familyhead"><div><h1>Communication history</h1><p class="lead">Your family’s calls, meetings and classes, with dates and outcomes.</p></div></div>
+
+<section class="card">
+  <h2>Calls, meetings and classes</h2>
+  {% if items %}<div class="scroll"><table>
+    <tr><th>What</th><th>Name</th><th>When</th><th>Length</th><th>Outcome</th><th></th></tr>
+    {% for x in items %}<tr><td>{{ x.label }}</td><td><strong>{{ x.title }}</strong></td><td>{{ x.when }}</td>
+      <td>{{ x.length }}</td><td><span class="pill {{ 'missed' if x.outcome == 'Missed' else '' }}">{{ x.outcome }}</span></td>
+      <td>{% if x.kind == 'call' %}<a href="{{ url_for('family_call', sid=x.id) }}">View</a>{% else %}<a href="{{ url_for('family_session', sid=x.id) }}">View</a>{% endif %}</td></tr>{% endfor %}
+  </table></div>{% else %}<p class="empty">No calls or sessions yet.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Conversations</h2>
+  {% if threads %}<div class="minilist">{% for t in threads %}
+    <a class="minirow" href="{{ url_for('family_thread', tid=t.row.id) }}"><span class="avatar">{{ t.label[:1]|upper }}</span>
+      <span class="minimain"><strong>{{ t.label }}</strong><small>{{ t.count }} message{{ '' if t.count == 1 else 's' }} · {{ t.last.sender }}: {{ t.last.text }}</small></span>
+      <span class="meta">{{ t.row.last_at|comm_dt }}</span></a>{% endfor %}
+  </div>{% else %}<p class="empty">No conversations yet.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Timetable · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Class timetable</h1>
+<p class="lead">{% if can('owner') %}Choose a subject in each slot, then save the whole week at once.{% else %}The timetable for your classes.{% endif %} The week runs Monday to Friday; the number of periods is set under <a href="{{ url_for('settings_group', group='records') }}">Assessment and reports</a>.</p>
+
+{% if not classes %}
+<div class="msg error">No classes are available for your account yet. {% if can('owner') %}Create one under <a href="{{ url_for('records_classes_list') }}">Classes and subjects</a>.{% endif %}</div>
+{% else %}
+<form method="get" class="card filter-grid">
+  <div class="field"><label for="class_id">Class</label><select id="class_id" name="class_id">{% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if c.id == selected.id }}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div><button class="btn inline">Show</button> <a class="btn inline outline" href="{{ url_for('records_timetable_print', class_id=selected.id) }}" target="_blank" rel="noopener">Print</a></div>
+</form>
+
+{% if not subjects %}
+<div class="msg error">No subjects are assigned to {{ selected.name }} yet. {% if can('owner') %}Add them under <a href="{{ url_for('records_assignments_list') }}">Class subjects</a>.{% endif %}</div>
+{% else %}
+{% if can('owner') %}<form method="post" action="{{ url_for('records_timetable_save') }}">{{ csrf_field() }}<input type="hidden" name="class_id" value="{{ selected.id }}">{% endif %}
+  <div class="scroll"><table class="timetable">
+    <tr><th>Period</th>{% for d, label in days %}<th>{{ label }}</th>{% endfor %}</tr>
+    {% for p in periods %}<tr><th>{{ p }}</th>
+      {% for d, label in days %}<td>
+        {% if can('owner') %}
+        <select name="slot_{{ d }}_{{ p }}" aria-label="{{ label }} period {{ p }}">
+          <option value="">Free</option>
+          {% for subject in subjects %}<option value="{{ subject.id }}" {{ 'selected' if grid.get((d, p)) == subject.id }}>{{ subject.name }}{% if subject.teacher %} · {{ subject.teacher }}{% endif %}</option>{% endfor %}
+        </select>
+        {% else %}
+        {% set chosen = grid.get((d, p)) %}
+        {% for subject in subjects if subject.id == chosen %}<strong>{{ subject.name }}</strong>{% if subject.teacher %}<br><span class="meta">{{ subject.teacher }}</span>{% endif %}{% else %}<span class="meta">Free</span>{% endfor %}
+        {% endif %}
+      </td>{% endfor %}
+    </tr>{% endfor %}
+  </table></div>
+  {% if can('owner') %}<p style="margin-top:16px"><button class="btn">Save timetable</button></p>
+  <p class="meta">A teacher cannot be in two classes at once. After saving, you will be warned if any teacher is double-booked.</p></form>{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

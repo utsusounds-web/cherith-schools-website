@@ -1,0 +1,42 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ label }} · Messages · {{ site.name }}{% endblock %}
+{% block admin %}
+<div class="chathead">
+  <a href="{{ url_for('comm_messages') }}" class="backlink">← Messages</a>
+  <div class="chat-title"><span class="avatar big">{{ label[:1]|upper }}</span><div><h1>{{ label }}</h1>
+    <p class="meta">{% if thread.kind == 'class' %}Class group{% elif thread.kind == 'group' %}Group conversation{% else %}Private conversation{% endif %} ·
+      {% for m in members %}{{ m.name }}{% if m.account_role %} ({{ m.account_role }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p></div></div>
+  <form method="post" action="{{ url_for('comm_thread_archive', tid=thread.id) }}" data-confirm="Archive this conversation? It will leave your inbox but the history is kept.">{{ csrf_field() }}<button class="link">Archive</button></form>
+</div>
+
+<section class="card chat" data-thread="{{ thread.id }}" data-poll="{{ url_for('comm_thread_poll', tid=thread.id) }}" data-me="staff:{{ mid }}">
+  <div class="chatlog" id="chatlog">
+    {% for m in msgs %}
+    <div class="chatmsg {{ 'me' if m.sender_kind == kind and m.sender_id == mid }}" data-msg-id="{{ m.id }}">
+      <span class="avatar">{{ m.sender_name[:1]|upper }}</span>
+      <div class="bubble">
+        <span class="who">{{ m.sender_name }}{% if m.sender_kind == 'staff' %} · staff{% endif %}<time>{{ m.created|comm_dt }}</time></span>
+        {% if m.body %}<p>{{ m.body }}</p>{% endif %}
+        {% if m.media_id %}
+          <a class="attachment" href="{{ url_for('media_file', mid=m.media_id) }}" target="_blank" rel="noopener">
+            <span class="fileicon">{{ {'photo':'▧','video':'▶','audio':'♪','document':'▤'}.get(m.media_kind, '▤') }}</span>
+            <span>{{ m.media_title }}<small>{{ m.media_size|comm_size }} · open</small></span>
+          </a>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <p class="empty">No messages yet. Say hello below.</p>
+    {% endfor %}
+  </div>
+  <form method="post" enctype="multipart/form-data" class="composer">{{ csrf_field() }}
+    <label class="sr-only" for="msgbody">Message</label>
+    <textarea id="msgbody" name="body" rows="2" maxlength="4000" placeholder="Write a message…" required></textarea>
+    <div class="composerbar">
+      <label class="filepick">Attach <input type="file" name="attachment"></label>
+      <button class="btn inline">Send</button>
+    </div>
+  </form>
+</section>
+<p class="meta">Messages are visible only to the people listed above. Attachments are added to the Media Library with the same access.</p>
+{% endblock %}

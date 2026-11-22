@@ -1,0 +1,63 @@
+<main class="report-sheet">
+  <header class="report-head">
+    {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+    <div>
+      <h1>{{ site.name }}</h1>
+      {% if s.motto %}<p class="report-motto">{{ s.motto }}</p>{% endif %}
+      <p class="report-contact">{% if s.address %}{{ s.address }}{% endif %}{% if s.phone %} · {{ s.phone }}{% endif %}{% if s.email %} · {{ s.email }}{% endif %}</p>
+    </div>
+  </header>
+
+  <div class="report-title">
+    <h2>{{ s.report_title or 'Termly report card' }}</h2>
+    <p>{{ term.session }} · {{ term.name }}{% if term.start_date or term.end_date %} · {{ term.start_date or '' }}{% if term.end_date %} to {{ term.end_date }}{% endif %}{% endif %}</p>
+    {% if not term.published %}<p class="draft-stamp">DRAFT — not published</p>{% endif %}
+  </div>
+
+  <section class="report-student">
+    <div><span>Pupil</span><strong>{{ student.name }}</strong></div>
+    <div><span>Admission number</span><strong>{{ student.admission_no }}</strong></div>
+    <div><span>Class</span><strong>{{ student.class_name }}</strong></div>
+    <div><span>Gender</span><strong>{{ student.gender or '—' }}</strong></div>
+  </section>
+
+  <table class="report-table">
+    <thead><tr>
+      <th>Subject</th>
+      {% if s.report_show_breakdown == '1' %}{% for c in data.components %}<th>{{ c.name }}<br><small>{{ c.max_score|round(2)|string|replace('.0','') }}</small></th>{% endfor %}{% endif %}
+      <th>Total</th><th>Grade</th><th>Remark</th>{% if s.report_show_subject_position == '1' %}<th>Position</th>{% endif %}
+    </tr></thead>
+    <tbody>
+      {% for row in report.subjects %}<tr class="{{ '' if row.entered else 'dim' }}">
+        <td><strong>{{ row.name }}</strong>{% if row.code %}<br><small>{{ row.code }}</small>{% endif %}</td>
+        {% if s.report_show_breakdown == '1' %}{% for cell in row.components %}<td>{{ cell.score|round(2)|string|replace('.0','') if cell.entered else '—' }}</td>{% endfor %}{% endif %}
+        <td><strong>{{ row.total|round(2)|string|replace('.0','') if row.entered else '—' }}</strong>{% if row.entered %}<small> / {{ row.max_score|round(2)|string|replace('.0','') }}</small>{% endif %}</td>
+        <td>{% if row.grade %}<strong>{{ row.grade.grade }}</strong>{% else %}—{% endif %}</td>
+        <td>{{ row.grade.remark if row.grade else 'Not recorded' }}</td>
+        {% if s.report_show_subject_position == '1' %}<td>{{ row.position or '—' }}</td>{% endif %}
+      </tr>{% else %}<tr><td colspan="9">No subjects have been set up for this class.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+  <section class="report-summary">
+    <div><span>Total score</span><strong>{{ report.total|round(2)|string|replace('.0','') }} / {{ report.obtainable|round(2)|string|replace('.0','') }}</strong></div>
+    <div><span>Average</span><strong>{{ report.percent|round(1) if report.percent is not none else '—' }}{% if report.percent is not none %}%{% endif %}</strong></div>
+    <div><span>Overall grade</span><strong>{% if report.grade %}{{ report.grade.grade }} — {{ report.grade.remark }}{% else %}—{% endif %}</strong></div>
+    {% if s.report_show_position == '1' %}<div><span>Position in class</span><strong>{{ report.position or '—' }}</strong></div>{% endif %}
+    {% if s.report_show_attendance == '1' %}<div><span>Attendance</span><strong>{% if report.attendance.total %}{{ report.attendance.present }} of {{ report.attendance.total }} days{% if report.attendance.late %} ({{ report.attendance.late }} late){% endif %}{% else %}No register entries{% endif %}</strong></div>{% endif %}
+  </section>
+
+  <section class="report-comments">
+    <h3>{{ s.report_teacher_label or 'Class teacher' }}’s comment</h3>
+    <p>{{ report.notes.teacher_comment or '—' }}</p>
+    <h3>{{ s.report_head_label or 'Head teacher' }}’s comment</h3>
+    <p>{{ report.notes.head_comment or '—' }}</p>
+  </section>
+
+  {% if s.report_next_term %}<p class="report-next"><strong>Next term begins:</strong> {{ s.report_next_term }}</p>{% endif %}
+  <div class="report-signatures">
+    <div><span></span><p>{{ s.report_teacher_label or 'Class teacher' }}</p></div>
+    <div><span></span><p>{{ s.report_head_label or 'Head teacher' }}</p></div>
+  </div>
+  {% if s.report_footer %}<p class="report-footer">{{ s.report_footer }}</p>{% endif %}
+</main>

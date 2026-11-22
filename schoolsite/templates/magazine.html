@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section magsection"><div class="wrap">
+  {% if issues %}
+  <p class="lead maglead">The leaving class, in their own words. Open an issue to see the pupils and their positions; signed-in families can read each full article.</p>
+  <div class="cards magazines">{% for m in issues %}
+    <a class="card magcard" href="{{ url_for('magazine_issue', year=m.year) }}">
+      <div class="magcover">{% if m.cover %}<img src="{{ upload_url(m.cover) }}" alt="Cover of {{ m.title }}">{% else %}<span class="magyear">{{ m.year }}</span>{% endif %}</div>
+      <div class="pad"><span class="tag">Issue {{ m.year }}</span><h2>{{ m.title }}</h2>
+        <p class="meta">{{ m.entries }} {{ 'leaver' if m.entries == 1 else 'leavers' }}</p></div>
+    </a>{% endfor %}
+  </div>
+  {% else %}<p class="lead maglead">The school magazine will appear here when the next issue is published.</p>{% endif %}
+</div></section>
+{% endblock %}

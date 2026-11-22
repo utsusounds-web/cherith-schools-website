@@ -1,0 +1,75 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Media library · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Media library</h1>
+<p class="lead">Photos, videos, audio, lesson recordings and documents shared with staff, classes or families. Files are stored outside the database and downloads are checked against access rules.</p>
+{% include "admin/_comm_tabs.html" %}
+
+<div class="mediahead">
+  <div class="actions">
+    <a class="btn inline" href="{{ url_for('comm_media_upload') }}">+ Upload a file</a>
+    {% if archived %}<a class="btn ghostdark inline" href="{{ url_for('comm_media_page') }}">Back to library</a>
+    {% else %}<a class="btn ghostdark inline" href="{{ url_for('comm_media_page', archived=1) }}">Archived files</a>{% endif %}
+  </div>
+  <p class="meta">Storage used: <strong>{{ usage }}</strong> · {{ limit }} MB maximum per file</p>
+</div>
+
+<div class="medialayout">
+  <div>
+    <form method="get" class="card filter-grid medialfilter">
+      {% if archived %}<input type="hidden" name="archived" value="1">{% endif %}
+      <div class="field"><label for="q">Search</label><input id="q" name="q" type="search" value="{{ q }}" maxlength="120" placeholder="Title or description"></div>
+      <div class="field"><label for="kind">Type</label><select id="kind" name="kind"><option value="">All types</option>
+        {% for key, text in [('photo','Photos'),('video','Videos'),('audio','Audio'),('document','Documents')] %}<option value="{{ key }}" {{ 'selected' if kind == key }}>{{ text }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="class_id">Class</label><select id="class_id" name="class_id"><option value="">All classes</option>
+        {% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if class_id == c.id }}>{{ c.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="folder">Folder</label><select id="folder" name="folder"><option value="">All folders</option>
+        {% for f in folders %}<option value="{{ f.id }}" {{ 'selected' if folder_id == f.id }}>{{ f.name }} ({{ f.files }})</option>{% endfor %}</select></div>
+      <div><button class="btn inline">Apply</button> <a href="{{ url_for('comm_media_page', archived=1) if archived else url_for('comm_media_page') }}">Clear</a></div>
+    </form>
+
+    {% if rows %}
+    <div class="mediagrid">
+      {% for m in rows %}<a class="mediacard" href="{{ url_for('comm_media_detail', mid=m.id) }}">
+        <span class="media-thumb">
+          {% if m.thumb %}<img src="{{ url_for('media_file', mid=m.id, thumb=1) }}" alt="" loading="lazy">
+          {% else %}<span class="fileicon big">{{ {'photo':'▧','video':'▶','audio':'♪','document':'▤'}.get(m.kind, '▤') }}</span>{% endif %}
+          {% if m.archived %}<span class="archived-tag">Archived</span>{% endif %}
+        </span>
+        <span class="media-name">{{ m.title }}</span>
+        <span class="meta">{{ m.kind|capitalize }} · {{ m.size|comm_size }}{% if m.class_name %} · {{ m.class_name }}{% endif %}</span>
+        <span class="meta">{{ m.created|comm_dt }}{% if m.uses %} · used in {{ m.uses }} message{{ '' if m.uses == 1 else 's' }}{% endif %}</span>
+      </a>{% endfor %}
+    </div>
+    {% else %}
+    <div class="card empty"><p>{% if q or kind or class_id or folder_id %}No files match these filters.{% else %}The library is empty.{% endif %}</p>
+      <a class="btn inline" href="{{ url_for('comm_media_upload') }}">Upload the first file</a></div>
+    {% endif %}
+  </div>
+
+  <aside class="mediaaside">
+    <section class="card">
+      <h2>Folders</h2>
+      <p class="meta">Group files by album, term or event.</p>
+      <ul class="folderlist">
+        <li><a href="{{ url_for('comm_media_page', archived=1) if archived else url_for('comm_media_page') }}" class="{{ 'on' if not folder_id }}">All files</a></li>
+        {% for f in folders %}<li><a href="{{ url_for('comm_media_page', folder=f.id, archived=1) if archived else url_for('comm_media_page', folder=f.id) }}" class="{{ 'on' if folder_id == f.id }}">{{ f.name }} <span class="count">{{ f.files }}</span></a></li>{% endfor %}
+      </ul>
+      <form method="post" action="{{ url_for('comm_folder_new') }}" class="inlineform">{{ csrf_field() }}
+        <label class="sr-only" for="folder-name">New folder name</label>
+        <input id="folder-name" name="name" maxlength="80" placeholder="New folder">
+        <button class="btn small inline">Add</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Access rules</h2>
+      <ul class="list small">
+        <li><strong>Staff only</strong> — internal files.</li>
+        <li><strong>Class</strong> — the class, its teachers and their families.</li>
+        <li><strong>Families</strong> — every family account, for newsletters and school notices.</li>
+      </ul>
+      <p class="meta">Photos are re-encoded and get a thumbnail. Downloads are checked on every request, so a copied link does not bypass access.</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}

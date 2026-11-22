@@ -1,0 +1,51 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}School records · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>{% if me.role == 'owner' %}School records{% else %}My classes{% endif %}</h1>
+<p class="lead">Class registers, continuous assessment and printable report cards. These records are private to staff and are never shown on the public website.</p>
+
+{% if not term %}
+<div class="msg error">No term has been created yet. {% if can('owner') %}<a href="{{ url_for('records_terms_list') }}">Create the first term</a> before entering scores.{% else %}Ask an owner to create and open a term.{% endif %}</div>
+{% endif %}
+
+<div class="stat-tiles">
+  <div class="tile"><strong>{{ summary.classes }}</strong><span>class{{ '' if summary.classes == 1 else 'es' }}</span></div>
+  <div class="tile"><strong>{{ summary.students }}</strong><span>active pupil{{ '' if summary.students == 1 else 's' }}</span></div>
+  <div class="tile"><strong>{{ summary.scores }}</strong><span>marks recorded</span></div>
+  <div class="tile"><strong>{{ term.name if term else '—' }}</strong><span>{{ term.session if term else 'No term yet' }}</span></div>
+</div>
+
+{% if me.role == 'owner' %}
+<div class="twocol">
+  <section class="card"><h2>Set-up checklist</h2>
+    <ul class="checklist">{% for label, ok, link, why in checklist %}<li class="{{ 'done' if ok }}"><a href="{{ link }}">{{ '✓' if ok else '○' }} {{ label }}</a><br><span class="meta">{{ why }}</span></li>{% endfor %}</ul>
+  </section>
+  <section class="card"><h2>Result status</h2>
+    {% if term %}
+    <p><strong>{{ term.session }} · {{ term.name }}</strong><br>
+      {% if term.published %}<span class="tag">Published {{ term.published_at[:10] if term.published_at else '' }}</span>{% else %}<span class="tag draft">Draft</span>{% endif %}</p>
+    <p class="meta">Publishing locks every score and comment for this term. Reopen it if a correction is needed.</p>
+    <p><a class="btn inline" href="{{ url_for('records_reports', term_id=term.id) }}">Open report cards</a></p>
+    {% else %}<p class="meta">Create a term under <a href="{{ url_for('records_terms_list') }}">Terms</a>.</p>{% endif %}
+  </section>
+</div>
+{% else %}
+<section class="card"><h2>My classes and subjects</h2>
+  {% if pairs %}
+  <div class="scroll"><table><tr><th>Class</th><th>Subject</th><th>Actions</th></tr>
+    {% for p in pairs %}<tr><td><strong>{{ p.class_name }}</strong></td><td>{{ p.subject_name }}{% if p.subject_code %} <span class="meta">({{ p.subject_code }})</span>{% endif %}</td>
+      <td class="actions"><a href="{{ url_for('records_scores', term_id=term.id if term else None, pair=p.class_id ~ ':' ~ p.subject_id) }}">Enter scores</a>
+        <a href="{{ url_for('records_register', class_id=p.class_id) }}">Register</a>
+        <a href="{{ url_for('records_reports', term_id=term.id if term else None, class_id=p.class_id) }}">Reports</a></td></tr>
+    {% endfor %}</table></div>
+  {% else %}<p class="meta">You have not been assigned a class and subject yet. Ask an owner to add you under <em>Class subjects</em>.</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="card"><h2>How the records work</h2>
+<p><strong>1. Register.</strong> Mark each pupil present, absent or late. Attendance prints on the report card for the term dates.</p>
+<p><strong>2. Scores.</strong> Enter each component (for example CA 1, CA 2 and Exam). Every score is checked against its maximum.</p>
+<p><strong>3. Reports.</strong> Totals, grades and positions are calculated automatically. Add comments while the term is a draft.</p>
+<p><strong>4. Publish.</strong> An owner publishes only when every expected mark is present. Published scores and comments cannot be changed until the term is reopened.</p>
+</section>
+{% endblock %}

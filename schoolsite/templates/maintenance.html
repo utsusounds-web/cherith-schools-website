@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="center"><div class="maint">
+  {% if site.logo_url %}<img class="biglogo" src="{{ site.logo_url }}" alt="">{% endif %}
+  <h1>{{ site.name }}</h1><p class="lead">{{ text }}</p>
+  {% if s.phone %}<p>Call us on <a href="tel:{{ s.phone }}">{{ s.phone }}</a></p>{% endif %}
+</div></main>
+{% endblock %}

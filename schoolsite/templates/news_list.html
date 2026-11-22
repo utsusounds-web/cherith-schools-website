@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+{% if s.news_intro %}<div class="prose intro">{{ s.news_intro|rich }}</div>{% endif %}
+{% if posts %}<div class="cards">{% for p in posts %}<a class="card post" href="{{ url_for('news_detail', nid=p.id) }}">
+  {% if p.image %}<img src="{{ upload_url(p.image) }}" alt="">{% endif %}
+  <div class="pad"><span class="tag">{{ 'Event' if p.is_event else 'News' }}</span><h3>{{ p.title }}</h3>
+  <p class="meta">{% if p.is_event and p.event_date %}{{ p.event_date }}{% else %}{{ p.created[:10] }}{% endif %}</p>{% if p.summary %}<p>{{ p.summary }}</p>{% endif %}</div></a>
+{% endfor %}</div>{% else %}<p>No news has been published yet. Please check back soon.</p>{% endif %}
+{% endblock %}

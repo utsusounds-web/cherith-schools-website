@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<div class="authwrap">
+  <div class="authcard">
+    <span class="eyebrow">Private invitation</span>
+    <h1>This link is not available</h1>
+    <p class="lead">{{ message }}</p>
+    <p class="meta">Invitation links stop working when a session ends or is cancelled. Ask the school office for a new invitation.</p>
+    <a class="btn inline" href="{{ url_for('home') }}">Go to the school website</a>
+  </div>
+</div>
+{% endblock %}

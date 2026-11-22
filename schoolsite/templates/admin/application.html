@@ -1,0 +1,18 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Application APP-{{ '%04d'|format(a.id|int) }} · {{ site.name }}{% endblock %}
+{% block admin %}
+<p><a href="{{ url_for('inbox') }}">Back to inbox</a></p>
+<h1>APP-{{ '%04d'|format(a.id|int) }} · {{ a.child_name }}</h1>
+<div class="twocol"><section class="card"><h2>Application details</h2><dl>
+<dt>Class</dt><dd>{{ a.class_applying }}</dd><dt>Date of birth</dt><dd>{{ a.date_of_birth }}</dd><dt>Parent or guardian</dt><dd>{{ a.parent_name }}</dd><dt>Phone</dt><dd>{{ a.phone }}</dd><dt>Email</dt><dd>{{ a.email or 'Not provided' }}</dd><dt>Submitted</dt><dd>{{ a.created }}</dd><dt>Notes from applicant</dt><dd class="preserve">{{ a.notes or 'None' }}</dd></dl></section>
+<form method="post" class="formbox">{{ csrf_field() }}<h2>Review and follow up</h2>
+<div class="field"><label for="status">Status (visible to parent)</label><select id="status" name="status">{% for st in statuses %}<option value="{{ st }}" {{ 'selected' if st == a.status }}>{{ st|capitalize }}</option>{% endfor %}</select></div>
+<div class="field"><label for="assigned_to">Responsible staff member</label><select id="assigned_to" name="assigned_to"><option value="">Unassigned</option>{% for person in staff %}<option value="{{ person.id }}" {{ 'selected' if person.id|string == a.assigned_to|string }}>{{ person.username }}</option>{% endfor %}</select></div>
+<div class="field"><label for="follow_up">Follow-up date</label><input id="follow_up" name="follow_up" type="date" value="{{ a.follow_up or '' }}"></div>
+<div class="field"><label for="note">Internal note (staff only)</label><textarea id="note" name="note" maxlength="4000">{{ a.note or '' }}</textarea></div>
+<div class="field"><label for="parent_update">Update for the parent (visible on tracking page)</label><textarea id="parent_update" name="parent_update" maxlength="2000">{{ a.parent_update or '' }}</textarea></div>
+<button class="btn">Save review</button></form></div>
+<h2>Review history</h2>
+{% for entry in history %}<article class="card history-entry"><strong>{{ entry.status|capitalize }}</strong> · {{ entry.actor }} <span class="meta">{{ entry.created }}</span>{% if entry.note %}<h3>Internal note</h3><p class="preserve">{{ entry.note }}</p>{% endif %}{% if entry.parent_update %}<h3>Parent-visible update</h3><p class="preserve">{{ entry.parent_update }}</p>{% endif %}</article>{% else %}<p>No recorded history. This application may predate tracking.</p>{% endfor %}
+<details class="card"><summary>Replace a lost tracking code</summary><p>Verify the parent or guardian’s identity using your school’s records first. Share the new code privately. The previous code stops working immediately.</p><form method="post" action="{{ url_for('tracking_reset', rid=a.id) }}">{{ csrf_field() }}<label><input type="checkbox" name="verified" value="1" required> I have verified the parent or guardian’s identity.</label><p><button class="btn inline">Issue replacement code</button></p></form></details>
+{% endblock %}

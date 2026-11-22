@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+{% if s.downloads_intro %}<div class="prose intro">{{ s.downloads_intro|rich }}</div>{% endif %}
+{% for d in items %}<a class="event" href="{{ upload_url(d.filename) }}"><div class="date">⬇</div><div><strong>{{ d.title }}</strong>{% if d.description %}<br><span class="meta">{{ d.description }}</span>{% endif %}</div></a>
+{% else %}<p>No documents are available to download yet. Please contact the school office if you need a form or letter.</p>{% endfor %}
+{% endblock %}

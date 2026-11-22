@@ -1,0 +1,35 @@
+{% extends "report_base.html" %}
+{% block title %}Timetable · {{ selected.name }} · {{ site.name }}{% endblock %}
+{% block content %}
+<div class="reportbar noprint">
+  <a href="{{ url_for('records_timetable', class_id=selected.id) }}">← Back to the timetable</a>
+  <button class="btn small inline" type="button" data-print>Print this timetable</button>
+</div>
+<main class="report-sheet">
+  <header class="report-head">
+    {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+    <div>
+      <h1>{{ site.name }}</h1>
+      {% if s.motto %}<p class="report-motto">{{ s.motto }}</p>{% endif %}
+      <p class="report-contact">{% if s.address %}{{ s.address }}{% endif %}{% if s.phone %} · {{ s.phone }}{% endif %}{% if s.email %} · {{ s.email }}{% endif %}</p>
+    </div>
+  </header>
+
+  <div class="report-title">
+    <h2>Class timetable</h2>
+    <p>{{ selected.name }}</p>
+  </div>
+
+  <table class="report-table timetable">
+    <thead><tr><th>Period</th>{% for d, label in days %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for p in periods %}<tr><th>{{ p }}</th>
+        {% for d, label in days %}{% set chosen = grid.get((d, p)) %}
+          <td>{% if chosen and chosen in subjects %}<strong>{{ subjects[chosen].name }}</strong>{% if subjects[chosen].teacher %}<br><small>{{ subjects[chosen].teacher }}</small>{% endif %}{% else %}<span class="dim">—</span>{% endif %}</td>
+        {% endfor %}
+      </tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if s.report_footer %}<p class="report-footer">{{ s.report_footer }}</p>{% endif %}
+</main>
+{% endblock %}

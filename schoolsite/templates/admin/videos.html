@@ -1,0 +1,19 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Videos · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Videos</h1>
+<p class="lead">Upload an MP4 or WebM file, or paste a YouTube or Vimeo link. Published videos appear on the public Videos page, and a Videos link is added to the menu automatically.</p>
+<a class="btn inline" href="{{ url_for('videos_new') }}">+ Add a video</a>
+<div class="scroll"><table>
+  <tr><th>Title</th><th>Type</th><th>Order</th><th>Shown</th><th></th></tr>
+  {% for v in videos %}<tr>
+    <td><strong>{{ v.title }}</strong>{% if v.description %}<br><span class="meta">{{ v.description[:110] }}</span>{% endif %}</td>
+    <td>{{ 'Uploaded file' if v.kind == 'upload' else 'YouTube or Vimeo' }}</td>
+    <td>{{ v.sort }}</td>
+    <td>{{ 'Yes' if v.published else 'No' }}</td>
+    <td class="actions"><a href="{{ url_for('videos_edit', vid=v.id) }}">Edit</a>
+      <form method="post" action="{{ url_for('videos_delete', vid=v.id) }}" data-confirm="Delete this video?">{{ csrf_field() }}<button class="link">Delete</button></form></td>
+  </tr>{% else %}<tr><td colspan="5">Nothing here yet. Use the button above to add the first video.</td></tr>{% endfor %}
+</table></div>
+<p class="meta">Uploads are limited to 150 MB each. YouTube and Vimeo videos stay on their own service, so no large file is stored here.</p>
+{% endblock %}

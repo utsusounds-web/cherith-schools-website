@@ -1,0 +1,48 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Virtual classrooms · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Virtual classrooms</h1>
+<p class="lead">Open a private online classroom for a class you teach. Pupils and their families see it in the family portal, together with the lesson materials you share.</p>
+{% include "admin/_comm_tabs.html" %}
+
+{% if classes %}
+<div class="classgrid">
+  {% for c in classes %}<div class="classcard">
+    <div><span class="classbadge">{{ c.name[:1]|upper }}</span><h2>{{ c.name }}</h2>
+      <p class="meta">{{ 'All classes' if allowed_all else 'Your class' }}</p></div>
+    <div class="actions"><a class="btn small inline" href="{{ url_for('comm_class_new', class_id=c.id) }}">Schedule a class</a>
+      <a href="{{ url_for('comm_media_upload') }}">Add materials</a></div>
+  </div>{% endfor %}
+</div>
+{% else %}
+<div class="msg error">No classes are assigned to you yet. An administrator can add you to a class under <a href="{{ url_for('records_assignments_list') }}">Class subjects</a>.</div>
+{% endif %}
+
+<section class="card">
+  <div class="cardhead"><h2>Upcoming and live classes</h2><a href="{{ url_for('comm_class_new') }}">New virtual class</a></div>
+  {% if sessions %}<div class="scroll"><table>
+    <tr><th>Class</th><th>Lesson</th><th>Starts</th><th>Status</th><th>Your part</th><th></th></tr>
+    {% for x in sessions %}<tr>
+      <td><strong>{{ x.class_name }}</strong></td>
+      <td>{{ x.title }}</td>
+      <td>{{ x.starts_at|comm_dt if x.starts_at else 'Any time' }}</td>
+      <td><span class="pill {{ x.status }}">{{ x.status|capitalize }}</span></td>
+      <td>{{ x.my_status|capitalize if x.my_status else 'Class teacher' }}</td>
+      <td class="actions"><a href="{{ url_for('comm_session', sid=x.id) }}">Manage</a>
+        {% if x.status == 'live' %}<a href="{{ url_for('comm_session_join', sid=x.id) }}">Join room</a>{% endif %}</td>
+    </tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No virtual classes scheduled. Choose a class above to schedule one.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>How virtual classrooms work</h2>
+  <ol class="steps">
+    <li>Schedule a class and choose the start time. The class teachers and every family in the class receive an invitation automatically.</li>
+    <li>Upload worksheets, slides or recordings to the <a href="{{ url_for('comm_media_page') }}">Media Library</a> with the class selected so pupils can open them from their portal.</li>
+    <li>Open the room at lesson time. As the teacher you control your microphone, camera and screen sharing; pupils join muted and can raise a hand.</li>
+    <li>End the class when the lesson is finished. Attendance is kept in communication history.</li>
+  </ol>
+  <p class="meta">Rooms are private to the class. A person outside the class cannot open the link, and nobody can record the lesson without telling the class first.</p>
+</section>
+{% endblock %}

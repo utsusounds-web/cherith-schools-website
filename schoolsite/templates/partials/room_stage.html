@@ -1,0 +1,33 @@
+{% if room.provider == 'jitsi' %}
+<div class="roomstage">
+  <iframe class="roomiframe" src="{{ room.url }}"
+          allow="camera *; microphone *; display-capture *; fullscreen *; autoplay *"
+          referrerpolicy="no-referrer" title="{{ session.title }} video room"></iframe>
+</div>
+<p class="roomhint">Use the buttons inside the room to mute your microphone, turn the camera on or off, share your screen or choose a speaker. The room is private to the invited people.</p>
+{% else %}
+<div class="roomstage lk" data-room data-room-provider="livekit" data-room-server="{{ room.server }}"
+     data-room-token="{{ room.token }}" data-room-presenter="{{ '1' if room.presenter else '0' }}"
+     data-room-broadcast="{{ '1' if room.broadcast else '0' }}"
+     data-room-screen="{{ '1' if session.allow_screen and room.presenter else '0' }}">
+  <div class="lkgrid" data-lk-grid>
+    <div class="lk-tile" data-lk-local hidden>
+      <video autoplay muted playsinline></video>
+      <span class="lk-name">You{% if room.presenter %} · host{% endif %}</span>
+    </div>
+  </div>
+  <p class="lkstate" data-lk-state>Connecting to the secure room…</p>
+  <div class="lkbar">
+    <span class="lkpeople" data-lk-count>{{ live_count|default(1) }} in the room</span>
+    {% if room.presenter %}
+    <button type="button" class="lkbtn" data-lk="mic" aria-pressed="true">Mute microphone</button>
+    <button type="button" class="lkbtn" data-lk="cam" aria-pressed="true">Camera off</button>
+    {% if session.allow_screen %}<button type="button" class="lkbtn" data-lk="screen" aria-pressed="false">Share screen</button>{% endif %}
+    {% else %}
+    <span class="lkviewer">You are watching as a viewer. The presenter controls the broadcast.</span>
+    {% endif %}
+    <label class="lkdevice">Speaker <select data-lk-speaker><option value="">Default</option></select></label>
+    <span class="lkquality" data-lk-quality>Connection: —</span>
+  </div>
+</div>
+{% endif %}

@@ -1,0 +1,68 @@
+{% extends "family/layout.html" %}
+{% block title %}Home · {{ site.name }}{% endblock %}
+{% block family %}
+<div class="familyhead">
+  <div><span class="eyebrow">Family portal</span><h1>Good day, {{ acc.display_name }}</h1>
+    <p class="meta">{{ acc.role|capitalize }} account · {{ acc.child }} · {{ acc.class_name }}</p></div>
+  <a class="btn inline" href="{{ url_for('family_compose') }}">Message a teacher</a>
+</div>
+
+{% for call in incoming %}
+<div class="incoming-call"><div><span class="dotlive"></span><strong>{{ call.caller }}</strong> is calling you now.</div>
+  <div class="actions">
+    <form method="post" action="{{ call.accept }}">{{ csrf_field() }}<button class="btn small inline">Answer</button></form>
+    <form method="post" action="{{ call.decline }}">{{ csrf_field() }}<button class="btn ghostdark small inline">Decline</button></form>
+  </div></div>
+{% endfor %}
+
+<div class="stat-tiles">
+  <a class="tile" href="{{ url_for('family_messages') }}"><strong>{{ unread }}</strong><span>Unread messages</span></a>
+  <a class="tile" href="{{ url_for('family_sessions_page') }}"><strong>{{ sessions|length }}</strong><span>Classes and meetings</span></a>
+  <a class="tile" href="{{ url_for('family_calls') }}"><strong>{{ allowed|length }}</strong><span>Teachers you can contact</span></a>
+  <a class="tile" href="{{ url_for('family_media') }}"><strong>{{ media|length }}</strong><span>Recent media</span></a>
+</div>
+
+<div class="quickgrid">
+  <a class="quick" href="{{ url_for('family_compose') }}"><span class="qico">✉</span><strong>Send a message</strong><small>To your child’s teacher or the office</small></a>
+  <a class="quick" href="{{ url_for('family_sessions_page') }}"><span class="qico">▦</span><strong>Classes &amp; meetings</strong><small>Join a class or parent meeting</small></a>
+  {% if acc.role == 'parent' %}<a class="quick" href="{{ url_for('family_calls') }}"><span class="qico">☏</span><strong>Call the school</strong><small>Speak to an approved teacher</small></a>{% endif %}
+  <a class="quick" href="{{ url_for('family_media') }}"><span class="qico">▧</span><strong>Media</strong><small>Photos, recordings and class materials</small></a>
+</div>
+
+<div class="commgrid">
+  <section class="card">
+    <div class="cardhead"><h2>Recent conversations</h2><a href="{{ url_for('family_messages') }}">All messages</a></div>
+    {% if cards %}<div class="minilist">{% for c in cards %}
+      <a class="minirow" href="{{ url_for('family_thread', tid=c.row.id) }}"><span class="avatar">{{ c.label[:1]|upper }}</span>
+        <span class="minimain"><strong>{{ c.label }}</strong><small>{{ c.last.sender }}: {{ c.last.text }}</small></span>
+        {% if c.unread %}<span class="badge">{{ c.unread }}</span>{% endif %}</a>{% endfor %}
+    </div>{% else %}<p class="empty">No messages yet. <a href="{{ url_for('family_compose') }}">Say hello to a teacher</a>.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>Coming up</h2><a href="{{ url_for('family_sessions_page') }}">See all</a></div>
+    {% if sessions %}<div class="minilist">{% for x in sessions[:5] %}
+      <a class="minirow" href="{{ url_for('family_session', sid=x.id) }}"><span class="datebox">{{ x.starts_at[8:10] if x.starts_at else '—' }}<small>{{ x.starts_at[5:7] if x.starts_at else '' }}</small></span>
+        <span class="minimain"><strong>{{ x.title }}</strong><small>{{ session_label(x) }} · {{ x.starts_at|comm_dt if x.starts_at else 'Any time' }}</small></span>
+        <span class="pill {{ x.status }}">{{ 'Live' if x.status == 'live' else 'Scheduled' }}</span></a>{% endfor %}
+    </div>{% else %}<p class="empty">No classes or meetings scheduled.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>Recent media</h2><a href="{{ url_for('family_media') }}">Media library</a></div>
+    {% if media %}<div class="minilist">{% for m in media %}
+      <a class="minirow" href="{{ url_for('media_file', mid=m.id) }}" target="_blank" rel="noopener"><span class="fileicon">{{ {'photo':'▧','video':'▶','audio':'♪','document':'▤'}.get(m.kind, '▤') }}</span>
+        <span class="minimain"><strong>{{ m.title }}</strong><small>{{ m.kind|capitalize }} · {{ m.created|comm_dt }}</small></span></a>{% endfor %}
+    </div>{% else %}<p class="empty">Nothing shared with your family yet.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>Who you can contact</h2><a href="{{ url_for('family_compose') }}">Write</a></div>
+    <div class="minilist">{% for t in allowed[:6] %}<div class="minirow"><span class="avatar">{{ t.username[:1]|upper }}</span>
+      <span class="minimain"><strong>{{ t.username }}</strong><small>{{ t.role }}</small></span></div>{% endfor %}</div>
+    <p class="meta">Messages only go to approved teachers and the school office. Pupils cannot message the whole school.</p>
+  </section>
+</div>
+
+{% if rules %}<section class="card"><h2>School communication rules</h2><p>{{ rules }}</p></section>{% endif %}
+{% endblock %}

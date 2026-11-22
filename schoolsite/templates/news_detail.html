@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block head %}{% if post.image %}<meta property="og:image" content="{{ request.url_root.rstrip('/') }}{{ upload_url(post.image) }}">{% endif %}{% endblock %}
+{% block pagehead %}{% endblock %}
+{% block content %}
+<article class="article">
+<span class="tag">{{ 'Event' if post.is_event else 'News' }}</span>
+<h1>{{ post.title }}</h1>
+<p class="meta">{% if post.is_event and post.event_date %}{{ post.event_date }}{% if post.event_time %} · {{ post.event_time }}{% endif %}{% if post.location %} · {{ post.location }}{% endif %}{% else %}{{ post.created[:10] }}{% endif %}</p>
+{% if post.image %}<img class="hero-img" src="{{ upload_url(post.image) }}" alt="">{% endif %}
+<div class="prose">{{ post.body|rich }}</div>
+</article>
+<p><a href="{{ url_for('news_page') }}">← All news and events</a></p>
+{% endblock %}

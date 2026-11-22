@@ -1,0 +1,15 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ title }} · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>{{ title }}</h1>
+{% if note %}<p class="lead">{{ note }}</p>{% endif %}
+<a class="btn inline" href="{{ url_for(slug + '_new') }}">+ Add {{ singular|lower }}</a>
+<div class="scroll"><table>
+  <tr>{% for key, label in columns %}<th>{{ label }}</th>{% endfor %}<th></th></tr>
+  {% for r in rows %}<tr>
+    {% for key, label in columns %}<td>{{ (r[key]|string).split('/')[-1] if key == 'file' else (r[key] if r[key] is not none else '') }}</td>{% endfor %}
+    <td class="actions"><a href="{{ url_for(slug + '_edit', row_id=r['id']) }}">Edit</a>
+      <form method="post" action="{{ url_for(slug + '_delete', row_id=r['id']) }}" data-confirm="Delete this?">{{ csrf_field() }}<button class="link">Delete</button></form></td>
+  </tr>{% else %}<tr><td colspan="{{ columns|length + 1 }}">Nothing here yet. Use the button above to add the first one.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

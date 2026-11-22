@@ -1,0 +1,81 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}My security · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>My security</h1>
+<p class="lead">Signed in as <strong>{{ me.username }}</strong> ({{ roles[me.role] }}).</p>
+
+<h2>Two-step sign-in</h2>
+{% if codes %}
+<div class="msg success"><strong>Save these recovery codes now.</strong> Each one signs you in once if you lose your phone. They are not shown again.</div>
+<ul class="codes">{% for c in codes %}<li>{{ c }}</li>{% endfor %}</ul>
+<p><a class="btn inline" href="{{ url_for('admin_security') }}">I have saved them</a></p>
+
+{% elif not me.totp_enabled and secret %}
+<div class="card" style="max-width:640px;margin-bottom:22px">
+  <h3>Set up your authenticator app</h3>
+  <ol>
+    <li>Install an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Authy…).</li>
+    <li>Choose “Add account”, then “Enter a setup key”.</li>
+    <li>Name it <strong>{{ site.name }}</strong> and enter this key:</li>
+  </ol>
+  <p class="secret">{{ grouped }}</p>
+  <p class="help">The key is 32 characters, letters and numbers. If your app asks, the type is time-based and digits are 6.</p>
+  <p class="help">On the same phone you can also <a href="{{ uri }}">open the setup link</a>.</p>
+  <form method="post" action="{{ url_for('admin_security_enable') }}">{{ csrf_field() }}
+    <div class="field"><label for="c">Enter the 6-digit code your app shows</label>
+      <input id="c" type="text" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code" required></div>
+    <button class="btn inline">Turn on two-step sign-in</button>
+  </form>
+  <form method="post" action="{{ url_for('admin_security_start') }}" class="small">{{ csrf_field() }}<button class="link">Start over with a new key</button></form>
+</div>
+
+{% elif me.totp_enabled %}
+<p><span class="badge">On</span> Each sign-in needs your password and a 6-digit code from your authenticator app.</p>
+<p>{{ remaining }} recovery code{{ '' if remaining == 1 else 's' }} left.{% if remaining <= 3 %} Replace them soon so you don’t run out.{% endif %}</p>
+<div class="card" style="max-width:640px;margin-bottom:22px">
+  <h3>Replace recovery codes</h3>
+  <p class="help">Enter the current code from your app. Old recovery codes stop working.</p>
+  <form method="post" action="{{ url_for('admin_security_recovery') }}">{{ csrf_field() }}
+    <div class="field"><label for="rc">Current 6-digit code</label>
+      <input id="rc" type="text" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code" required></div>
+    <button class="btn inline ghost">Replace recovery codes</button>
+  </form>
+</div>
+<div class="card" style="max-width:640px;margin-bottom:22px">
+  <h3>Turn off two-step sign-in</h3>
+  <p class="help">Not recommended. Your password alone would protect this account again.</p>
+  <form method="post" action="{{ url_for('admin_security_disable') }}">{{ csrf_field() }}
+    <div class="field"><label for="dp">Your password</label><input id="dp" type="password" name="password" autocomplete="current-password" required></div>
+    <div class="field"><label for="dc">Current 6-digit code</label>
+      <input id="dc" type="text" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code" required></div>
+    <button class="btn inline">Turn off two-step sign-in</button>
+  </form>
+</div>
+
+{% else %}
+<p><span class="badge" style="background:#b3123f;color:#fff">Off</span> A stolen password is currently enough to open this panel.</p>
+<div class="card" style="max-width:640px;margin-bottom:22px">
+  <h3>Turn on two-step sign-in</h3>
+  <p class="help">You will need an authenticator app on your phone. After your password, you enter a 6-digit code that changes every 30 seconds. You also get 10 one-time recovery codes.</p>
+  <form method="post" action="{{ url_for('admin_security_start') }}">{{ csrf_field() }}
+    <button class="btn inline">Set up two-step sign-in</button>
+  </form>
+</div>
+{% endif %}
+
+<h2>Sign out everywhere</h2>
+<p class="help">If you used a shared computer or think someone else knows your password, sign every other device out. This browser stays signed in.</p>
+<form method="post" action="{{ url_for('admin_security_signout') }}" style="margin-bottom:26px">{{ csrf_field() }}
+  <button class="btn inline ghostdark">Sign out all other devices</button></form>
+
+<h2>Recent sign-in activity</h2>
+<p class="help">The last 12 sign-in events for this account. Wrong passwords are recorded even when the username was guessed.</p>
+{% if recent %}
+<div class="scroll"><table>
+  <tr><th>When</th><th>What happened</th><th>Detail</th></tr>
+  {% for r in recent %}
+  <tr class="{{ 'dim' if 'Wrong' in r.action }}"><td>{{ r.created }}</td><td>{{ r.action }}</td><td>{{ r.target }}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="help">Nothing recorded yet.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,110 @@
+import sqlite3
+import datetime
+from pathlib import Path
+
+from flask import current_app, g
+
+
+def conn():
+    if "db" not in g:
+        c = sqlite3.connect(current_app.config["DB_PATH"], timeout=10)
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA foreign_keys=ON")
+        c.execute("PRAGMA busy_timeout=10000")
+        g.db = c
+    return g.db
+
+
+def query(sql, args=()):
+    return conn().execute(sql, args).fetchall()
+
+
+def one(sql, args=()):
+    return conn().execute(sql, args).fetchone()
+
+
+def execute(sql, args=()):
+    c = conn()
+    cur = c.execute(sql, args)
+    c.commit()
+    return cur.lastrowid
+
+
+def close(_=None):
+    c = g.pop("db", None)
+    if c is not None:
+        c.close()
+
+
+def init(schema):
+    c = sqlite3.connect(current_app.config["DB_PATH"], timeout=10)
+    c.execute("PRAGMA journal_mode=WAL")
+    c.execute("PRAGMA synchronous=NORMAL")
+    c.execute("PRAGMA busy_timeout=10000")
+    try:
+        version = c.execute("PRAGMA user_version").fetchone()[0]
+        existing = c.execute("SELECT 1 FROM sqlite_master WHERE name='admins'").fetchone()
+        if existing and version < 1:
+            folder = Path(current_app.config["DATA_DIR"]) / "backups"
+            folder.mkdir(mode=0o700, exist_ok=True)
+            target = folder / f"before-upgrade-{datetime.datetime.now():%Y%m%d-%H%M%S-%f}.sqlite3"
+            dest = sqlite3.connect(target)
+            try:
+                c.backup(dest)
+            finally:
+                dest.close()
+            target.chmod(0o600)
+        c.executescript(schema)
+        if version < 1:
+            with c:
+                for table, columns in {
+                    "admins": {"role": "TEXT NOT NULL DEFAULT 'owner'", "session_version": "INTEGER NOT NULL DEFAULT 1"},
+                    "applications": {"tracking_hash": "TEXT", "assigned_to": "INTEGER REFERENCES admins(id) ON DELETE SET NULL",
+                                     "updated": "TEXT", "follow_up": "TEXT"},
+                }.items():
+                    present = {row[1] for row in c.execute(f"PRAGMA table_info({table})")}
+                    for name, definition in columns.items():
+                        if name not in present:
+                            c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+                c.execute("PRAGMA user_version=1")
+        if version < 2:
+            with c:
+                c.execute("PRAGMA user_version=2")
+        if version < 3:
+            with c:
+                if not c.execute("SELECT COUNT(*) FROM assessment_components").fetchone()[0]:
+                    c.executemany("INSERT INTO assessment_components(name,max_score,sort) VALUES(?,?,?)",
+                                  [("CA 1", 20, 1), ("CA 2", 20, 2), ("Exam", 60, 3)])
+                if not c.execute("SELECT COUNT(*) FROM grade_bands").fetchone()[0]:
+                    c.executemany("INSERT INTO grade_bands(min_percent,grade,remark,sort) VALUES(?,?,?,?)",
+                                  [(70, "A", "Excellent", 1), (60, "B", "Very good", 2), (50, "C", "Good", 3),
+                                   (40, "D", "Fair", 4), (30, "E", "Needs improvement", 5), (0, "F", "Fail", 6)])
+                c.execute("PRAGMA user_version=3")
+        if version < 4:
+            with c:
+                present = {row[1] for row in c.execute("PRAGMA table_info(admins)")}
+                for name, definition in {"totp_secret": "TEXT", "totp_enabled": "INTEGER NOT NULL DEFAULT 0",
+                                         "totp_last_counter": "INTEGER NOT NULL DEFAULT 0",
+                                         "recovery_hashes": "TEXT"}.items():
+                    if name not in present:
+                        c.execute(f"ALTER TABLE admins ADD COLUMN {name} {definition}")
+                c.execute("PRAGMA user_version=4")
+        if version < 5:
+            with c:
+                c.execute("PRAGMA user_version=5")
+        if version < 6:
+            with c:
+                c.execute("PRAGMA user_version=6")
+        if version < 7:
+            with c:
+                present = {row[1] for row in c.execute("PRAGMA table_info(banners)")}
+                for name, definition in {"width": "INTEGER NOT NULL DEFAULT 0", "height": "INTEGER NOT NULL DEFAULT 0",
+                                         "brightness": "INTEGER NOT NULL DEFAULT 100",
+                                         "contrast": "INTEGER NOT NULL DEFAULT 100",
+                                         "saturation": "INTEGER NOT NULL DEFAULT 100"}.items():
+                    if name not in present:
+                        c.execute(f"ALTER TABLE banners ADD COLUMN {name} {definition}")
+                c.execute("PRAGMA user_version=7")
+        c.commit()
+    finally:
+        c.close()

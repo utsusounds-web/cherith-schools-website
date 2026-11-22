@@ -1,0 +1,43 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Communication history · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Communication history</h1>
+<p class="lead">Your calls, meetings, classes and broadcasts with dates, times and outcomes. Other people’s private conversations never appear here.</p>
+{% include "admin/_comm_tabs.html" %}
+
+<div class="stat-tiles">
+  <a class="tile" href="{{ url_for('comm_calls') }}"><strong>{{ items|selectattr('kind', 'equalto', 'call')|list|length }}</strong><span>Calls in this list</span></a>
+  <a class="tile" href="{{ url_for('comm_classes') }}"><strong>{{ items|selectattr('kind', 'equalto', 'class')|list|length }}</strong><span>Virtual classes</span></a>
+  <a class="tile" href="{{ url_for('comm_live') }}"><strong>{{ items|selectattr('kind', 'equalto', 'live')|list|length }}</strong><span>Live events</span></a>
+  <a class="tile" href="{{ url_for('comm_messages') }}"><strong>{{ threads|length }}</strong><span>Conversations</span></a>
+</div>
+
+<section class="card">
+  <h2>Calls, meetings and classes</h2>
+  {% if items %}<div class="scroll"><table>
+    <tr><th>What</th><th>Name</th><th>When</th><th>Length</th><th>Outcome</th><th>Your part</th><th></th></tr>
+    {% for x in items %}<tr>
+      <td>{{ x.label }}</td>
+      <td><strong>{{ x.title }}</strong>{% if x.kind == 'call' %}<br><span class="meta">{{ x.caller_name }} → {{ x.callee_name }}</span>{% endif %}</td>
+      <td>{{ x.when }}</td>
+      <td>{{ x.length }}</td>
+      <td><span class="pill {{ 'missed' if x.outcome == 'Missed' else ('live' if x.outcome == 'In progress' else '') }}">{{ x.outcome }}</span></td>
+      <td>{{ (x.my_role or '—')|capitalize }} · {{ (x.my_status or '—')|capitalize }}</td>
+      <td>{% if x.kind == 'call' %}<a href="{{ url_for('comm_call', sid=x.id) }}">View</a>{% else %}<a href="{{ url_for('comm_session', sid=x.id) }}">View</a>{% endif %}</td>
+    </tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No calls, meetings or classes yet.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Conversations</h2>
+  {% if threads %}<div class="minilist">
+    {% for t in threads %}<a class="minirow" href="{{ url_for('comm_thread', tid=t.row.id) }}">
+      <span class="avatar">{{ t.label[:1]|upper }}</span>
+      <span class="minimain"><strong>{{ t.label }}</strong><small>{{ t.count }} message{{ '' if t.count == 1 else 's' }} · {{ t.last.sender }}: {{ t.last.text }}</small></span>
+      <span class="meta">{{ t.row.last_at|comm_dt }}</span></a>{% endfor %}
+  </div>{% else %}<p class="empty">No conversations yet.</p>{% endif %}
+</section>
+
+<p class="meta">History can be trimmed automatically after a set number of days in Media settings. Archived conversations keep their messages but leave the inbox.</p>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "admin/base_admin.html" %}
+{% from "_forms.html" import fields as render_fields %}
+{% block title %}Media settings · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Communication &amp; media settings</h1>
+<p class="lead">Owner-only controls for the video provider, call and classroom rules, uploads, notifications and the family portal. API secrets stay in the server environment and never appear on this page.</p>
+{% include "admin/_comm_tabs.html" %}
+
+<div class="twocol settingsintro">
+  <section class="card">
+    <h2>Provider status</h2>
+    <dl class="deflist">
+      <dt>Active provider</dt><dd><strong>{{ server.provider|capitalize }}</strong>{% if server.fallback %} <span class="pill missed">fallback</span>{% endif %}</dd>
+      <dt>Selected</dt><dd>{{ server.requested|capitalize }}</dd>
+      {% if server.provider == 'jitsi' %}
+        {% if server.jaas_ready %}<dt>Jitsi service</dt><dd>8x8 JaaS on {{ server.jaas_domain }} <span class="pill answered">ready</span></dd>
+          <dt>JaaS app</dt><dd>{{ server.jaas_app }}</dd>
+        {% else %}<dt>Video domain</dt><dd>{{ server.video_domain }}</dd>{% endif %}
+        <dt>JaaS app id</dt><dd>{{ 'Set on the server' if server.jaas_app_set else 'Not set' }}</dd>
+        <dt>JaaS sign-in key (kid)</dt><dd>{{ 'Set on the server' if server.jaas_kid_set else 'Not set' }}</dd>
+        <dt>JaaS private key</dt><dd>{{ 'Set on the server' if server.jaas_key_set else 'Not set' }}</dd>
+      {% else %}<dt>LiveKit server</dt><dd>{{ server.livekit_url or 'Not set' }}</dd>
+        <dt>LiveKit API key</dt><dd>{{ 'Set on the server' if server.livekit_key_set else 'Not set' }}</dd>
+        <dt>LiveKit secret</dt><dd>{{ 'Set on the server' if server.livekit_secret_set else 'Not set' }}</dd>
+      {% endif %}
+    </dl>
+    {% if server.fallback %}<div class="msg error">LiveKit was selected but its server keys are missing, so rooms use Jitsi. Set LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET in the server environment, then restart the app.</div>{% endif %}
+    {% if server.jaas_fallback %}<div class="msg error">A JaaS app id is set but the matching kid or private key is missing, so rooms use public Jitsi. Set JAAS_KID and JAAS_PRIVATE_KEY (or JAAS_PRIVATE_KEY_FILE) in the server environment, then restart the app. Never paste the private key into this page.</div>{% endif %}
+    <p class="meta">Jitsi works without API keys. JaaS adds managed rooms once all three server values are set. LiveKit needs its own server. Keys are read from environment variables only, never stored in the database or HTML.</p>
+  </section>
+  <section class="card">
+    <h2>Storage and family portal</h2>
+    <dl class="deflist">
+      <dt>Files stored</dt><dd>{{ usage }}</dd>
+      <dt>Family accounts</dt><dd>{{ accounts }}</dd>
+      <dt>Upload limit</dt><dd>{{ values.comm_max_upload_mb }} MB per file</dd>
+      <dt>History retention</dt><dd>{{ values.comm_history_days if values.comm_history_days and values.comm_history_days != '0' else 'Kept indefinitely' }}{% if values.comm_history_days and values.comm_history_days != '0' %} days{% endif %}</dd>
+    </dl>
+    <div class="actions"><a class="btn inline" href="{{ url_for('comm_accounts') }}">Manage family portal accounts</a>
+      <a class="btn ghostdark inline" href="{{ url_for('comm_media_page') }}">Open media library</a></div>
+    <p class="meta">Camera and microphone require HTTPS in a real browser. On plain HTTP, rooms open but devices are blocked by the browser.</p>
+  </section>
+</div>
+
+<form method="post" class="card formbox wideform">{{ csrf_field() }}
+  {{ render_fields(fields, values, errors) }}
+  <div class="stickybar"><button class="btn">Save settings</button><a class="btn ghostdark" href="{{ url_for('comm_home') }}">Back to overview</a></div>
+</form>
+
+<section class="card">
+  <h2>Recording policy</h2>
+  <p>Private calls and messages are never recorded automatically. If the school chooses to record a class or event, the host must tell participants before recording starts, everyone must consent, and the recording is uploaded to the Media Library with restricted access and a deletion date.</p>
+  <p class="meta">The software does not start a recorder on its own. This note is shown to staff in the admin guide.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Activity log · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Activity log</h1><p class="lead">Account, content, admissions, export and backup actions. Sensitive form contents and passwords are not recorded here.</p>
+<div class="scroll"><table><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th></tr>{% for row in rows %}<tr><td>{{ row.created }}</td><td>{{ row.actor }}</td><td>{{ row.action }}</td><td>{{ row.target }}</td></tr>{% else %}<tr><td colspan="4">No activity yet.</td></tr>{% endfor %}</table></div>
+<nav class="pagination" aria-label="Activity pages">{% if page > 1 %}<a href="{{ url_for('activity', page=page-1) }}">Previous</a>{% endif %}<span>Page {{ page }} of {{ pages }}</span>{% if page < pages %}<a href="{{ url_for('activity', page=page+1) }}">Next</a>{% endif %}</nav>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ issue.title }} · {{ site.name }}{% endblock %}
+{% block admin %}
+<p class="meta"><a href="{{ url_for('magazine_admin') }}">← All issues</a></p>
+<h1>{{ issue.title }}</h1>
+<p class="lead">{{ entries|length }} {{ 'entry' if entries|length == 1 else 'entries' }}. Each pupil appears once; untick “Show this entry” to hide one while you work.</p>
+<div class="actions">
+  <a class="btn inline" href="{{ url_for('magazine_entry_new', mid=issue.id) }}">+ Add pupil article</a>
+  <a class="btn ghostdark inline" href="{{ url_for('magazine_admin_edit', mid=issue.id) }}">Edit issue and cover</a>
+  {% if issue.published %}<a class="btn ghostdark inline" href="{{ url_for('magazine_issue', year=issue.year) }}" target="_blank" rel="noopener">View public issue ↗</a>{% endif %}
+</div>
+<div class="scroll"><table>
+  <tr><th>Photo</th><th>Pupil</th><th>Position</th><th>Order</th><th>Shown</th><th></th></tr>
+  {% for e in entries %}<tr>
+    <td>{% if e.photo %}<img class="thumb tiny" src="{{ upload_url(e.photo) }}" alt="">{% else %}<span class="meta">No photo</span>{% endif %}</td>
+    <td><strong>{{ e.name }}</strong></td>
+    <td>{{ e.position or '—' }}</td>
+    <td>{{ e.sort }}</td>
+    <td>{{ 'Yes' if e.published else 'Draft' }}</td>
+    <td class="actions"><a href="{{ url_for('magazine_entry_edit', eid=e.id) }}">Edit</a>
+      <form method="post" action="{{ url_for('magazine_entry_delete', eid=e.id) }}" data-confirm="Delete this pupil’s entry?">{{ csrf_field() }}<button class="link">Delete</button></form></td>
+  </tr>{% else %}<tr><td colspan="6">No entries yet. Add the first pupil.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

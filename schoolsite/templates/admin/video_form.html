@@ -1,0 +1,40 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ 'Edit video' if editing else 'Add a video' }} · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>{{ 'Edit video' if editing else 'Add a video' }}</h1>
+<form method="post" enctype="multipart/form-data" class="formbox wideform">{{ csrf_field() }}
+  <div class="field">
+    <label for="vt">Title <span class="req">*</span></label>
+    <input id="vt" name="title" required maxlength="120" value="{{ values.get('title', '') }}" {% if errors.get('title') %}aria-invalid="true" aria-describedby="vt-err"{% endif %}>
+    {% if errors.get('title') %}<div class="err" id="vt-err" role="alert">{{ errors['title'] }}</div>{% endif %}
+  </div>
+  <div class="field">
+    <label for="vd">Description (optional)</label>
+    <textarea id="vd" name="description" maxlength="2000" rows="4">{{ values.get('description') or '' }}</textarea>
+  </div>
+  {% if current %}
+  <div class="card"><p class="meta">Current source:</p>
+    {% if current.kind == 'upload' %}<p>{{ current.source.split('/')[-1] }} · uploaded file</p>
+    {% else %}<p><a href="{{ current.source }}" rel="noopener" target="_blank">{{ current.source }}</a></p>{% endif %}
+    <p class="meta">Add a link or choose a file below only if you want to replace it. Leave both empty to keep the current video.</p>
+  </div>
+  {% endif %}
+  <div class="field">
+    <label for="vu">YouTube or Vimeo link</label>
+    <input id="vu" name="url" maxlength="500" placeholder="https://www.youtube.com/watch?v=… or https://vimeo.com/…" value="{{ values.get('url', '') }}" {% if errors.get('source') %}aria-invalid="true" aria-describedby="vs-err"{% endif %}>
+    <div class="help">The video stays on YouTube or Vimeo. YouTube links use the privacy-friendly nocookie player.</div>
+  </div>
+  <div class="field">
+    <label for="vf">Or upload an MP4 or WebM file</label>
+    <input id="vf" name="video" type="file" accept="video/mp4,video/webm">
+    <div class="help">Up to 150 MB. Use one source only: a link or a file.</div>
+    {% if errors.get('source') %}<div class="err" id="vs-err" role="alert">{{ errors['source'] }}</div>{% endif %}
+  </div>
+  <div class="field">
+    <label for="vs">Order on the page (1 comes first)</label>
+    <input id="vs" name="sort" type="number" min="0" max="999" value="{{ values.get('sort', 0) }}">
+  </div>
+  <div class="field"><label class="check"><input type="checkbox" name="published" value="1" {{ 'checked' if values.get('published', 1) }}> Show this video on the website</label></div>
+  <div class="stickybar"><button class="btn inline">Save</button><a class="btn ghostdark inline" href="{{ url_for('videos_admin') }}">Cancel</a></div>
+</form>
+{% endblock %}

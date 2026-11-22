@@ -1,0 +1,38 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ session.title }} · Room · {{ site.name }}{% endblock %}
+{% block admin %}
+<div class="roomtop">
+  <div><a class="backlink" href="{{ back }}">← Back to {{ session_label(session)|lower }}</a>
+    <h1>{{ session.title }}</h1>
+    <p class="meta">{{ session_label(session) }} · you are the {{ role }}{% if session.kind == 'class' and session.class_id %} · {{ comm_class_name(session.class_id) }}{% endif %}</p></div>
+  <div class="roomtop-actions">
+    <span class="pill live"><span class="dotlive"></span> {{ live_count }} connected</span>
+    {% if is_host %}<form method="post" action="{{ url_for('comm_session_end', sid=session.id) }}" data-confirm="End this session for everyone?">{{ csrf_field() }}<button class="btn danger inline">End session</button></form>{% endif %}
+    <a class="btn ghostdark inline" href="{{ back }}">Leave room</a>
+  </div>
+</div>
+
+{% if not request.is_secure and not request.host.startswith(('127.0.0.1', 'localhost', '[::1]')) %}
+<div class="msg error">This page is not using HTTPS, so the browser will block the camera and microphone. Open the site over HTTPS.</div>
+{% endif %}
+
+<div class="calllayout">
+  <div class="callmaincol">
+    {% include "partials/room_stage.html" %}
+    <div class="roomfoot">
+      <span>{% if session.kind == 'live' and not is_host %}You are watching the broadcast. Your microphone and camera stay off.{% else %}Share the screen for slides, or present a lesson file from the materials list.{% endif %}</span>
+      <span class="meta">Not recorded</span>
+    </div>
+  </div>
+  <aside class="roomside card">
+    <h2>In the room <span class="badge">{{ live_count }}</span></h2>
+    <ul class="people">
+      {% for p in participants if p.status == 'joined' %}<li class="personline"><span class="dot on"></span>
+        <span><strong>{{ p.display_name }}</strong><small>{{ p.role }}{% if p.joined %} · {{ p.time_text }}{% endif %}</small></span></li>
+      {% else %}<li class="empty">Waiting for people to join.</li>{% endfor %}
+    </ul>
+    {% if session.allow_chat %}<p class="meta">Use the chat inside the room to ask questions. Presenters can see raised hands.</p>{% endif %}
+    {% if is_host %}<p class="meta">As host you can mute disruptive participants and control the waiting room from the room controls.</p>{% endif %}
+  </aside>
+</div>
+{% endblock %}

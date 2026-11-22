@@ -1,0 +1,66 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ session.title }} · Calls · {{ site.name }}{% endblock %}
+{% block admin %}
+<div class="callhead">
+  <div>
+    <a class="backlink" href="{{ url_for('comm_calls') }}">← Calls and meetings</a>
+    <h1>{{ session.title }}</h1>
+    <p class="meta">{{ session.caller_name }} → {{ session.callee_name }} · started {{ session.call_created|comm_dt }}
+      {% if session.call_status == 'answered' %}· answered {{ session.answered|comm_dt }}{% endif %}</p>
+  </div>
+  <span class="pill {{ session.call_status }}">{{ {'ringing':'Ringing','answered':'Connected','declined':'Declined','missed':'Missed','completed':'Completed'}.get(session.call_status, session.call_status) }}</span>
+</div>
+
+{% if session.status == 'ringing' %}
+<section class="ringbox" data-callpoll="{{ url_for('comm_call_status', sid=session.id) }}" data-callstate="ringing">
+  <div class="ringsymbol" aria-hidden="true">☏</div>
+  {% if is_caller %}
+    <h2>Calling {{ session.callee_name }}…</h2>
+    <p class="meta">They will see an incoming call in their admin panel or family portal. Calls stop ringing after two minutes.</p>
+    <div class="actions center">
+      <form method="post" action="{{ url_for('comm_call_end', sid=session.id) }}" data-confirm="Cancel this call?">{{ csrf_field() }}<button class="btn ghostdark">Cancel call</button></form>
+    </div>
+  {% else %}
+    <h2>{{ session.caller_name }} is calling you</h2>
+    <p class="meta">Answer to open the private audio and video room.</p>
+    <div class="actions center">
+      <form method="post" action="{{ url_for('comm_call_answer', sid=session.id) }}">{{ csrf_field() }}<button class="btn">Answer</button></form>
+      <form method="post" action="{{ url_for('comm_call_decline', sid=session.id) }}">{{ csrf_field() }}<button class="btn ghostdark">Decline</button></form>
+    </div>
+  {% endif %}
+</section>
+{% elif session.status == 'live' %}
+{% if not request.is_secure and not request.host.startswith(('127.0.0.1', 'localhost', '[::1]')) %}
+<div class="msg error">This page is not using HTTPS, so the browser will block the camera and microphone. Open the site over HTTPS.</div>
+{% endif %}
+<div class="calllayout" data-callpoll="{{ url_for('comm_call_status', sid=session.id) }}" data-callstate="live">
+  <div class="callmaincol">
+    {% with room=room, session=session, live_count=live_count|default(2), name=session.caller_name if is_caller else session.callee_name %}
+      {% include "partials/room_stage.html" %}
+    {% endwith %}
+    <div class="roomfoot">
+      <span>Connected since {{ session.started_at|comm_dt }} · not recorded</span>
+      <form method="post" action="{{ url_for('comm_call_end', sid=session.id) }}" data-confirm="End the call for everyone?">{{ csrf_field() }}<button class="btn danger">End call</button></form>
+    </div>
+  </div>
+  <aside class="roomside card">
+    <h2>People</h2>
+    <ul class="people">
+      {% for p in participants %}<li class="personline"><span class="dot {{ 'on' if p.status == 'joined' else '' }}"></span>
+        <span><strong>{{ p.display_name }}</strong><small>{{ p.role }}{% if p.status != 'joined' %} · {{ p.status }}{% endif %}</small></span></li>{% endfor %}
+    </ul>
+    <p class="meta">Only the two invited people can open this call. Nobody else can join this room.</p>
+  </aside>
+</div>
+{% else %}
+<section class="card endedbox">
+  <h2>Call {{ {'declined':'declined','missed':'missed','completed':'ended'}.get(session.call_status, 'ended') }}</h2>
+  <p>{{ session.caller_name }} → {{ session.callee_name }}</p>
+  <p class="meta">Started {{ session.call_created|comm_dt }}{% if session.started_at %} · connected for {{ session.started_at|comm_duration(session.ended_at) }}{% endif %}</p>
+  <div class="actions"><a class="btn inline" href="{{ url_for('comm_calls') }}">Back to calls</a>
+    <a class="btn ghostdark inline" href="{{ url_for('comm_calls') }}#start-call">Call again</a></div>
+</section>
+{% endif %}
+
+<p class="meta">Calls are never recorded automatically. Only the people in the call see it, and call times appear in your communication history.</p>
+{% endblock %}

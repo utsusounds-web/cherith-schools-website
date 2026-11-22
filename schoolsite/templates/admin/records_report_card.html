@@ -1,0 +1,20 @@
+{% extends "report_base.html" %}
+{% block title %}{{ student.name }} · report card · {{ site.name }}{% endblock %}
+{% block content %}
+<div class="reportbar noprint">
+  <a href="{{ url_for('records_reports', term_id=term.id, class_id=student.class_id) }}">← Back to report cards</a>
+  <button class="btn small inline" type="button" data-print>Print this report</button>
+</div>
+
+{% include "_report_sheet.html" %}
+
+{% if not term.published %}
+<form method="post" action="{{ url_for('records_report_notes', student_id=student.id) }}" class="commentform noprint">
+  {{ csrf_field() }}<input type="hidden" name="term_id" value="{{ term.id }}">
+  <h3>Edit comments (not printed as a form)</h3>
+  <div class="field"><label for="teacher_comment">{{ s.report_teacher_label or 'Class teacher' }}’s comment</label><textarea id="teacher_comment" name="teacher_comment" maxlength="2000" rows="4">{{ report.notes.teacher_comment or '' }}</textarea></div>
+  {% if can('owner') %}<div class="field"><label for="head_comment">{{ s.report_head_label or 'Head teacher' }}’s comment</label><textarea id="head_comment" name="head_comment" maxlength="2000" rows="4">{{ report.notes.head_comment or '' }}</textarea></div>{% endif %}
+  <button class="btn inline">Save comments</button>
+</form>
+{% endif %}
+{% endblock %}

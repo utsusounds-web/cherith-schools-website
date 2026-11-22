@@ -1,0 +1,18 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Gallery · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Gallery</h1>
+<form method="post" enctype="multipart/form-data" class="formbox wideform">{{ csrf_field() }}
+  <div class="field"><label for="ph">Add photos (choose as many as you like)</label><input id="ph" type="file" name="photos" accept="image/*" multiple required></div>
+  <div class="field"><label for="al">Album (optional, e.g. Sports Day 2026)</label><input id="al" name="album" maxlength="60"></div>
+  <div class="field"><label for="ti">Caption (used only when adding one photo)</label><input id="ti" name="title" maxlength="120"></div>
+  <button class="btn inline">Upload</button>
+</form>
+<div class="photos adminphotos">
+{% for p in photos %}<figure><img src="{{ upload_url(p.filename) }}" alt="{{ p.title or '' }}" loading="lazy">
+  <form method="post" action="{{ url_for('gallery_edit', pid=p.id) }}">{{ csrf_field() }}
+    <input name="title" value="{{ p.title or '' }}" placeholder="Caption" maxlength="120"><input name="album" value="{{ p.album or '' }}" placeholder="Album" maxlength="60">
+    <button class="btn small">Save</button></form>
+  <form method="post" action="{{ url_for('gallery_delete', pid=p.id) }}" data-confirm="Delete this photo?">{{ csrf_field() }}<button class="link">Delete photo</button></form></figure>
+{% else %}<p>No photos yet.</p>{% endfor %}</div>
+{% endblock %}

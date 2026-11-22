@@ -1,0 +1,17 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Staff access · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Staff access</h1>
+<p class="lead">Owners manage everything. Content editors manage public pages but cannot read the inbox. Admissions staff review applications and messages but cannot manage accounts, backups, or public content. Teachers can open class registers, enter scores and print report cards for the classes assigned to them, and create or join private video calls.</p>
+<div class="scroll"><table><tr><th>Username</th><th>Access</th><th>Added</th><th>Remove</th></tr>
+{% for a in rows %}<tr><td>{{ a.username }}{% if a.id == me.id %} <span class="tag">You</span>{% endif %}</td>
+<td><form method="post" action="{{ url_for('admin_access', aid=a.id) }}" data-confirm="Save this role and sign out all sessions for this account?">{{ csrf_field() }}
+<label class="meta" for="role-{{ a.id }}">Role for {{ a.username }}</label><select name="role" id="role-{{ a.id }}">{% for key,label in roles.items() %}<option value="{{ key }}" {{ 'selected' if key == a.role }}>{{ label }}</option>{% endfor %}</select><button class="btn small inline">Save and sign out sessions</button></form></td>
+<td>{{ a.created[:10] }}</td><td class="actions">{% if a.id != me.id %}<form method="post" action="{{ url_for('admin_delete', aid=a.id) }}" data-confirm="Remove this account?">{{ csrf_field() }}<button class="link">Remove</button></form>{% endif %}</td></tr>{% endfor %}</table></div>
+<h2>Add staff account</h2>
+<form method="post" class="formbox">{{ csrf_field() }}
+  <div class="field"><label for="u">Username</label><input id="u" type="text" name="username" required minlength="3" maxlength="80" autocapitalize="none" autocomplete="off"></div>
+  <div class="field"><label for="p">Password (at least 8 characters)</label><input id="p" type="password" name="password" required minlength="8" maxlength="256" autocomplete="new-password"></div>
+  <div class="field"><label for="role">Role</label><select id="role" name="role">{% for key,label in roles.items() %}<option value="{{ key }}" {{ 'selected' if key == 'editor' }}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="btn inline">Add account</button></form>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_forms.html" import fields as render_fields %}
+{% block content %}
+<div class="twocol">
+  <div>
+    <div class="prose">{{ s.contact_intro|rich }}</div>
+    <p class="meta">Provide a phone number or email for a reply. Authorised school staff use these details to respond to your enquiry. Avoid sensitive medical or financial details; contact the school to request correction or deletion.</p>
+    <form method="post" class="formbox">{{ csrf_field() }}<div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
+      {{ render_fields(fields, values, errors) }}<button class="btn">Send message</button></form>
+  </div>
+  <aside class="card info">
+    <h3>Find us</h3>
+    <dl>
+      {% if s.address %}<dt>Address</dt><dd>{{ s.address }}</dd>{% endif %}
+      {% if s.phone %}<dt>Phone</dt><dd><a href="tel:{{ s.phone }}">{{ s.phone }}</a>{% if s.phone2 %}<br><a href="tel:{{ s.phone2 }}">{{ s.phone2 }}</a>{% endif %}</dd>{% endif %}
+      {% if s.email %}<dt>Email</dt><dd><a href="mailto:{{ s.email }}">{{ s.email }}</a></dd>{% endif %}
+      {% if s.hours %}<dt>Office hours</dt><dd>{{ s.hours }}</dd>{% endif %}
+    </dl>
+    {% if site.whatsapp_url %}<p style="margin-top:18px"><a class="btn inline small" href="{{ site.whatsapp_url }}">Chat on WhatsApp</a></p>{% endif %}
+    {% if map_src %}<iframe class="map" src="{{ map_src }}" loading="lazy" title="Map" referrerpolicy="no-referrer-when-downgrade"></iframe>{% endif %}
+  </aside>
+</div>
+{% endblock %}

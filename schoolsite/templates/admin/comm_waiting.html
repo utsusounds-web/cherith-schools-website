@@ -1,0 +1,21 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Waiting · {{ session.title }}{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="20">{% endblock %}
+{% block admin %}
+<div class="waitingbox">
+  <span class="waitsymbol" aria-hidden="true">◷</span>
+  <h1>{{ session.title }}</h1>
+  <p class="lead">{{ label }} not started yet.</p>
+  <p>{{ session.starts_at|comm_dt if session.starts_at else 'The host has not set a start time.' }} · hosted by {{ session.host_name }}</p>
+  {% if can_start %}
+    <p class="meta">You can open the room now. The page refreshes automatically, or start immediately:</p>
+    <div class="actions center">
+      <form method="post" action="{{ url_for('comm_session_start', sid=session.id) }}">{{ csrf_field() }}<button class="btn">Start now</button></form>
+      <a class="btn ghostdark inline" href="{{ url_for('comm_session', sid=session.id) }}">Manage {{ label|lower }}</a>
+    </div>
+  {% else %}
+    <p class="meta">This page checks again every 20 seconds. When the host opens the room you will be able to join.{% if session.waiting_room %} The host controls the waiting room.{% endif %}</p>
+    <div class="actions center"><a class="btn ghostdark inline" href="{{ url_for('comm_session', sid=session.id) }}">Back to details</a></div>
+  {% endif %}
+</div>
+{% endblock %}

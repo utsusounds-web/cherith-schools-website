@@ -1,0 +1,51 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}New message · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>New message</h1>
+<p class="lead">Write to one person, an approved group, or a class. You can only choose people allowed for your role.</p>
+{% include "admin/_comm_tabs.html" %}
+<form method="post" class="card compose" data-compose>{{ csrf_field() }}
+  <fieldset class="segmented">
+    <legend>Type of conversation</legend>
+    {% for key, label in [('direct','Direct message'),('group','Group'),('class','Class group')] %}
+    <label><input type="radio" name="kind" value="{{ key }}" {{ 'checked' if values.kind == key }} data-compose-kind> {{ label }}</label>
+    {% endfor %}
+  </fieldset>
+  {% if errors.get('members') %}<div class="err" role="alert">{{ errors['members'] }}</div>{% endif %}
+
+  <div class="compose-pane" data-pane="direct">
+    <div class="field"><label for="person">Who are you writing to?</label>
+      <select id="person" name="person"><option value="">Choose a person…</option>
+        {% for value, label in choices %}<option value="{{ value }}" {{ 'selected' if values.person == value }}>{{ label }}</option>{% endfor %}
+      </select>
+      {% if errors.get('person') %}<div class="err">{{ errors['person'] }}</div>{% endif %}
+    </div>
+  </div>
+
+  <div class="compose-pane" data-pane="group" hidden>
+    <div class="field"><label for="title">Group name</label><input id="title" name="title" maxlength="120" value="{{ values.title }}" placeholder="e.g. JSS 2 parents and teachers">
+      {% if errors.get('title') %}<div class="err">{{ errors['title'] }}</div>{% endif %}</div>
+    <div class="field"><label>People in the group</label>
+      <div class="checklist-box">
+        {% if grouped.staff %}<p class="grp-label">Staff</p>
+        {% for r in grouped.staff %}<label class="check"><input type="checkbox" name="members" value="staff:{{ r.id }}" {{ 'checked' if values.members and ('staff:' ~ r.id) in values.members }}> {{ r.username }} <span class="meta">— {{ r.role }}</span></label>{% endfor %}{% endif %}
+        {% if grouped.accounts %}<p class="grp-label">Parents and students</p>
+        {% for r in grouped.accounts %}<label class="check"><input type="checkbox" name="members" value="account:{{ r.id }}" {{ 'checked' if values.members and ('account:' ~ r.id) in values.members }}> {{ r.display_name }} <span class="meta">— {{ r.role }} of {{ r.child }} ({{ r.class_name }})</span></label>{% endfor %}{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="compose-pane" data-pane="class" hidden>
+    <div class="field"><label for="class_id">Class</label><select id="class_id" name="class_id"><option value="">Choose a class…</option>
+      {% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if values.class_id|string == c.id|string }}>{{ c.name }}</option>{% endfor %}</select>
+      {% if errors.get('class_id') %}<div class="err">{{ errors['class_id'] }}</div>{% endif %}
+      <div class="help">The class group includes the class teachers, pupils and parents. It is created automatically if it does not exist.</div>
+    </div>
+    <div class="field"><label for="class_title">Group name (optional)</label><input id="class_title" name="title" maxlength="120" value="{{ values.title }}"></div>
+  </div>
+
+  <div class="field"><label for="body">Message</label><textarea id="body" name="body" rows="6" maxlength="4000" placeholder="Write the first message…">{{ values.body }}</textarea>
+    {% if errors.get('body') %}<div class="err">{{ errors['body'] }}</div>{% endif %}</div>
+  <div class="stickybar"><button class="btn">Send message</button><a class="btn ghostdark" href="{{ url_for('comm_messages') }}">Cancel</a></div>
+</form>
+{% endblock %}

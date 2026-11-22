@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block mainclass %}flush{% endblock %}
+{% block content %}
+{% if banners %}
+<section class="banner" data-banner aria-roledescription="carousel" aria-label="Highlights">
+  <div class="slides">{% for b in banners %}
+    <div class="slide{{ ' on' if loop.first }}" role="group" aria-label="{{ loop.index }} of {{ loop.length }}">
+      <div class="bgb" style="background-image:url('{{ upload_url(b.image) }}')" aria-hidden="true"></div>
+      <img class="fg" src="{{ upload_url(b.image) }}" alt="{{ b.title or '' }}"{% if not loop.first %} loading="lazy"{% endif %}
+           style="filter:brightness({{ b.brightness or 100 }}%) contrast({{ b.contrast or 100 }}%) saturate({{ b.saturation or 100 }}%)">
+      {% if b.title or b.subtitle or (b.button_text and b.button_url) %}<div class="shade"></div>
+      <div class="caption"><div class="wrap">{% if b.title %}<h2>{{ b.title }}</h2>{% endif %}{% if b.subtitle %}<p>{{ b.subtitle }}</p>{% endif %}
+        {% if b.button_text and b.button_url %}<a class="btn accent" href="{{ b.button_url }}">{{ b.button_text }}</a>{% endif %}</div></div>{% endif %}
+    </div>{% endfor %}</div>
+  {% if banners|length > 1 %}<button class="bprev" type="button" aria-label="Previous banner">‹</button><button class="bnext" type="button" aria-label="Next banner">›</button>
+  <div class="dots">{% for b in banners %}<button class="dot{{ ' on' if loop.first }}" type="button" aria-label="Show banner {{ loop.index }}"></button>{% endfor %}</div>{% endif %}
+</section>
+{% endif %}
+<section class="hero nophoto{{ ' compact' if banners }}"><div class="wrap">
+  <div>
+    {% if s.founded %}<span class="eyebrow">Est. {{ s.founded }}</span>{% endif %}
+    <h1>{{ s.hero_title or ('Welcome to ' ~ site.name) }}</h1>
+    {% if s.hero_subtitle or s.motto %}<p class="lead">{{ s.hero_subtitle or s.motto }}</p>{% endif %}
+    <div class="actions">
+      {% if s.hero_btn1_text and s.hero_btn1_url %}<a class="btn accent" href="{{ s.hero_btn1_url }}">{{ s.hero_btn1_text }}</a>{% endif %}
+      {% if s.hero_btn2_text and s.hero_btn2_url %}<a class="btn ghost" href="{{ s.hero_btn2_url }}">{{ s.hero_btn2_text }}</a>{% endif %}
+    </div>
+  </div>
+</div></section>
+{% if s.admissions_open == '1' and s.admissions_banner %}<a class="admitbar" href="{{ url_for('admissions') }}">{{ s.admissions_banner }} <span>Apply now →</span></a>{% endif %}
+{% if site.stats %}<section class="statsband"><div class="wrap">{% for value, label in site.stats %}<div><strong>{{ value }}</strong><span>{{ label }}</span></div>{% endfor %}</div></section>{% endif %}
+{% if s.welcome_text %}<section class="section"><div class="wrap welcome">
+  <div><span class="eyebrow">About us</span><h2>{{ s.welcome_title }}</h2><a class="btn ghost small" href="{{ url_for('about') }}">Read more about us</a></div>
+  <div class="prose">{{ s.welcome_text|rich }}</div></div></section>{% endif %}
+{% if s.show_features == '1' and features %}
+<section class="section alt"><div class="wrap"><div class="sechead"><span class="eyebrow">Our strengths</span><h2>{{ s.features_title }}</h2></div>
+  <div class="cards features">{% for f in features %}<div class="card{{ '' if f.icon else ' bar' }}">{% if f.icon %}<div class="iconc">{{ f.icon }}</div>{% endif %}<h3>{{ f.title }}</h3><p class="meta" style="font-size:1rem">{{ f.text }}</p></div>{% endfor %}</div></div></section>{% endif %}
+{% if s.head_message %}<section class="section"><div class="wrap"><div class="principal{{ ' with-photo' if site.head_photo_url }}">
+  {% if site.head_photo_url %}<img src="{{ site.head_photo_url }}" alt="{{ s.head_name }}">{% endif %}
+  <div><span class="eyebrow">A message from the {{ (s.head_title or 'principal')|lower }}</span><div class="prose">{{ s.head_message|rich }}</div>
+  {% if s.head_name %}<p class="sign"><strong>{{ s.head_name }}</strong><br><span class="meta">{{ s.head_title }}</span></p>{% endif %}</div></div></div></section>{% endif %}
+{% if s.show_news == '1' and news %}
+<section class="section alt"><div class="wrap"><div class="sechead"><span class="eyebrow">What’s happening</span><h2>{{ s.news_title or 'Latest news and events' }}</h2></div>
+  <div class="cards">{% for p in news %}<a class="card post" href="{{ url_for('news_detail', nid=p.id) }}">
+    {% if p.image %}<img src="{{ upload_url(p.image) }}" alt="">{% endif %}
+    <div class="pad"><span class="tag">{{ 'Event' if p.is_event else 'News' }}</span><h3>{{ p.title }}</h3>
+    <p class="meta">{% if p.is_event and p.event_date %}{{ p.event_date }}{% else %}{{ p.created[:10] }}{% endif %}</p>
+    {% if p.summary %}<p>{{ p.summary }}</p>{% endif %}</div></a>{% endfor %}</div>
+  <p style="text-align:center;margin-top:28px"><a class="btn ghost" href="{{ url_for('news_page') }}">All news and events</a></p></div></section>{% endif %}
+{% if s.show_testimonials == '1' and testimonials %}
+<section class="section"><div class="wrap"><div class="sechead"><span class="eyebrow">Testimonials</span><h2>{{ s.testimonials_title }}</h2></div>
+  <div class="cards">{% for t in testimonials %}<figure class="card quote"><blockquote>{{ t.quote }}</blockquote><figcaption><strong>{{ t.name }}</strong>{% if t.role %}<br><span class="meta">{{ t.role }}</span>{% endif %}</figcaption></figure>{% endfor %}</div></div></section>{% endif %}
+{% if s.show_cta == '1' and s.cta_title %}<section class="section" style="padding-top:0"><div class="wrap"><div class="cta"><h2>{{ s.cta_title }}</h2><p>{{ s.cta_text }}</p><a class="btn accent" href="{{ url_for('admissions') }}">Apply for admission</a></div></div></section>{% endif %}
+{% endblock %}

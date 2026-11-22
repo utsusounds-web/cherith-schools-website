@@ -1,0 +1,33 @@
+{% extends "family/layout.html" %}
+{% block title %}Calls · {{ site.name }}{% endblock %}
+{% block family %}
+<div class="familyhead"><div><h1>Calls</h1><p class="lead">A private call with your child’s teacher or the school office.</p></div></div>
+
+{% for call in incoming %}
+<div class="incoming-call"><div><span class="dotlive"></span><strong>{{ call.caller }}</strong> is calling you now.</div>
+  <div class="actions"><form method="post" action="{{ call.accept }}">{{ csrf_field() }}<button class="btn small inline">Answer</button></form>
+    <form method="post" action="{{ call.decline }}">{{ csrf_field() }}<button class="btn ghostdark small inline">Decline</button></form></div></div>
+{% endfor %}
+
+{% if acc.role == 'parent' %}
+<form method="post" class="card narrowcard">{{ csrf_field() }}
+  <h2>Call the school</h2>
+  <p class="meta">Only approved teachers and the office appear here. Calls ring for two minutes and are not recorded.</p>
+  <div class="field"><label for="person">Who do you want to call?</label>
+    <select id="person" name="person" required><option value="">Choose a teacher or the office…</option>
+      {% for t in teachers %}<option value="{{ t.id }}">{{ t.username }} — {{ 'school office' if t.role in ('owner','admissions') else 'teacher' }}</option>{% endfor %}</select></div>
+  <button class="btn inline">Start call</button>
+</form>
+{% else %}
+<div class="msg">Pupil accounts can join classes and meetings but cannot start calls. Ask a parent or guardian to call the school.</div>
+{% endif %}
+
+<section class="card">
+  <h2>Recent calls</h2>
+  {% if recent %}<div class="scroll"><table><tr><th>Call</th><th>Started</th><th>Outcome</th><th></th></tr>
+    {% for c in recent %}<tr><td>{{ c.title }}</td><td>{{ c.created|comm_dt }}</td>
+      <td><span class="pill {{ c.call_status }}">{{ c.call_status|capitalize }}</span></td>
+      <td><a href="{{ url_for('family_call', sid=c.id) }}">Details</a></td></tr>{% endfor %}
+  </table></div>{% else %}<p class="empty">No calls yet.</p>{% endif %}
+</section>
+{% endblock %}

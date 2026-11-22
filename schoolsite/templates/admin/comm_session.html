@@ -1,0 +1,115 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ session.title }} · {{ label }} · {{ site.name }}{% endblock %}
+{% block admin %}
+<div class="callhead">
+  <div>
+    <a class="backlink" href="{{ {'meeting': url_for('comm_calls'), 'class': url_for('comm_classes'), 'live': url_for('comm_live')}.get(session.kind, url_for('comm_home')) }}">← {{ label }}s</a>
+    <span class="eyebrow">{{ label }}{% if session.class_id %} · {{ comm_class_name(session.class_id) }}{% endif %}</span>
+    <h1>{{ session.title }}</h1>
+    <p class="meta">Hosted by {{ session.host_name }} · {{ session.starts_at|comm_dt if session.starts_at else 'Any time' }} · {{ session.duration_min }} minutes</p>
+  </div>
+  <span class="pill {{ session.status }}">{{ {'scheduled':'Scheduled','live':'Live now','ended':'Ended','cancelled':'Cancelled'}.get(session.status, session.status) }}</span>
+</div>
+
+{% if session.status == 'live' and session.kind == 'live' %}
+<div class="incoming-call"><div><span class="dotlive"></span><strong>Broadcast is live.</strong> {{ live_count }} viewer{{ '' if live_count == 1 else 's' }} connected.</div>
+  <a class="btn small inline" href="{{ url_for('comm_session_join', sid=session.id) }}">Open broadcast room</a></div>
+{% endif %}
+
+<div class="twocol sessiontop">
+  <section class="card">
+    <h2>Details</h2>
+    {% if session.description %}<p>{{ session.description }}</p>{% endif %}
+    <dl class="deflist">
+      <dt>Starts</dt><dd>{{ session.starts_at|comm_dt if session.starts_at else 'Any time' }}</dd>
+      <dt>Length</dt><dd>{{ session.duration_min }} minutes</dd>
+      <dt>Host</dt><dd>{{ session.host_name }}</dd>
+      <dt>Who can join</dt><dd>{{ {'invite':'Invited people only','class':'The class and its teachers','school':'Everyone in the school'}.get(session.access, session.access) }}</dd>
+      <dt>Waiting room</dt><dd>{{ 'On — the host opens the room' if session.waiting_room else 'Off' }}</dd>
+      <dt>In-room chat</dt><dd>{{ 'On' if session.allow_chat else 'Off' }}</dd>
+      <dt>Screen sharing</dt><dd>{{ 'Allowed' if session.allow_screen else 'Not allowed' }}</dd>
+      <dt>Recording</dt><dd>Not recorded automatically</dd>
+    </dl>
+    <div class="actions">
+      {% if session.status in ('scheduled', 'live') %}
+        <a class="btn inline" href="{{ url_for('comm_session_join', sid=session.id) }}">{{ 'Join room' if session.status == 'live' else ('Open room' if can_manage else 'View waiting room') }}</a>
+      {% endif %}
+      {% if can_manage and session.status == 'scheduled' %}
+      <form method="post" action="{{ url_for('comm_session_start', sid=session.id) }}">{{ csrf_field() }}<button class="btn ghostdark inline">Start now</button></form>
+      {% endif %}
+      {% if can_manage and session.status in ('scheduled', 'live') %}
+      <form method="post" action="{{ url_for('comm_session_end', sid=session.id) }}" data-confirm="End this {{ label|lower }} for everyone?">{{ csrf_field() }}<button class="btn ghostdark inline">End</button></form>
+      <form method="post" action="{{ url_for('comm_session_cancel', sid=session.id) }}" data-confirm="Cancel this {{ label|lower }}? Invited people will see it as cancelled.">{{ csrf_field() }}<button class="link">Cancel</button></form>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Invite people</h2>
+    {% if can_manage and session.status in ('scheduled', 'live') %}
+    <form method="post" action="{{ url_for('comm_session_invite', sid=session.id) }}">{{ csrf_field() }}
+      <input type="hidden" name="invite_kind" value="person">
+      <div class="field"><label for="person">Staff member or family account</label>
+        <select id="person" name="person" required><option value="">Choose a person…</option>
+          {% for value, text in options %}<option value="{{ value }}">{{ text }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="role">Their role</label>
+        <select id="role" name="role"><option value="participant">Participant</option><option value="presenter">Presenter</option></select>
+        <div class="help">Presenters can turn on their camera, microphone and screen. Participants can watch and take part in chat.</div></div>
+      <button class="btn inline">Add invitation</button>
+    </form>
+    <hr class="sep">
+    <form method="post" action="{{ url_for('comm_session_invite', sid=session.id) }}">{{ csrf_field() }}
+      <input type="hidden" name="invite_kind" value="link">
+      <p><strong>Private guest link</strong></p>
+      <p class="meta">For a guest who has no portal account. The link works for this room only and is shown once.</p>
+      <button class="btn ghostdark inline">Create guest link</button>
+    </form>
+    {% if guest_link %}
+    <div class="invitecard"><p><strong>Copy this link now.</strong> It will not be shown again.</p>
+      <div class="copyrow"><input id="guest-link" value="{{ guest_link }}" readonly aria-label="Guest link"><button type="button" class="btn small inline" data-copy="#guest-link">Copy</button></div></div>
+    {% endif %}
+    {% else %}
+    <p class="empty">The invitation list is managed by the host{% if not can_manage %} ({{ session.host_name }}){% endif %}.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <div class="cardhead"><h2>Participants</h2><span class="meta">{{ participants|length }} invited · {{ live_count }} connected now</span></div>
+  {% if participants %}
+  <div class="scroll"><table>
+    <tr><th>Name</th><th>Role</th><th>Status</th><th>Joined</th><th>Time</th></tr>
+    {% for p in participants %}<tr>
+      <td><strong>{{ p.display_name }}</strong>{% if p.member_kind == 'guest' %} <span class="meta">guest</span>{% endif %}</td>
+      <td>{{ p.role|capitalize }}</td>
+      <td><span class="pill {{ p.status }}">{{ p.status|capitalize }}</span></td>
+      <td>{{ p.joined|comm_dt if p.joined else '—' }}</td>
+      <td>{{ p.time_text }}</td>
+    </tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No one has been invited yet.</p>{% endif %}
+</section>
+
+{% if session.kind == 'class' %}
+<section class="card">
+  <div class="cardhead"><h2>Lesson materials</h2><a href="{{ url_for('comm_media_upload') }}">Upload a file</a></div>
+  {% if materials %}<div class="media-strip">
+    {% for m in materials %}<a class="mediacard" href="{{ url_for('comm_media_detail', mid=m.id) }}">
+      <span class="media-thumb">{% if m.thumb %}<img src="{{ url_for('media_file', mid=m.id, thumb=1) }}" alt="" loading="lazy">{% else %}<span class="fileicon">{{ {'photo':'▧','video':'▶','audio':'♪','document':'▤'}.get(m.kind, '▤') }}</span>{% endif %}</span>
+      <span class="media-name">{{ m.title }}</span><span class="meta">{{ m.kind|capitalize }} · {{ m.size|comm_size }}</span></a>{% endfor %}
+  </div>{% else %}<p class="empty">No materials for this class yet. Files uploaded with this class selected appear here.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if session.kind == 'live' %}
+<section class="card">
+  <h2>Broadcast access</h2>
+  <p>Everyone signed in to the school portal and every staff member can watch. Viewers join muted with their camera off and cannot interrupt the presenters.</p>
+  <p class="meta">The room is provided by {{ server.provider|capitalize }}{% if server.provider == 'jitsi' %} on {{ server.video_domain }}{% endif %}. Recording is not automatic; if the school records an event, participants must be told first and the recording stays in the Media Library with restricted access.</p>
+</section>
+{% endif %}
+
+{% if session.status == 'ended' %}
+<p class="meta">This {{ label|lower }} has ended. Attendance and timing are kept in <a href="{{ url_for('comm_history') }}">communication history</a>.</p>
+{% endif %}
+{% endblock %}

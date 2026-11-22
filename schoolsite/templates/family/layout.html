@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="familywrap">
+  <header class="familytop">
+    <a class="familybrand" href="{{ url_for('family_home') }}">
+      {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+      <span>{{ site.name }}<small>Family portal</small></span></a>
+    <nav class="familynav" aria-label="Family portal">
+      <a href="{{ url_for('family_home') }}" class="{{ 'on' if request.path == '/family' }}">Home</a>
+      <a href="{{ url_for('family_messages') }}" class="{{ 'on' if request.path.startswith('/family/messages') }}">Messages{% set fu = family_unread() %}{% if fu %}<span class="badge">{{ fu }}</span>{% endif %}</a>
+      <a href="{{ url_for('family_sessions_page') }}" class="{{ 'on' if request.path.startswith('/family/sessions') }}">Classes &amp; meetings</a>
+      <a href="{{ url_for('family_calls') }}" class="{{ 'on' if request.path.startswith('/family/calls') }}">Calls</a>
+      <a href="{{ url_for('family_media') }}" class="{{ 'on' if request.path.startswith('/family/media') }}">Media</a>
+      <a href="{{ url_for('family_history') }}" class="{{ 'on' if request.path.startswith('/family/history') }}">History</a>
+    </nav>
+    <form method="post" action="{{ url_for('family_logout') }}" class="familyout">{{ csrf_field() }}<button class="link">Sign out</button></form>
+  </header>
+  <main class="familymain">
+    {% for cat, m in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}" role="status">{{ m }}</div>{% endfor %}
+    {% block family %}{% endblock %}
+  </main>
+  <footer class="familyfoot"><span>{{ site.name }} · family portal</span><span>Private to your family account</span></footer>
+</div>
+<div class="calltoast" id="calltoast" data-ping="{{ url_for('family_ping') }}" data-csrf="{{ csrf_token() }}" hidden></div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/comm.js') }}"></script>{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Upload media · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Upload to the Media Library</h1>
+<p class="lead">Photos, videos, audio, lesson recordings and documents. Files are validated, stored outside the database and downloaded only through an access check.</p>
+{% include "admin/_comm_tabs.html" %}
+<form method="post" enctype="multipart/form-data" class="card formbox wideform">{{ csrf_field() }}
+  <div class="field"><label for="file">File <span class="req">*</span></label>
+    <input id="file" name="file" type="file" required>
+    <div class="help">Maximum {{ limit }} MB. Photos are re-encoded and get a small preview. Videos, audio and documents keep their format.</div></div>
+  <div class="field"><label for="title">Title <span class="req">*</span></label>
+    <input id="title" name="title" required maxlength="160" value="{{ values.title or '' }}" placeholder="e.g. JSS 2 science project photos"></div>
+  <div class="field"><label for="description">Description (optional)</label>
+    <textarea id="description" name="description" maxlength="1000" rows="3">{{ values.description or '' }}</textarea></div>
+  <div class="twofields">
+    <div class="field"><label for="visibility">Who can see this file?</label>
+      <select id="visibility" name="visibility">
+        <option value="staff" {{ 'selected' if values.visibility == 'staff' }}>Staff only</option>
+        <option value="class" {{ 'selected' if values.visibility == 'class' }}>One class, its teachers and families</option>
+        <option value="family" {{ 'selected' if values.visibility == 'family' }}>All family accounts</option>
+      </select></div>
+    <div class="field"><label for="class_id">Class (for class files)</label>
+      <select id="class_id" name="class_id"><option value="">No class</option>
+        {% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if values.class_id|string == c.id|string }}>{{ c.name }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="twofields">
+    <div class="field"><label for="folder_id">Folder (optional)</label>
+      <select id="folder_id" name="folder_id"><option value="">No folder</option>
+        {% for f in folders %}<option value="{{ f.id }}" {{ 'selected' if values.folder_id|string == f.id|string }}>{{ f.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="event_date">Event date (optional)</label>
+      <input id="event_date" name="event_date" type="date" value="{{ values.event_date or '' }}"></div>
+  </div>
+  <p class="meta">Storage used: {{ usage }}. The school’s Media settings set the upload limit and which file types are allowed.</p>
+  <div class="stickybar"><button class="btn">Upload file</button><a class="btn ghostdark" href="{{ url_for('comm_media_page') }}">Cancel</a></div>
+</form>
+{% endblock %}

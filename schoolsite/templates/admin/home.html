@@ -1,0 +1,26 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Dashboard · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Dashboard</h1>
+<div class="stat-tiles">
+  {% if can('admissions') %}<a class="tile" href="{{ url_for('inbox') }}"><strong>{{ new_apps }}</strong><span>new application{{ '' if new_apps == 1 else 's' }}</span></a>
+  <a class="tile" href="{{ url_for('inbox') }}"><strong>{{ new_msgs }}</strong><span>new message{{ '' if new_msgs == 1 else 's' }}</span></a>{% endif %}
+  <div class="tile"><strong>{{ today }}</strong><span>visits today</span></div>
+  <div class="tile"><strong>{{ week }}</strong><span>visits in 7 days</span></div>
+  {% if can('records') %}<a class="tile" href="{{ url_for('records_students') }}"><strong>{{ pupils }}</strong><span>active pupil{{ '' if pupils == 1 else 's' }}</span></a>
+  <a class="tile" href="{{ url_for('records_reports') }}"><strong>{{ current_term.name if current_term else 'Set up' }}</strong><span>{{ current_term.session if current_term else 'school records' }}</span></a>{% endif %}
+</div>
+{% if can('owner') %}<form method="post" action="{{ url_for('reset_visits') }}" data-confirm="Set the visit counter back to zero? Applications and messages are not affected." style="margin:-6px 0 18px">{{ csrf_field() }}<button class="link blue">Reset visit counter to zero</button></form>{% endif %}
+<div class="twocol">
+  <div class="card"><h3>Getting started <span class="meta">({{ done }}/{{ checklist|length }})</span></h3>
+    <ul class="checklist">{% for label, ok, link in checklist %}<li class="{{ 'done' if ok }}"><a href="{{ link }}">{{ '✓' if ok else '○' }} {{ label }}</a></li>{% endfor %}</ul>
+    <p class="meta"><a href="{{ url_for('admin_guide') }}">Open the full admin guide</a></p></div>
+  <div class="card"><h3>Visits, last 14 days</h3>
+    <div class="bars" role="img" aria-label="Visits per day">{% for day, n in series %}<div title="{{ day }}: {{ n }}"><i style="height:{{ (n / peak * 100)|round }}%"></i></div>{% endfor %}</div>
+    <p class="meta">{{ total }} visits in total. No personal data is stored.</p></div>
+</div>
+{% if can('admissions') %}<div class="twocol">
+  <div class="card"><h3>Latest applications</h3>{% for a in recent_apps %}<p><strong>{{ a.child_name }}</strong> → {{ a.class_applying }}<br><span class="meta">{{ a.parent_name }} · {{ a.phone }}</span></p>{% else %}<p class="meta">None yet.</p>{% endfor %}</div>
+  <div class="card"><h3>Latest messages</h3>{% for m in recent_msgs %}<p><strong>{{ m.name }}</strong><br><span class="meta">{{ m.message[:90] }}</span></p>{% else %}<p class="meta">None yet.</p>{% endfor %}</div>
+</div>{% endif %}
+{% endblock %}

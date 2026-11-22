@@ -1,0 +1,42 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Messages · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Messages</h1>
+<p class="lead">Private conversations with staff, families and approved class groups. Only the people in a conversation can read it.</p>
+{% include "admin/_comm_tabs.html" %}
+
+<div class="comm-split">
+  <section class="card inbox">
+    <div class="cardhead"><h2>Conversations</h2><a class="btn small inline" href="{{ url_for('comm_compose') }}">+ New message</a></div>
+    <form method="get" class="searchrow"><input type="search" name="q" value="{{ q }}" placeholder="Search messages" aria-label="Search messages"><button class="btn small inline">Search</button>{% if q %}<a href="{{ url_for('comm_messages') }}">Clear</a>{% endif %}</form>
+    {% if cards %}<div class="threadlist">
+      {% for c in cards %}<a class="threadrow {{ 'unread' if c.unread }}" href="{{ url_for('comm_thread', tid=c.row.id) }}">
+        <span class="avatar">{{ c.label[:1]|upper }}</span>
+        <span class="threadmain"><span class="threadtop"><strong>{{ c.label }}</strong><time>{{ c.last.at|comm_dt(short=True) if c.last.at else '' }}</time></span>
+          <span class="preview">{{ c.last.sender }}{% if c.last.sender %}: {% endif %}{{ c.last.text }}</span>
+          <span class="threadmeta">{{ c.members|length }} {{ 'person' if c.members|length == 1 else 'people' }}{% if c.row.kind == 'class' %} · class group{% endif %}</span>
+        </span>
+        {% if c.unread %}<span class="badge">{{ c.unread }}</span>{% endif %}
+      </a>{% endfor %}
+    </div>{% else %}<p class="empty">{% if q %}No conversations match “{{ q }}”.{% else %}No conversations yet. Start one with a staff member, parent or class group.{% endif %}</p>{% endif %}
+  </section>
+
+  <aside class="card">
+    <h2>Start a conversation</h2>
+    <p class="meta">Students and families only see conversations they are part of. Staff can write to staff and to families in their classes.</p>
+    <a class="btn inline" href="{{ url_for('comm_compose') }}">New message</a>
+    <h3>Approved class groups</h3>
+    <p class="meta">A class group includes the class teachers, pupils and their parents. Open one from <a href="{{ url_for('comm_classes') }}">Virtual classrooms</a> or choose “Class group” when writing.</p>
+  </aside>
+</div>
+
+{% if q %}
+<section class="card"><h2>Search results for “{{ q }}”</h2>
+{% if results %}<div class="minilist">{% for m in results %}
+  <a class="minirow" href="{{ url_for('comm_thread', tid=m.thread_id) }}"><span class="avatar">{{ m.sender_name[:1]|upper }}</span>
+    <span class="minimain"><strong>{{ m.sender_name }} · {{ m.created|comm_dt }}</strong><small>{{ m.body[:180] }}</small></span>
+    <span class="meta">Open</span></a>
+{% endfor %}</div>{% else %}<p class="empty">No messages matched. Try a shorter word.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

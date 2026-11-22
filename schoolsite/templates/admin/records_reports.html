@@ -1,0 +1,57 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Report cards · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Report cards</h1>
+<p class="lead">Totals, grades and positions are calculated from the scores. Open a pupil’s report to add comments or print it. Publishing locks every score and comment for the term.</p>
+
+{% if not terms %}<div class="msg error">No term exists yet. {% if can('owner') %}<a href="{{ url_for('records_terms_list') }}">Create a term</a>.{% else %}Ask an owner to create a term.{% endif %}</div>
+{% elif not classes %}<div class="msg error">You have no class available. {% if can('owner') %}<a href="{{ url_for('records_classes_list') }}">Create a class</a> and <a href="{{ url_for('records_assignments_list') }}">assign a teacher</a>.{% else %}Ask an owner to assign you to a class.{% endif %}</div>
+{% else %}
+<form method="get" class="card filter-grid">
+  <div class="field"><label for="term_id">Term</label><select id="term_id" name="term_id" data-autosubmit>{% for t in terms %}<option value="{{ t.id }}" {{ 'selected' if term and t.id == term.id }}>{{ t.session }} · {{ t.name }}{{ ' (current)' if t.is_current else '' }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="class_id">Class</label><select id="class_id" name="class_id" data-autosubmit>{% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if selected and c.id == selected.id }}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div><button class="btn inline">Open</button></div>
+  <noscript><div><button class="btn inline">Apply</button></div></noscript>
+</form>
+
+{% if term and selected and data %}
+<div class="report-toolbar">
+  <div><strong>{{ term.session }} · {{ term.name }}</strong> · {{ selected.name }}
+    {% if term.published %}<span class="tag">Published</span>{% else %}<span class="tag draft">Draft</span>{% endif %}
+  </div>
+  {% if can('owner') %}
+    {% if term.published %}
+    <form method="post" action="{{ url_for('records_term_reopen', term_id=term.id) }}" data-confirm="Reopen results? Scores and comments can be edited again until the term is published again.">{{ csrf_field() }}<button class="btn small inline ghostdark">Reopen results</button></form>
+    {% else %}
+    {% set incomplete = data.students|rejectattr('complete')|list|length %}
+    <form method="post" action="{{ url_for('records_term_publish', term_id=term.id) }}" data-confirm="Publish results for {{ term.session }} {{ term.name }}? Scores and comments will be locked.">{{ csrf_field() }}<button class="btn small inline" {{ 'disabled' if incomplete or not data.students }}>Publish results</button></form>
+    {% endif %}
+  {% endif %}
+</div>
+{% if not term.published and can('owner') %}
+  {% set incomplete = data.students|rejectattr('complete')|list|length %}
+  {% if incomplete %}<div class="msg error">{{ incomplete }} pupil report{{ '' if incomplete == 1 else 's' }} are incomplete. Fill every subject and component before publishing. Enter 0 for a pupil who missed an assessment.</div>
+  {% elif not data.students %}<div class="msg">This class has no active pupils yet.</div>
+  {% else %}<div class="msg success">All {{ data.students|length }} report{{ '' if data.students|length == 1 else 's' }} are complete and ready to publish.</div>{% endif %}
+{% endif %}
+{% if term.published %}
+<div class="msg success">Parents can now check the published report card at <a href="{{ url_for('results_check') }}" target="_blank" rel="noopener">/results</a> using the pupil’s admission number and date of birth.</div>
+{% endif %}
+
+<div class="scroll"><table>
+  <tr><th>Pupil</th><th>Subjects recorded</th><th>Total</th><th>Average</th><th>Grade</th>{% if s.report_show_position == '1' %}<th>Position</th>{% endif %}<th>Status</th><th></th></tr>
+  {% for r in data.students %}<tr>
+    <td><strong>{{ r.student.name }}</strong><br><span class="meta">{{ r.student.admission_no }}</span></td>
+    <td>{{ r.recorded_subjects }} of {{ data.subjects|length }}</td>
+    <td>{{ r.total|round(2)|string|replace('.0','') }} / {{ r.obtainable|round(2)|string|replace('.0','') }}</td>
+    <td>{{ (r.percent|round(1)) if r.percent is not none else '—' }}{% if r.percent is not none %}%{% endif %}</td>
+    <td>{% if r.grade %}<strong>{{ r.grade.grade }}</strong> <span class="meta">{{ r.grade.remark }}</span>{% else %}—{% endif %}</td>
+    {% if s.report_show_position == '1' %}<td>{{ r.position or '—' }}</td>{% endif %}
+    <td>{% if r.complete %}<span class="tag">Complete</span>{% else %}<span class="tag draft">Incomplete</span>{% endif %}</td>
+    <td class="actions"><a href="{{ url_for('records_report', student_id=r.student.id, term_id=term.id) }}">Open / print</a></td>
+  </tr>{% else %}<tr><td colspan="{{ 8 if s.report_show_position == '1' else 7 }}">No active pupils in this class.</td></tr>{% endfor %}
+</table></div>
+<p class="meta">Published reports keep the assessment weights, grade scale and class subject list used at the moment of publishing.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

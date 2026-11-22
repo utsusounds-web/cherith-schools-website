@@ -1,0 +1,4 @@
+{% extends "admin/base_admin.html" %}
+{% block admin %}
+<h1>Replacement tracking code</h1><p>APP-{{ '%04d'|format(rid) }}. Share this only with the verified parent or guardian. The old code is no longer valid.</p><p class="tracking-code">{{ code }}</p><p>This code is displayed only in this response. Do not refresh or resubmit this page.</p><a class="btn" href="{{ url_for('application_detail', rid=rid) }}">Back to application</a>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}How to use the admin · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>How to use the admin</h1>
+<p class="lead">A short guide for {{ roles[role]|lower }}. Opening this page changes nothing on the website.</p>
+
+{% if role == 'owner' %}
+<div class="card">
+  <h2>Owner checklist</h2>
+  <p class="meta">{{ done }} of {{ steps|length }} done. Work through them in any order; each item opens the right screen.</p>
+  <ul class="checklist">{% for label, ok, link, why in steps %}
+    <li class="{{ 'done' if ok }}"><a href="{{ link }}">{{ '✓' if ok else '○' }} {{ label }}</a><br><span class="meta">{{ why }}</span></li>
+  {% endfor %}</ul>
+</div>
+
+<div class="twocol">
+<section class="card"><h2>Your first week</h2>
+<p><strong>1. Set the identity.</strong> Add the name, motto and logo. The logo also appears on the first-visit loading screen and as the browser icon.</p>
+<p><strong>2. Write the public pages.</strong> Under <em>Pages</em>, edit About and Academics, then create any extra pages. Leave <em>Visible</em> unticked until the text is ready.</p>
+<p><strong>3. Fill the home page.</strong> Add a banner, a welcome paragraph, the stats strip and a closing box. A banner picture is never cut: the whole frame is shown, and the brightness, contrast and colour sliders let you adjust it without editing the file.</p>
+<p><strong>4. Add people, news and video.</strong> Staff, news and events, gallery albums, videos and testimonials hide themselves while empty, so visitors never see a blank heading. Add a video under <em>Content</em> by pasting a YouTube or Vimeo link or uploading an MP4 or WebM file.</p>
+<p><strong>5. Open admissions.</strong> In Admissions settings, tick <em>Accept online applications</em>, set optional dates, choose the classes and write the closed message. Then share the <a href="{{ url_for('admissions') }}" target="_blank" rel="noopener">admissions page</a>.</p>
+<p><strong>6. Meet families online.</strong> Under <em>Communication &amp; Media</em>, open <em>Calls &amp; meetings</em>, start a call or schedule a meeting, and invite only the people involved. Test the camera and microphone on this computer before using it with a family.</p>
+<p><strong>6b. Create family accounts.</strong> In <em>Media settings → Family portal accounts</em>, create an account for a pupil or parent. Give the temporary password to the family privately; it is shown once and must be changed at first sign-in. Students can read their class group and materials even when messaging is switched off.</p>
+<p><strong>7. Open the school records.</strong> Create classes, subjects and pupils (you can import a whole class from a CSV file), then assign each class subject to a teacher. Create a term, enter the assessment weights and grade scale, and start marking the daily register.</p>
+<p><strong>8. Add fees and the timetable.</strong> Under <em>Fees</em>, give each class its fee items, generate invoices and record payments as they arrive; receipts print from the pupil’s page. Under <em>Timetable</em>, fill the week for each class and print it. After you publish a term, families can check the report card at <a href="{{ url_for('results_check') }}" target="_blank" rel="noopener">/results</a>.</p>
+</section>
+<section class="card"><h2>What each menu area does</h2>
+<p><strong>Site settings</strong> — identity, colours, contact, home page, section introductions, admissions, announcement or maintenance, fees wording, footer and search.</p>
+<p><strong>Content</strong> — banners, pages, news and events, gallery, videos, staff, FAQ, downloads, home features, testimonials and the menu.</p>
+<p><strong>School life</strong> — the SS3 leavers' magazine. Make one issue per year, then add each SS3 pupil's photo, name, optional position and article. Publish an entry only when the pupil and family are happy with it.</p>
+<p><strong>Communication &amp; Media</strong> — the centre for messages, calls and meetings, virtual classrooms, live events, the media library and history. The overview shows unread messages, missed calls and what is coming up. Teachers can write to colleagues and to families in their classes. Owners control provider keys, upload limits, the recording policy and family portal accounts.</p>
+<p><strong>Calls</strong> — the older private room links are still available for a one-off guest invitation. Use <em>Communication &amp; Media</em> for staff-to-parent calls, meetings and classes.</p>
+<p><strong>School records</strong> — classes, subjects, pupils (import and export), daily attendance, assessment scores, grade scale, class timetable and printable report cards. Teachers only see the classes assigned to them.</p>
+<p><strong>Fees</strong> — the money side: what each class pays per term, invoices, part payments and printable receipts. Only owners can open it.</p>
+<p><strong>Inbox</strong> — applications and contact messages. Assign an owner, set follow-up dates, change status and write a parent update.</p>
+<p><strong>Staff access</strong> — create accounts and pick a role: owner (everything), editor (content only), admissions (inbox and calls) or teacher (registers, scores, reports for assigned classes, and private calls).</p>
+<p><strong>Backups and delivery</strong> — create or download backups, see the email queue and send a delivery test.</p>
+<p><strong>Activity log</strong> — who changed what and when. Applications, notes and codes never appear on the public site.</p>
+</section></div>
+
+<div class="twocol">
+<section class="card"><h2>Email that actually arrives</h2>
+{% if smtp_ready %}<p class="msg success">Email delivery is configured. Send one test from the server to confirm it: <code>python maintenance.py email-test you@example.com</code></p>
+{% else %}<p><strong>Not configured yet.</strong> Queued alerts wait safely in Backups and delivery; submissions are still saved.</p>{% endif %}
+<p>Put the provider settings in <code>data/school.env</code>. For Gmail: turn on 2-Step Verification, create an app password at <code>myaccount.google.com/apppasswords</code>, and paste it as <code>SCHOOL_SMTP_PASSWORD</code>. Never use the normal Gmail password and never send a password by chat or email.</p>
+<p>Restart the site after saving, then run <code>python maintenance.py email-test you@example.com</code>. If authentication fails, recreate the app password. If it times out, check the host, port and starttls or ssl setting.</p>
+<p>Families can still track an application with the private code shown after submitting, even while email is down.</p>
+</section>
+<section class="card"><h2>Backups and recovery</h2>
+<p>A protected backup runs every 24 hours while the site is running; the latest seven are kept in <code>data/backups</code>. Use <em>Back up now</em> before large edits.</p>
+<p>To recover, run <code>python maintenance.py restore BACKUP.zip NEW_FOLDER</code>, then point <code>SCHOOL_DATA</code> at the new folder and restart. Existing data is never overwritten and unsent email is held for review.</p>
+<p>Backups include private records and password hashes. Keep an encrypted copy off the device and never upload backups to public services.</p>
+</section></div>
+
+{% elif role == 'editor' %}
+<div class="twocol">
+<section class="card"><h2>What you can change</h2>
+<p><strong>Content</strong> — pages, news and events, gallery, videos, staff, FAQ, downloads, banners, home features, testimonials and the menu.</p>
+<p><strong>School life</strong> — the SS3 leavers' magazine: an issue per year, with each pupil's photo, name, position and article.</p>
+<p><strong>Some settings</strong> — school name and logo, colours, contact details, home page, section introductions, and footer or search text.</p>
+<p>You cannot open applications, staff accounts, backups or the activity log. Ask an owner if you need one of those.</p>
+</section>
+<section class="card"><h2>Publishing without mistakes</h2>
+<p>Create a page or news item with <em>Visible</em> or <em>Published</em> unticked, write it, then tick it. Empty sections hide themselves, so a half-finished section is never shown.</p>
+<p>Use <em>View website</em> in the menu to check the public result in a new tab. Menu entries point visitors to pages; remove entries you do not use.</p>
+<p>Upload JPG or PNG images; they are resized and cleaned automatically. Write alt text that describes the picture for screen-reader users.</p>
+</section>
+</div>
+<div class="card"><h2>A safe editing order</h2>
+<p><strong>Draft</strong> → <strong>read it aloud</strong> → <strong>add a photo with alt text</strong> → <strong>preview the website</strong> → <strong>make it visible</strong>. If something looks wrong, untick visibility instead of deleting it; an owner can restore a backup if needed.</p></div>
+
+{% elif role == 'teacher' %}
+<div class="twocol">
+<section class="card"><h2>Registers, scores and reports</h2>
+<p><strong>1. Mark the register.</strong> Open <a href="{{ url_for('records_register') }}">Class register</a>, choose the class and today’s date, then mark each pupil present, absent or late. “Mark everyone present” saves time at the start of the day.</p>
+<p><strong>2. Enter scores.</strong> Under <a href="{{ url_for('records_scores') }}">Assessment scores</a>, choose the term and the class subject you teach. Each mark must be between zero and the maximum shown at the top of the column.</p>
+<p><strong>3. Read the report.</strong> Open <a href="{{ url_for('records_reports') }}">Report cards</a> to see totals, grades and class positions. You can add your comment while the term is still a draft.</p>
+<p><strong>4. Print one copy.</strong> Open a pupil’s report and press <em>Print this report</em>. Check the draft stamp is gone before giving it to a family; only an owner can publish results.</p>
+<p><strong>5. Check your week.</strong> Under <a href="{{ url_for('records_timetable') }}">Timetable</a>, choose your class to see and print its timetable. Only an owner can change it, so ask if a slot is wrong.</p>
+<p>You only see classes where an owner has assigned you a subject. If a class is missing, ask an owner to add you under <em>Class subjects</em>.</p>
+</section>
+<section class="card"><h2>Running a parent meeting</h2>
+<p><strong>1. Create a room.</strong> Open <a href="{{ url_for('calls_admin') }}">Calls</a>, give the meeting a clear name (for example “JSS 2 parent meeting — 3pm”), choose <em>Parent or guardian</em> and how long the link should work.</p>
+<p><strong>2. Send the link privately.</strong> Copy the invitation and send it directly to the parent’s WhatsApp or email. Do not post it in a class group; anyone with the link can join while the room is open.</p>
+<p><strong>3. Join before the parent.</strong> Use <em>Join</em> next to the room, allow camera and microphone, and check your picture and sound. The parent opens the link and enters their name on the meeting screen.</p>
+<p><strong>4. Close it afterwards.</strong> Press <em>Close</em> in the calls list so the link stops working. If a link was shared by mistake, press <em>New link</em> to cancel it.</p>
+</section>
+<section class="card"><h2>Privacy and practical care</h2>
+<p>These calls are not recorded by the school. Do not record or photograph a parent or child without permission. Meet in a quiet, professional space and keep other pupils’ information off the screen.</p>
+<p>Invitations expire automatically and every room name is random. Send a link to one family at a time and create a separate room for each meeting.</p>
+<p>Camera and microphone need a secure connection (an <code>https://</code> address) and a current browser. If a family cannot connect, ask them to allow camera and microphone, or use the school phone number.</p>
+<p>You cannot change the public website, applications or staff accounts. Ask an owner if you need something outside Calls.</p>
+</section>
+</div>
+<div class="card"><h2>If the video does not start</h2>
+<p>Allow camera and microphone when the browser asks, then reload. Check that the phone or computer has internet, and try <em>open it in a new tab</em> on the call screen. On a school network, a firewall may block video; use a phone hotspot to test.</p></div>
+
+{% else %}
+<div class="twocol">
+<section class="card"><h2>Your daily routine</h2>
+<p><strong>1. Open the inbox.</strong> Filter by <em>New</em> or <em>Unassigned</em>; search by child, parent, phone or APP number.</p>
+<p><strong>2. Review an application.</strong> Open it, read the details, and change the status only after the school decides. Assign yourself or a colleague and set a follow-up date.</p>
+<p><strong>3. Write a parent update.</strong> The private note is for staff only. The parent update is what the family reads with their tracking code, so keep it factual and kind.</p>
+<p><strong>4. Close the loop.</strong> Mark contact messages done after replying, and export the CSV when the school needs a spreadsheet.</p>
+</section>
+<section class="card"><h2>Privacy and tracking codes</h2>
+<p>Tracking codes are secret passwords. Never post them, email them in bulk, or read one out before the caller confirms the child’s name and the parent’s phone number.</p>
+<p>If a family loses their code, verify their identity by phone, then use <em>Replace tracking code</em> on the application and give the new code directly to them.</p>
+<p>The public tracking page never shows private notes, phone numbers, emails or the child’s name. Put only parent-safe wording in the parent update.</p>
+</section>
+</div>
+<div class="card"><h2>When you are unsure</h2>
+<p>Save nothing you would not want the family to read in the parent update. Ask an owner before deleting an application, changing a staff role, or resetting a code you have not verified by phone.</p></div>
+{% endif %}
+
+<div class="card"><h2>Writing and pictures (everyone)</h2>
+<p>Long text boxes have a formatting toolbar: bold, italic, underline, headings, quotes, colour, size, lists, alignment and links. Put a link on selected words rather than pasting a long address. Clearing formatting removes colour and size but keeps the words.</p>
+<p>Pasted text is cleaned before it is saved, so hidden scripts and unsafe links are dropped. If an old page was written with <code>##</code>, <code>-</code> or <code>**</code>, it still displays correctly.</p>
+<p>Banner pictures are shown whole, never cropped to fill the space. If a picture looks too bright or pale, use the sliders on the banner form instead of editing it again.</p></div>
+
+<div class="card"><h2>Account safety (everyone)</h2>
+<p>Use your own account — never share a login. Change your password from <em>My password</em>; changing it signs out your other devices. Owners can revoke access and change roles from <em>Staff access</em>.</p>
+<p>Log out on shared computers. A session ends after 8 hours without use.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block body %}<main class="center"><div class="loginbox">
+<h1>Create your admin account</h1>
+<p class="lead">You do this once. This account controls the whole website.</p>
+{% for cat, m in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}">{{ m }}</div>{% endfor %}
+<form method="post">{{ csrf_field() }}
+  <div class="field"><label for="u">Username</label><input id="u" type="text" name="username" required autocomplete="username" autocapitalize="none"></div>
+  <div class="field"><label for="p">Password (at least 8 characters)</label><input id="p" type="password" name="password" required minlength="8" autocomplete="new-password"></div>
+  <button class="btn">Create admin account</button>
+</form></div></main>{% endblock %}

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ (title ~ ' · ' if title else '') ~ site.name }}</title>
+<meta name="description" content="{{ s.meta_description or s.motto }}">
+<meta property="og:title" content="{{ title or site.name }}"><meta property="og:site_name" content="{{ site.name }}">
+<meta property="og:description" content="{{ s.meta_description or s.motto }}">
+{% if site.logo_url %}<meta property="og:image" content="{{ request.url_root.rstrip('/') }}{{ site.logo_url }}">{% endif %}
+<meta name="theme-color" content="{{ s.color_primary }}">
+{% if site.logo_url %}<link rel="icon" href="{{ site.logo_url }}">{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+<noscript><style>.loader{display:none!important}</style></noscript>
+<style>{{ site.theme|safe }}</style>
+{% block head %}{% endblock %}
+</head><body class="{% block bodyclass %}{% endblock %}">
+<div class="loader" id="pageloader" role="status" aria-label="Loading {{ site.name }}">
+  <div class="loader-inner">
+    {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% else %}<span class="loader-mark">{{ site.short[:1]|upper }}</span>{% endif %}
+    <span class="loader-name">{{ site.name }}</span>
+    <span class="loader-bar" aria-hidden="true"><i></i></span>
+  </div>
+</div>
+{% block body %}
+{% if s.announcement_on == '1' and s.announcement_text %}
+<div class="announce">{% if s.announcement_link %}<a href="{{ s.announcement_link }}">{{ s.announcement_text }}</a>{% else %}{{ s.announcement_text }}{% endif %}</div>
+{% endif %}
+{% if site.is_admin %}<div class="adminbar">You are logged in as admin · <a href="{{ url_for('admin_home') }}">Dashboard</a> · <a href="{{ url_for('settings_group', group='identity') }}">Change logo and name</a></div>{% endif %}
+{% if s.show_topbar == '1' and (s.phone or s.email or s.hours or site.social) %}
+<div class="topbar"><div class="in">
+  {% if s.phone %}<span>Call <a href="tel:{{ s.phone }}">{{ s.phone }}</a></span>{% endif %}
+  {% if s.email %}<a href="mailto:{{ s.email }}">{{ s.email }}</a>{% endif %}
+  {% if s.hours %}<span>{{ s.hours }}</span>{% endif %}
+  {% if site.social %}<span class="sp">{% for label, url in site.social %}<a href="{{ url }}" rel="noopener">{{ label }}</a>{% endfor %}</span>{% endif %}
+</div></div>
+{% endif %}
+<header class="top"><div class="bar">
+  <a class="brand" href="{{ url_for('home') }}">{% if site.logo_url %}<img class="logo" src="{{ site.logo_url }}" alt="">{% endif %}<span class="brand-name"><span class="long">{{ site.name }}</span><span class="short">{{ site.short }}</span></span></a>
+  <button class="navtoggle" type="button" data-nav-toggle aria-label="Menu" aria-expanded="false">☰</button>
+  <nav class="main" id="mainnav" aria-label="Main">
+    {% for m in site.menu %}<a href="{{ m.url }}" {% if request.path == m.url or (m.url != '/' and request.path.startswith(m.url + '/')) %}aria-current="page"{% endif %}>{{ m.label }}</a>{% endfor %}
+    {% if site.has_videos and not site.videos_in_menu %}<a href="{{ url_for('videos_page') }}" {% if request.path == '/videos' %}aria-current="page"{% endif %}>Videos</a>{% endif %}
+    {% if site.has_magazine and not site.magazine_in_menu %}<a href="{{ url_for('magazine') }}" {% if request.path == '/magazine' or request.path.startswith('/magazine/') %}aria-current="page"{% endif %}>Magazine</a>{% endif %}
+    {% if s.portal_url %}<a class="portal" href="{{ s.portal_url }}">{{ s.portal_label or 'Results portal' }}</a>{% endif %}
+  </nav>
+</div></header>
+{% block pagehead %}{% if title %}<div class="pagehead"><div class="wrap"><span class="eyebrow">{{ site.name }}</span><h1>{{ title }}</h1></div></div>{% endif %}{% endblock %}
+<main class="{% block mainclass %}{% endblock %}">
+{% for cat, m in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}" role="status">{{ m }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+<footer class="site"><div class="in">
+  <div class="cols">
+    <div><span class="fname">{{ site.name }}</span>{% if s.motto %}<p>{{ s.motto }}</p>{% endif %}{% if s.footer_text %}<p class="dim">{{ s.footer_text }}</p>{% endif %}{% if s.founded %}<p class="dim">Serving families since {{ s.founded }}</p>{% endif %}</div>
+    <div><h4>Visit and contact</h4>
+      {% if s.address %}<p>{{ s.address }}</p>{% endif %}
+      {% if s.phone %}<p><a href="tel:{{ s.phone }}">{{ s.phone }}</a>{% if s.phone2 %}<br><a href="tel:{{ s.phone2 }}">{{ s.phone2 }}</a>{% endif %}</p>{% endif %}
+      {% if s.email %}<p><a href="mailto:{{ s.email }}">{{ s.email }}</a></p>{% endif %}
+      {% if s.hours %}<p class="dim">{{ s.hours }}</p>{% endif %}</div>
+    <div><h4>Explore</h4>{% for m in site.menu[:6] %}<p><a href="{{ m.url }}">{{ m.label }}</a></p>{% endfor %}</div>
+    <div><h4>Connect</h4>
+      {% if site.whatsapp_url %}<p><a class="chip" href="{{ site.whatsapp_url }}">Chat on WhatsApp</a></p>{% endif %}
+      {% for label, url in site.social %}<p><a href="{{ url }}" rel="noopener">{{ label }}</a></p>{% endfor %}
+      {% if s.portal_url %}<p><a href="{{ s.portal_url }}">{{ s.portal_label or 'Results portal' }}</a></p>{% endif %}</div>
+  </div>
+  <p class="legal">© {{ now_year }} {{ site.name }}. All rights reserved. · <a href="{{ url_for('results_check') }}">Check results</a> · <a href="{{ url_for('admin_login') }}">Staff login</a></p>
+</div></footer>
+{% endblock %}
+<script src="{{ url_for('static', filename='js/site.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body></html>

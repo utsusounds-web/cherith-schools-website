@@ -1,0 +1,18 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ 'Edit' if editing else 'Add' }} pupil · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>{{ 'Edit' if editing else 'Add' }} pupil</h1>
+<p class="lead">Guardian contacts are private staff records. They are not shown on the public website.</p>
+<form method="post" class="formbox wideform">{{ csrf_field() }}
+  <div class="field"><label for="admission_no">Admission number <span class="req">*</span></label><input id="admission_no" name="admission_no" required maxlength="40" value="{{ values.admission_no or '' }}">{% if errors.admission_no %}<div class="err" role="alert">{{ errors.admission_no }}</div>{% endif %}</div>
+  <div class="field"><label for="name">Full name <span class="req">*</span></label><input id="name" name="name" required maxlength="120" value="{{ values.name or '' }}">{% if errors.name %}<div class="err" role="alert">{{ errors.name }}</div>{% endif %}</div>
+  <div class="field"><label for="class_id">Class <span class="req">*</span></label><select id="class_id" name="class_id" required><option value="">Choose…</option>{% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if values.class_id|string == c.id|string }}>{{ c.name }}</option>{% endfor %}</select>{% if errors.class_id %}<div class="err" role="alert">{{ errors.class_id }}</div>{% endif %}</div>
+  <div class="field"><label for="gender">Gender (optional)</label><select id="gender" name="gender"><option value="">Not recorded</option>{% for g in ['Male','Female','Other'] %}<option value="{{ g }}" {{ 'selected' if values.gender == g }}>{{ g }}</option>{% endfor %}</select>{% if errors.gender %}<div class="err" role="alert">{{ errors.gender }}</div>{% endif %}</div>
+  <div class="field"><label for="date_of_birth">Date of birth (optional)</label><input id="date_of_birth" name="date_of_birth" type="date" value="{{ values.date_of_birth or '' }}">{% if errors.date_of_birth %}<div class="err" role="alert">{{ errors.date_of_birth }}</div>{% endif %}</div>
+  <div class="field"><label for="guardian_name">Parent or guardian name (optional)</label><input id="guardian_name" name="guardian_name" maxlength="120" value="{{ values.guardian_name or '' }}">{% if errors.guardian_name %}<div class="err" role="alert">{{ errors.guardian_name }}</div>{% endif %}</div>
+  <div class="field"><label for="guardian_phone">Guardian phone (optional)</label><input id="guardian_phone" name="guardian_phone" maxlength="40" value="{{ values.guardian_phone or '' }}">{% if errors.guardian_phone %}<div class="err" role="alert">{{ errors.guardian_phone }}</div>{% endif %}</div>
+  <div class="field"><label for="guardian_email">Guardian email (optional)</label><input id="guardian_email" name="guardian_email" type="email" maxlength="120" value="{{ values.guardian_email or '' }}">{% if errors.guardian_email %}<div class="err" role="alert">{{ errors.guardian_email }}</div>{% endif %}</div>
+  {% if editing %}<div class="field"><label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if values.active }}> Active pupil (untick to hide from registers, scores and reports)</label></div>{% endif %}
+  <div class="stickybar"><button class="btn">Save pupil</button><a class="btn ghostdark" href="{{ url_for('records_students') }}">Cancel</a></div>
+</form>
+{% endblock %}

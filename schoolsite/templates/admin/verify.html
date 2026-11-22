@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block body %}<main class="center"><div class="loginbox">
+{% if site.logo_url %}<img class="biglogo" src="{{ site.logo_url }}" alt="">{% endif %}
+<h1>{{ site.name }}</h1><p class="lead">Two-step sign-in for {{ username }}</p>
+{% for cat, m in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}">{{ m }}</div>{% endfor %}
+<form method="post">{{ csrf_field() }}
+  <div class="field"><label for="c">Code from your authenticator app</label>
+    <input id="c" type="text" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code" autofocus required></div>
+  <button class="btn">Continue</button>
+</form>
+<details><summary class="small">Use a recovery code instead</summary>
+<form method="post">{{ csrf_field() }}
+  <div class="field"><label for="r">Recovery code</label><input id="r" type="text" name="recovery" autocapitalize="none" spellcheck="false" required></div>
+  <button class="btn ghost">Use recovery code</button>
+</form></details>
+<form method="post" action="{{ url_for('admin_verify_cancel') }}" class="small">{{ csrf_field() }}<button class="link blue">Cancel and go back</button></form>
+</div></main>{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "family/layout.html" %}
+{% block title %}Waiting · {{ session.title }}{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="20">{% endblock %}
+{% block family %}
+<div class="waitingbox">
+  <span class="waitsymbol" aria-hidden="true">◷</span>
+  <h1>{{ session.title }}</h1>
+  <p class="lead">{{ label }} has not started yet.</p>
+  <p>{{ session.starts_at|comm_dt if session.starts_at else 'The host has not set a start time.' }} · {{ session.duration_min }} minutes · host {{ session.host_name }}</p>
+  <p class="meta">This page checks again every 20 seconds. When the host opens the room, you will be able to join straight away.</p>
+  {% if mine %}<p class="meta">Your invitation: {{ mine.status|capitalize }}{% if mine.role %} · {{ mine.role|capitalize }}{% endif %}</p>{% endif %}
+  <div class="actions center"><a class="btn ghostdark inline" href="{{ url_for('family_sessions_page') }}">Back to classes &amp; meetings</a></div>
+</div>
+{% endblock %}

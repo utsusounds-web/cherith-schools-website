@@ -1,0 +1,11 @@
+{% set cu, cm = comm_counts() %}
+<nav class="commtabs" aria-label="Communication and media">
+  <a href="{{ url_for('comm_home') }}" class="{{ 'on' if request.path == '/admin/comm' }}">Overview</a>
+  <a href="{{ url_for('comm_messages') }}" class="{{ 'on' if request.path.startswith('/admin/comm/messages') }}">Messages{% if cu %}<span class="badge">{{ cu }}</span>{% endif %}</a>
+  <a href="{{ url_for('comm_calls') }}" class="{{ 'on' if request.path.startswith('/admin/comm/calls') or request.path.startswith('/admin/comm/meetings') }}">Calls &amp; meetings{% if cm %}<span class="badge">{{ cm }}</span>{% endif %}</a>
+  <a href="{{ url_for('comm_classes') }}" class="{{ 'on' if request.path.startswith('/admin/comm/classes') }}">Virtual classrooms</a>
+  <a href="{{ url_for('comm_live') }}" class="{{ 'on' if request.path.startswith('/admin/comm/live') }}">Live events</a>
+  <a href="{{ url_for('comm_media_page') }}" class="{{ 'on' if request.path.startswith('/admin/comm/media') }}">Media library</a>
+  <a href="{{ url_for('comm_history') }}" class="{{ 'on' if request.path.startswith('/admin/comm/history') }}">History</a>
+  {% if can('owner') %}<a href="{{ url_for('comm_settings') }}" class="{{ 'on' if request.path.startswith('/admin/comm/settings') }}">Settings</a>{% endif %}
+</nav>

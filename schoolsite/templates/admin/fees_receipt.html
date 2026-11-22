@@ -1,0 +1,48 @@
+{% extends "report_base.html" %}
+{% block title %}Fees receipt {{ payment.id }} · {{ site.name }}{% endblock %}
+{% block content %}
+<div class="reportbar noprint">
+  <a href="{{ url_for('fees_student', student_id=payment.student_id, term_id=payment.term_id) }}">← Back to the pupil’s fees</a>
+  <button class="btn small inline" type="button" data-print>Print this receipt</button>
+</div>
+<main class="report-sheet">
+  <header class="report-head">
+    {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+    <div>
+      <h1>{{ site.name }}</h1>
+      {% if s.motto %}<p class="report-motto">{{ s.motto }}</p>{% endif %}
+      <p class="report-contact">{% if s.address %}{{ s.address }}{% endif %}{% if s.phone %} · {{ s.phone }}{% endif %}{% if s.email %} · {{ s.email }}{% endif %}</p>
+    </div>
+  </header>
+
+  <div class="report-title">
+    <h2>Fees receipt</h2>
+    <p>Receipt no. {{ '%05d'|format(payment.id) }} · {{ payment.received }}</p>
+  </div>
+
+  <section class="report-student">
+    <div><span>Received from</span><strong>{{ payment.student_name }}</strong></div>
+    <div><span>Admission number</span><strong>{{ payment.admission_no }}</strong></div>
+    <div><span>Class</span><strong>{{ payment.class_name }}</strong></div>
+    <div><span>Term</span><strong>{{ payment.session }} · {{ payment.term_name }}</strong></div>
+  </section>
+
+  <table class="report-table">
+    <thead><tr><th>Description</th><th>Amount</th></tr></thead>
+    <tbody>
+      <tr><td>School fees — {{ payment.session }} {{ payment.term_name }}{% if payment.note %}<br><small>{{ payment.note }}</small>{% endif %}</td><td>{{ payment.amount|money }}</td></tr>
+      <tr><td><strong>Total paid</strong></td><td><strong>{{ payment.amount|money }}</strong></td></tr>
+    </tbody>
+  </table>
+
+  <section class="report-summary">
+    <div><span>Invoice for this term</span><strong>{{ payment.invoice_amount|money }}</strong></div>
+    <div><span>Paid so far</span><strong>{{ payment.term_paid|money }}</strong></div>
+    <div><span>Balance</span><strong>{{ balance|money }}</strong></div>
+    <div><span>Paid by</span><strong>{{ payment.method|capitalize }}{% if payment.reference %} · {{ payment.reference }}{% endif %}</strong></div>
+    <div><span>Received by</span><strong>{{ payment.received_by or '—' }}</strong></div>
+  </section>
+
+  {% if s.fee_receipt_note %}<p class="report-footer">{{ s.fee_receipt_note }}</p>{% endif %}
+</main>
+{% endblock %}

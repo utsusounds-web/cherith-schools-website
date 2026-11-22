@@ -1,0 +1,38 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Assessment scores · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Assessment scores</h1>
+<p class="lead">Enter continuous assessment and exam marks. Each box is checked against the maximum set under Assessment weights. Leave a box empty only while the term is still a draft.</p>
+
+{% if not terms %}<div class="msg error">No term exists yet. {% if can('owner') %}<a href="{{ url_for('records_terms_list') }}">Create a term</a>.{% else %}Ask an owner to create a term.{% endif %}</div>
+{% elif not pairs %}<div class="msg error">No class subject has been assigned. {% if can('owner') %}<a href="{{ url_for('records_assignments_list') }}">Assign a subject and teacher</a>.{% else %}Ask an owner to assign you a class and subject.{% endif %}</div>
+{% else %}
+<form method="get" class="card filter-grid">
+  <div class="field"><label for="term_id">Term</label><select id="term_id" name="term_id" data-autosubmit>{% for t in terms %}<option value="{{ t.id }}" {{ 'selected' if term and t.id == term.id }}>{{ t.session }} · {{ t.name }}{{ ' (current)' if t.is_current else '' }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="pair">Class and subject</label><select id="pair" name="pair" data-autosubmit>{% for p in pairs %}<option value="{{ p.class_id }}:{{ p.subject_id }}" {{ 'selected' if pair == p.class_id|string ~ ':' ~ p.subject_id|string }}>{{ p.class_name }} · {{ p.subject_name }}</option>{% endfor %}</select></div>
+  <div><button class="btn inline">Open</button></div>
+  <noscript><div><button class="btn inline">Apply</button></div></noscript>
+</form>
+
+{% if term and term.published %}
+<div class="msg error"><strong>Results are published.</strong> Scores for {{ term.session }} · {{ term.name }} are locked. {% if can('owner') %}Use <a href="{{ url_for('records_reports', term_id=term.id, class_id=class_id) }}">Report cards</a> to reopen the term.{% else %}Ask an owner to reopen the term.{% endif %}</div>
+{% endif %}
+
+{% if not components %}<div class="msg error">No assessment components exist. {% if can('owner') %}<a href="{{ url_for('records_components_list') }}">Add CA and exam weights</a>.{% else %}Ask an owner to set the assessment weights.{% endif %}</div>
+{% elif not students %}<div class="msg">This class has no active pupils. {% if can('owner') %}<a href="{{ url_for('records_student_new') }}">Add a pupil</a>.{% else %}Ask an owner to add pupils.{% endif %}</div>
+{% else %}
+<p class="meta">{{ students|length }} pupil{{ '' if students|length == 1 else 's' }} · {{ components|length }} component{{ '' if components|length == 1 else 's' }} · {{ missing }} empty mark{{ '' if missing == 1 else 's' }}{% if term %} · {{ term.session }} {{ term.name }}{% endif %}</p>
+<form method="post">{{ csrf_field() }}
+  <input type="hidden" name="term_id" value="{{ term.id }}"><input type="hidden" name="pair" value="{{ pair }}">
+  <div class="scroll"><table class="score-table">
+    <tr><th>Pupil</th>{% for c in components %}<th>{{ c.name }}<br><span class="meta">max {{ c.max_score|round(2)|string|replace('.0','') }}</span></th>{% endfor %}</tr>
+    {% for s in students %}<tr>
+      <td><strong>{{ s.name }}</strong><br><span class="meta">{{ s.admission_no }}</span></td>
+      {% for c in components %}<td><input type="number" inputmode="decimal" step="0.01" min="0" max="{{ c.max_score }}" name="s{{ s.id }}_c{{ c.id }}" value="{{ existing.get((s.id, c.id), '') }}" aria-label="{{ c.name }} for {{ s.name }}" {{ 'disabled' if locked }}></td>{% endfor %}
+    </tr>{% endfor %}
+  </table></div>
+  {% if not locked %}<div class="stickybar"><button class="btn">Save scores</button></div>{% endif %}
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

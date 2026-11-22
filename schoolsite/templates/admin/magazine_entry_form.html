@@ -1,0 +1,12 @@
+{% extends "admin/base_admin.html" %}
+{% from "_forms.html" import fields as render_fields %}
+{% block title %}{{ 'Edit' if editing else 'Add' }} pupil article · {{ issue.title }}{% endblock %}
+{% block admin %}
+<p class="meta"><a href="{{ url_for('magazine_entries', mid=issue.id) }}">← {{ issue.title }}</a></p>
+<h1>{{ 'Edit' if editing else 'Add' }} pupil article</h1>
+<p class="lead">Choose an active pupil in an SS3 class. The photo, name and optional position appear on the public page; the article opens for signed-in families.</p>
+<form method="post" enctype="multipart/form-data" class="formbox wideform">{{ csrf_field() }}
+  {{ render_fields(fields, values, errors) }}
+  <div class="stickybar"><button class="btn">Save article</button><a class="btn ghostdark" href="{{ url_for('magazine_entries', mid=issue.id) }}">Cancel</a></div>
+</form>
+{% endblock %}

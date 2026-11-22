@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {{ site.name }}{% endblock %}
+{% block mainclass %}callmain{% endblock %}
+{% block pagehead %}{% endblock %}
+{% block content %}
+<div class="callwrap">
+  <div class="callhead">
+    <div>
+      <span class="eyebrow">{{ 'Staff meeting' if audience == 'staff' else 'Parent and teacher meeting' }}</span>
+      <h1>{{ title }}</h1>
+      <p class="meta">Private room for {{ site.name }} · please do not share this page</p>
+    </div>
+    {% if is_staff %}<a class="btn ghostdark small" href="{{ url_for('calls_admin') }}">Back to calls</a>{% endif %}
+  </div>
+  <div class="callframe">
+    <iframe src="{{ room_url }}" title="Video call: {{ title }}"
+            allow="camera; microphone; fullscreen; display-capture; autoplay; screen-wake-lock"
+            referrerpolicy="no-referrer" allowfullscreen></iframe>
+  </div>
+  <div class="twocol callnotes">
+    <section class="card"><h2>Before you begin</h2>
+    <p>Allow camera and microphone when the browser asks. Headphones make the sound clearer, and joining a few minutes early lets you test the picture.</p>
+    <p class="meta">If the room does not appear, <a href="{{ room_url }}" target="_blank" rel="noopener noreferrer">open it in a new tab</a>. Use a modern browser with a stable internet connection.</p>
+    {% if s.phone %}<p>Need help? Call <a href="tel:{{ s.phone }}">{{ s.phone }}</a>.</p>{% endif %}
+    </section>
+    <section class="card"><h2>Privacy</h2>
+    <p>The school does not record these calls. Please do not record or photograph other people without their permission.</p>
+    <p>This link is private and works until the meeting ends. If it stops working, ask the school for a new one.{% if is_staff %} You can close the room under <a href="{{ url_for('calls_admin') }}">Calls</a> when you finish.{% endif %}</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

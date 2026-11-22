@@ -1,0 +1,15 @@
+{% extends "family/layout.html" %}
+{% block title %}New message · {{ site.name }}{% endblock %}
+{% block family %}
+<div class="narrow">
+  <h1>New message</h1>
+  <p class="lead">Write to one of {{ acc.child }}’s teachers or the school office. Your message is private to that conversation.</p>
+  <form method="post" class="card">{{ csrf_field() }}
+    <div class="field"><label for="person">Who are you writing to?</label>
+      <select id="person" name="person" required><option value="">Choose a teacher or the office…</option>
+        {% for t in teachers %}<option value="{{ t.id }}">{{ t.username }} — {{ 'school office' if t.role in ('owner','admissions') else 'teacher' }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="body">Message</label><textarea id="body" name="body" rows="6" maxlength="4000" required placeholder="Write your message…"></textarea></div>
+    <div class="actions"><button class="btn">Send message</button><a class="btn ghostdark inline" href="{{ url_for('family_messages') }}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

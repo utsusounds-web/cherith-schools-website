@@ -1,0 +1,29 @@
+{% extends "family/layout.html" %}
+{% block title %}{{ session.title }} · {{ site.name }}{% endblock %}
+{% block family %}
+<div class="roomtop">
+  <div><h1>{{ session.title }}</h1>
+    <p class="meta">{{ label }} · hosted by {{ session.host_name }} · {{ live_count }} connected</p></div>
+  <form method="post" action="{{ url_for('family_leave', sid=session.id) }}">{{ csrf_field() }}<button class="btn ghostdark inline">Leave room</button></form>
+</div>
+
+{% if not request.is_secure and not request.host.startswith(('127.0.0.1', 'localhost', '[::1]')) %}
+<div class="msg error">This page is not using HTTPS, so the browser will block the camera and microphone. Open the site over HTTPS.</div>
+{% endif %}
+
+<div class="calllayout">
+  <div class="callmaincol">
+    {% include "partials/room_stage.html" %}
+    <div class="roomfoot">
+      <span>{% if session.kind == 'live' %}You are watching the broadcast. Your microphone stays off.{% else %}Mute yourself when you are not speaking. Use chat to ask a question.{% endif %}</span>
+      <span class="meta">Not recorded</span>
+    </div>
+  </div>
+  <aside class="roomside card">
+    <h2>In the room</h2>
+    <ul class="people">{% for p in participants if p.status == 'joined' %}<li class="personline"><span class="dot on"></span>
+      <span><strong>{{ p.display_name }}</strong><small>{{ p.role }}</small></span></li>{% else %}<li class="empty">Waiting for people to join.</li>{% endfor %}</ul>
+    {% if session.kind == 'class' %}<p class="meta">Lesson materials are in the <a href="{{ url_for('family_media') }}">Media library</a> under {{ acc.class_name }}.</p>{% endif %}
+  </aside>
+</div>
+{% endblock %}

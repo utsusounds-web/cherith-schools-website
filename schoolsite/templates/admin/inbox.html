@@ -1,0 +1,32 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Inbox · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Applications and messages</h1>
+<p class="lead">Review enquiries, assign follow-up, and keep families informed.</p>
+<form method="get" class="card filter-grid">
+<div class="field"><label for="q">Search names, contacts or reference</label><input id="q" name="q" type="search" value="{{ q }}" maxlength="120"></div>
+<div class="field"><label for="status">Application status</label><select id="status" name="status"><option value="">All statuses</option>{% for st in statuses %}<option value="{{ st }}" {{ 'selected' if st == status }}>{{ st|capitalize }}</option>{% endfor %}</select></div>
+<div class="field"><label for="owner">Assigned staff</label><select id="owner" name="owner"><option value="">Everyone</option><option value="unassigned" {{ 'selected' if owner == 'unassigned' }}>Unassigned</option>{% for person in staff %}<option value="{{ person.id }}" {{ 'selected' if owner == person.id|string }}>{{ person.username }}</option>{% endfor %}</select></div>
+<div class="field"><label for="handled">Messages</label><select id="handled" name="handled"><option value="">All messages</option><option value="0" {{ 'selected' if handled == '0' }}>Needs reply</option><option value="1" {{ 'selected' if handled == '1' }}>Handled</option></select></div>
+<div><button class="btn inline">Apply filters</button> <a href="{{ url_for('inbox') }}">Clear</a></div>
+</form>
+<h2>Admission applications <span class="meta">({{ total_apps }})</span></h2>
+<p><a href="{{ url_for('export_csv', kind='applications') }}">Export all applications (CSV)</a></p>
+<div class="scroll"><table>
+<tr><th>Child / reference</th><th>Class</th><th>Parent</th><th>Follow-up</th><th>Status</th><th>Actions</th></tr>
+{% for a in apps %}<tr><td><a href="{{ url_for('application_detail', rid=a.id) }}"><strong>{{ a.child_name }}</strong></a><br><span class="meta">APP-{{ '%04d'|format(a.id) }} · {{ a.created[:10] }}</span></td><td>{{ a.class_applying }}</td>
+<td>{{ a.parent_name }}<br><span class="meta">{{ a.phone }}{% if a.email %}<br>{{ a.email }}{% endif %}</span></td>
+<td>{{ a.assignee or 'Unassigned' }}{% if a.follow_up %}<br><span class="{{ 'err' if a.follow_up < today and a.status not in ['admitted','declined'] else 'meta' }}">Due {{ a.follow_up }}</span>{% endif %}</td>
+<td><form method="post" action="{{ url_for('application_status', rid=a.id) }}">{{ csrf_field() }}<label class="meta" for="status-{{ a.id }}">Status for APP-{{ '%04d'|format(a.id) }}</label><select id="status-{{ a.id }}" name="status">{% for st in statuses %}<option value="{{ st }}" {{ 'selected' if st == a.status }}>{{ st|capitalize }}</option>{% endfor %}</select><button class="link blue">Save status</button></form></td>
+<td class="actions"><a href="{{ url_for('application_detail', rid=a.id) }}">Review</a>{% if can('owner') %}<form method="post" action="{{ url_for('inbox_action', kind='applications', rid=a.id, action='delete') }}" data-confirm="Permanently delete this application and its history?">{{ csrf_field() }}<button class="link">Delete</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6">{% if total_apps == 0 %}No applications yet. Check the <a href="{{ url_for('settings_group', group='admissions') }}">admissions settings</a>; when the form is open, share the <a href="{{ url_for('admissions') }}" target="_blank" rel="noopener">admissions page</a> with parents.{% else %}No applications match these filters. <a href="{{ url_for('inbox') }}">Clear filters</a>.{% endif %}</td></tr>{% endfor %}</table></div>
+<nav class="pagination" aria-label="Application pages">{% if ap > 1 %}<a href="{{ page_link(ap=ap-1) }}">Previous</a>{% endif %}<span>Page {{ ap }} of {{ app_pages }}</span>{% if ap < app_pages %}<a href="{{ page_link(ap=ap+1) }}">Next</a>{% endif %}</nav>
+<h2>Messages <span class="meta">({{ total_msgs }})</span></h2>
+<p><a href="{{ url_for('export_csv', kind='messages') }}">Export all messages (CSV)</a></p>
+<div class="scroll"><table><tr><th>From</th><th>Contact</th><th>Message</th><th>Actions</th></tr>
+{% for m in msgs %}<tr {% if m.handled %}class="dim"{% endif %}><td><strong>{{ m.name }}</strong><br><span class="meta">{{ m.created[:10] }}</span></td><td>{{ m.phone or '' }}{% if m.email %}<br>{{ m.email }}{% endif %}</td><td class="preserve">{{ m.message }}</td>
+<td class="actions"><form method="post" action="{{ url_for('inbox_action', kind='messages', rid=m.id, action='done') }}">{{ csrf_field() }}<button class="link blue">{{ 'Reopen' if m.handled else 'Mark done' }}</button></form>
+{% if can('owner') %}<form method="post" action="{{ url_for('inbox_action', kind='messages', rid=m.id, action='delete') }}" data-confirm="Permanently delete this message?">{{ csrf_field() }}<button class="link">Delete</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="4">{% if total_msgs == 0 %}No messages yet. Enquiries from the <a href="{{ url_for('contact') }}" target="_blank" rel="noopener">contact page</a> appear here.{% else %}No messages match these filters. <a href="{{ url_for('inbox') }}">Clear filters</a>.{% endif %}</td></tr>{% endfor %}</table></div>
+<nav class="pagination" aria-label="Message pages">{% if mp > 1 %}<a href="{{ page_link(mp=mp-1) }}">Previous</a>{% endif %}<span>Page {{ mp }} of {{ msg_pages }}</span>{% if mp < msg_pages %}<a href="{{ page_link(mp=mp+1) }}">Next</a>{% endif %}</nav>
+{% endblock %}

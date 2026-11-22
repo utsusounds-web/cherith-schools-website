@@ -1,0 +1,20 @@
+{% extends "report_base.html" %}
+{% block title %}{{ student.name }} · results · {{ site.name }}{% endblock %}
+{% block content %}
+<div class="reportbar noprint">
+  <span>Published results · {{ term.session }} {{ term.name }}</span>
+  <button class="btn small inline" type="button" data-print>Print or save</button>
+</div>
+
+{% include "_report_sheet.html" %}
+
+<div class="reportbar noprint">
+  <form method="post" action="{{ url_for('results_leave') }}">{{ csrf_field() }}<button class="btn small outline">Check another pupil</button></form>
+</div>
+{% if published|length > 1 %}
+<nav class="reportbar noprint" aria-label="Other published terms">
+  {% for t in published %}<a href="{{ url_for('results_check', term_id=t.id) }}" {% if t.id == term.id %}aria-current="page"{% endif %}>{{ t.session }} · {{ t.name }}</a>{% endfor %}
+</nav>
+{% endif %}
+<p class="meta" style="max-width:780px;margin:18px auto 40px;padding:0 16px">This is a copy of the report card the school has published. If a mark or comment looks wrong, contact the school office. Keep this page private.</p>
+{% endblock %}

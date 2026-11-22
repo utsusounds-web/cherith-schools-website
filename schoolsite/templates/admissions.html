@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_forms.html" import fields as render_fields %}
+{% block content %}
+<div class="prose">{{ s.admissions_intro|rich }}</div>
+<p><a class="btn ghost" href="{{ url_for('track_application') }}">Track an application</a></p>
+{% if accepting %}
+<h2>Apply online</h2>
+<p class="meta">Your details are shared with authorised school staff to process this application and contact you. Please avoid sensitive medical or financial information in the notes. Contact the school to request a correction or deletion.</p>
+<form method="post" class="formbox">{{ csrf_field() }}<div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
+  {{ render_fields(fields, values, errors) }}<button class="btn">Send application</button></form>
+{% else %}<div class="card" role="status">{{ s.admissions_closed }}</div>{% endif %}
+{% endblock %}

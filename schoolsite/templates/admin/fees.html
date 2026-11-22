@@ -1,0 +1,78 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Fees · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Fees</h1>
+<p class="lead">Set the fees for each class and term, create invoices, and record full or part payments. Receipts print from each pupil’s page.</p>
+
+<form method="get" class="card filter-grid">
+  <div class="field"><label for="term_id">Term</label><select id="term_id" name="term_id">{% for t in terms %}<option value="{{ t.id }}" {{ 'selected' if term and t.id == term.id }}>{{ t.session }} · {{ t.name }}{% if t.is_current %} (current){% endif %}</option>{% endfor %}</select></div>
+  <div class="field"><label for="class_id">Class</label><select id="class_id" name="class_id"><option value="">Choose a class</option>{% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if selected and c.id == selected.id }}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div><button class="btn inline">Show</button></div>
+</form>
+
+{% if not terms %}
+<div class="msg error">Create a term under <a href="{{ url_for('records_terms_list') }}">Terms</a> before setting fees.</div>
+{% elif not classes %}
+<div class="msg error">Create a class under <a href="{{ url_for('records_classes_list') }}">Classes and subjects</a> before setting fees.</div>
+{% elif not selected %}
+<p>Choose a class above to see and set its fees.</p>
+{% else %}
+<div class="twocol">
+  <section class="card">
+    <h2>Fee items · {{ selected.name }}</h2>
+    <p class="meta">{{ term.session }} · {{ term.name }}. Amounts are in {{ s.fee_currency }}; change the symbol under <a href="{{ url_for('settings_group', group='fees') }}">Fees and invoices</a>.</p>
+    {% if items %}
+    <div class="scroll"><table>
+      <tr><th>Item</th><th>Amount</th><th></th></tr>
+      {% for item in items %}<tr>
+        <td>{{ item.title }}</td>
+        <td>{{ item.amount|money }}</td>
+        <td class="actions"><a href="{{ url_for('fees_home', term_id=term.id, class_id=selected.id, edit_item=item.id) }}">Edit</a>
+          <form method="post" action="{{ url_for('fee_item_delete', item_id=item.id) }}" data-confirm="Remove this fee item? Invoices already generated keep their amounts.">{{ csrf_field() }}<button class="link">Remove</button></form></td>
+      </tr>{% endfor %}
+      <tr><th>Total per pupil</th><th>{{ total|money }}</th><th></th></tr>
+    </table></div>
+    {% else %}
+    <p>No fee items yet. Add tuition, bus, books and anything else this class pays for.</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('fee_item_save') }}" class="formbox">
+      {{ csrf_field() }}
+      <input type="hidden" name="term_id" value="{{ term.id }}"><input type="hidden" name="class_id" value="{{ selected.id }}">
+      {% if edit_item %}<input type="hidden" name="item_id" value="{{ edit_item.id }}">{% endif %}
+      <div class="field"><label for="title">Item name</label><input id="title" name="title" maxlength="120" required value="{{ edit_item.title if edit_item else '' }}" placeholder="Tuition"></div>
+      <div class="field"><label for="amount">Amount ({{ s.fee_currency }})</label><input id="amount" name="amount" inputmode="decimal" required value="{{ edit_item.amount if edit_item else '' }}" placeholder="25000"></div>
+      <div class="field"><label for="sort">Order</label><input id="sort" name="sort" type="number" min="0" max="999" value="{{ edit_item.sort if edit_item else items|length }}"></div>
+      <button class="btn">{{ 'Save item' if edit_item else 'Add item' }}</button>
+      {% if edit_item %}<a href="{{ url_for('fees_home', term_id=term.id, class_id=selected.id) }}">Cancel</a>{% endif %}
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Invoices for {{ selected.name }}</h2>
+    <p>{{ summary.pupils }} active pupil{{ '' if summary.pupils == 1 else 's' }} · invoiced {{ summary.invoiced|money }} · paid {{ summary.paid|money }} · outstanding {{ summary.balance|money }}</p>
+    <form method="post" action="{{ url_for('fees_generate') }}">
+      {{ csrf_field() }}
+      <input type="hidden" name="term_id" value="{{ term.id }}"><input type="hidden" name="class_id" value="{{ selected.id }}">
+      <button class="btn" {{ 'disabled' if not items }}>Generate invoices from these items</button>
+    </form>
+    <p class="meta">Generating sets every active pupil’s invoice to the current total of the items above. Payments already recorded are kept. Pupils who join later get an invoice when you generate again.</p>
+    <p><a href="{{ url_for('records_students') }}">Manage the class list</a></p>
+  </section>
+</div>
+
+<div class="scroll"><table>
+  <tr><th>Admission no.</th><th>Pupil</th><th>Invoice</th><th>Paid</th><th>Balance</th><th>Status</th></tr>
+  {% for row in rows %}
+  {% set balance = (row.invoice_amount or 0) - (row.paid or 0) %}
+  <tr>
+    <td>{{ row.admission_no }}</td>
+    <td><a href="{{ url_for('fees_student', student_id=row.student_id, term_id=term.id) }}">{{ row.name }}</a></td>
+    <td>{% if row.invoice_id %}{{ row.invoice_amount|money }}{% else %}—{% endif %}</td>
+    <td>{% if row.invoice_id %}{{ row.paid|money }}{% else %}—{% endif %}</td>
+    <td>{% if row.invoice_id %}{{ balance|money }}{% else %}—{% endif %}</td>
+    <td>{% if not row.invoice_id %}<span class="meta">No invoice yet</span>{% elif balance <= 0 %}<span class="ok">Paid</span>{% elif row.paid %}<span class="bad">Part paid</span>{% else %}<span class="bad">Not paid</span>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="6">No active pupils in this class yet. <a href="{{ url_for('records_student_new') }}">Add pupils</a>.</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="authwrap">
+  <div class="authcard">
+    <a class="authbrand" href="{{ url_for('home') }}">
+      {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+      <span>{{ site.name }}<small>Family portal</small></span></a>
+    <h1>Sign in</h1>
+    <p class="lead">Messages, meetings, virtual classes and school media for your family.</p>
+    {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post">{{ csrf_field() }}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required value="{{ username }}" autofocus></div>
+      <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+      <button class="btn">Sign in</button>
+    </form>
+    <p class="meta">Your username and temporary password are given to you by the school office. If you have lost them, contact the office — accounts are never created by the public.</p>
+    <p class="meta">Checking exam results? <a href="{{ url_for('results_check') }}">Use the results page</a> instead.</p>
+    <p class="meta"><a href="{{ url_for('home') }}">← Back to the school website</a></p>
+  </div>
+</div>
+{% endblock %}

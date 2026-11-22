@@ -1,0 +1,64 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Calls &amp; meetings · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Calls &amp; meetings</h1>
+<p class="lead">Private audio and video rooms, scheduled meetings, call history and missed calls. Only invited people can join.</p>
+{% include "admin/_comm_tabs.html" %}
+
+{% for call in incoming %}
+<div class="incoming-call"><div><span class="dotlive"></span><strong>{{ call.caller }}</strong> is calling you now.</div>
+  <div class="actions"><form method="post" action="{{ call.accept }}">{{ csrf_field() }}<button class="btn small inline">Answer</button></form>
+  <form method="post" action="{{ call.decline }}">{{ csrf_field() }}<button class="btn ghostdark small inline">Decline</button></form></div></div>
+{% endfor %}
+
+<div class="twocol" id="start-call">
+  <section class="card"><h2>Start a call now</h2>
+    <p class="meta">A private one-to-one call. The other person sees an incoming call in their portal or admin panel.</p>
+    <form method="post">{{ csrf_field() }}<input type="hidden" name="action" value="call">
+      <div class="field"><label for="call-person">Call</label><select id="call-person" name="person" required>
+        <option value="">Choose an approved person…</option>{% for value, label in options %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select><div class="help">Only staff and family accounts you are allowed to contact appear here.</div></div>
+      <button class="btn inline">Call now</button>
+    </form>
+  </section>
+  <section class="card"><h2>Schedule a meeting</h2>
+    <form method="post">{{ csrf_field() }}<input type="hidden" name="action" value="meeting">
+      <div class="field"><label for="m-title">Meeting name</label><input id="m-title" name="title" required maxlength="120" placeholder="JSS 2 parent meeting"></div>
+      <div class="twofields"><div class="field"><label for="m-start">Starts</label><input id="m-start" name="starts_at" type="datetime-local"></div>
+        <div class="field"><label for="m-duration">Minutes</label><input id="m-duration" name="duration" type="number" min="15" max="240" value="45"></div></div>
+      <label class="check"><input type="checkbox" name="waiting" value="1" checked> Use a waiting room until the host starts</label>
+      <button class="btn inline">Schedule and invite</button>
+    </form>
+  </section>
+</div>
+
+{% if ringing %}
+<section class="card"><h2>Ringing now</h2><div class="minilist">
+{% for r in ringing %}<a class="minirow" href="{{ url_for('comm_call', sid=r.id) }}"><span class="dotlive"></span>
+  <span class="minimain"><strong>{{ r.title }}</strong><small>{{ r.call_status|capitalize }} · started {{ r.call_created|comm_dt }}</small></span><span class="pill ringing">Ringing</span></a>{% endfor %}
+</div></section>
+{% endif %}
+
+{% if active %}
+<section class="card"><h2>Your active calls</h2><div class="minilist">
+{% for r in active %}<a class="minirow" href="{{ url_for('comm_call', sid=r.id) }}"><span class="dotlive"></span>
+  <span class="minimain"><strong>{{ r.title }}</strong><small>Live since {{ r.started_at|comm_dt }}</small></span><span class="pill live">Join</span></a>{% endfor %}
+</div></section>
+{% endif %}
+
+<section class="card"><div class="cardhead"><h2>Meetings and classrooms</h2><a href="{{ url_for('comm_meeting_new') }}">New meeting</a></div>
+{% if meetings %}<div class="scroll"><table><tr><th>Meeting</th><th>Starts</th><th>Status</th><th>Your invitation</th><th></th></tr>
+{% for x in meetings %}<tr><td><strong>{{ x.title }}</strong></td><td>{{ x.starts_at|comm_dt if x.starts_at else 'Any time' }}</td>
+<td><span class="pill {{ x.status }}">{{ x.status|capitalize }}</span></td><td>{{ x.my_role|capitalize }} · {{ x.my_status }}</td>
+<td>{% if x.status == 'live' %}<a href="{{ url_for('comm_session', sid=x.id) }}">Open</a>{% else %}<a href="{{ url_for('comm_session', sid=x.id) }}">Manage</a>{% endif %}</td></tr>
+{% endfor %}</table></div>{% else %}<p class="empty">No upcoming meetings. Schedule one above.</p>{% endif %}
+</section>
+
+<section class="card"><h2>Call history</h2>
+{% if recent %}<div class="scroll"><table><tr><th>Call</th><th>Started</th><th>Length</th><th>Outcome</th><th></th></tr>
+{% for c in recent %}<tr><td>{{ c.title }}</td><td>{{ c.created|comm_dt }}</td>
+<td>{{ (c.ended_at|comm_dt) if c.ended_at else '—' }}</td><td>{{ c.call_status|capitalize }}</td><td><a href="{{ url_for('comm_call', sid=c.id) }}">Details</a></td></tr>
+{% endfor %}</table></div>{% else %}<p class="empty">No calls yet.</p>{% endif %}
+<p class="meta">Calls are not recorded. <a href="{{ url_for('comm_history') }}">See all communication history</a>.</p>
+</section>
+{% endblock %}

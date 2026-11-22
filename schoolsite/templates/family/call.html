@@ -1,0 +1,47 @@
+{% extends "family/layout.html" %}
+{% block title %}{{ session.title }} · Calls · {{ site.name }}{% endblock %}
+{% block family %}
+<div class="familyhead">
+  <div><a class="backlink" href="{{ url_for('family_calls') }}">← Calls</a><h1>{{ session.title }}</h1>
+    <p class="meta">{{ session.caller_name }} → {{ session.callee_name }} · {{ session.call_created|comm_dt }}</p></div>
+  <span class="pill {{ session.call_status }}">{{ {'ringing':'Ringing','answered':'Connected','declined':'Declined','missed':'Missed','completed':'Completed'}.get(session.call_status, session.call_status) }}</span>
+</div>
+
+{% if session.status == 'ringing' %}
+<section class="ringbox" data-callpoll="{{ url_for('family_call_status', sid=session.id) }}" data-callstate="ringing">
+  <div class="ringsymbol" aria-hidden="true">☏</div>
+  {% if is_caller %}
+    <h2>Calling {{ session.callee_name }}…</h2>
+    <p class="meta">The school sees your call in the admin panel. Calls stop ringing after two minutes.</p>
+    <div class="actions center"><form method="post" action="{{ url_for('family_call_end', sid=session.id) }}" data-confirm="Cancel this call?">{{ csrf_field() }}<button class="btn ghostdark">Cancel call</button></form></div>
+  {% else %}
+    <h2>{{ session.caller_name }} is calling you</h2>
+    <p class="meta">Answer to open the private video room.</p>
+    <div class="actions center">
+      <form method="post" action="{{ url_for('family_call_answer', sid=session.id) }}">{{ csrf_field() }}<button class="btn">Answer</button></form>
+      <form method="post" action="{{ url_for('family_call_decline', sid=session.id) }}">{{ csrf_field() }}<button class="btn ghostdark">Decline</button></form>
+    </div>
+  {% endif %}
+</section>
+{% elif session.status == 'live' %}
+<div class="calllayout" data-callpoll="{{ url_for('family_call_status', sid=session.id) }}" data-callstate="live">
+  <div class="callmaincol">
+    {% include "partials/room_stage.html" %}
+    <div class="roomfoot"><span>Connected since {{ session.started_at|comm_dt }} · not recorded</span>
+      <form method="post" action="{{ url_for('family_call_end', sid=session.id) }}" data-confirm="End the call?">{{ csrf_field() }}<button class="btn danger">End call</button></form></div>
+  </div>
+  <aside class="roomside card"><h2>People</h2>
+    <ul class="people">{% for p in participants %}<li class="personline"><span class="dot {{ 'on' if p.status == 'joined' else '' }}"></span>
+      <span><strong>{{ p.display_name }}</strong><small>{{ p.role }}</small></span></li>{% endfor %}</ul>
+    <p class="meta">Only the two people in this call can open the room.</p></aside>
+</div>
+{% else %}
+<section class="card endedbox">
+  <h2>Call {{ {'declined':'declined','missed':'missed','completed':'ended'}.get(session.call_status, 'ended') }}</h2>
+  <p>{{ session.caller_name }} → {{ session.callee_name }}</p>
+  <p class="meta">Started {{ session.call_created|comm_dt }}{% if session.started_at %} · connected for {{ session.started_at|comm_duration(session.ended_at) }}{% endif %}</p>
+  <a class="btn inline" href="{{ url_for('family_calls') }}">Back to calls</a>
+</section>
+{% endif %}
+<p class="meta">Calls are private and are never recorded automatically.</p>
+{% endblock %}

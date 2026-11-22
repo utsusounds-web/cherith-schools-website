@@ -1,0 +1,20 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}SS3 Magazine · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>SS3 Magazine</h1>
+<p class="lead">One issue for each set of leavers. Staff add each pupil’s photo, optional position and article. The cover and names are public; families sign in to read the full articles.</p>
+<a class="btn inline" href="{{ url_for('magazine_admin_new') }}">+ New issue</a>
+<div class="scroll"><table>
+  <tr><th>Year</th><th>Issue</th><th>Entries</th><th>Shown</th><th></th></tr>
+  {% for m in issues %}<tr>
+    <td><strong>{{ m.year }}</strong></td>
+    <td><a href="{{ url_for('magazine_entries', mid=m.id) }}">{{ m.title }}</a></td>
+    <td>{{ m.shown }} of {{ m.entries }} published</td>
+    <td>{{ 'Yes' if m.published else 'Draft' }}</td>
+    <td class="actions"><a href="{{ url_for('magazine_entries', mid=m.id) }}">Entries</a>
+      <a href="{{ url_for('magazine_admin_edit', mid=m.id) }}">Edit</a>
+      {% if m.published %}<a href="{{ url_for('magazine_issue', year=m.year) }}" target="_blank" rel="noopener">View</a>{% endif %}
+      <form method="post" action="{{ url_for('magazine_admin_delete', mid=m.id) }}" data-confirm="Delete this issue and every entry in it?">{{ csrf_field() }}<button class="link">Delete</button></form></td>
+  </tr>{% else %}<tr><td colspan="5">No issues yet. Create “SS3 Magazine {{ now_year }}” to begin.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% macro field(f, v, err) %}
+{% if not f.virtual %}
+{% set req = 'required' if f.required and f.type not in ('image', 'file', 'bool', 'range') else '' %}
+<div class="field">
+{% if f.type == 'bool' %}
+  <label class="check"><input type="checkbox" name="{{ f.name }}" {% if err %}aria-invalid="true"{% endif %} {% if err or f.help %}aria-describedby="{{ 'error_' ~ f.name if err else '' }} {{ 'help_' ~ f.name if f.help else '' }}"{% endif %} value="1" {{ 'checked' if v and v != '0' }}> {{ f.label }}</label>
+{% else %}
+  <label for="f_{{ f.name }}">{{ f.label }}{% if f.required %} <span class="req">*</span>{% endif %}</label>
+  {% if f.type == 'select' %}
+    <select id="f_{{ f.name }}" name="{{ f.name }}" {% if err %}aria-invalid="true"{% endif %} {% if err or f.help %}aria-describedby="{{ 'error_' ~ f.name if err else '' }} {{ 'help_' ~ f.name if f.help else '' }}"{% endif %} {{ req }}><option value="">Choose…</option>
+      {% for val, lab in f.options %}<option value="{{ val }}" {{ 'selected' if v is not none and (v|string) == val }}>{{ lab }}</option>{% endfor %}</select>
+  {% elif f.type == 'textarea' %}
+    <textarea id="f_{{ f.name }}" name="{{ f.name }}" {% if err %}aria-invalid="true"{% endif %} {% if err or f.help %}aria-describedby="{{ 'error_' ~ f.name if err else '' }} {{ 'help_' ~ f.name if f.help else '' }}"{% endif %} {{ req }} rows="{{ 10 if f.rich else (8 if (f.maxlength or 0) > 1500 else 4) }}"{% if f.rich %} data-rich{% endif %}>{{ v if v is not none }}</textarea>
+  {% elif f.type == 'range' %}
+    <div class="rangebox"><input id="f_{{ f.name }}" name="{{ f.name }}" type="range" min="{{ f.min if f.min is defined else 50 }}" max="{{ f.max if f.max is defined else 150 }}" step="1" value="{{ v if v is not none and v != '' else f.default }}" data-photo-filter="{{ f.filter or f.name }}"><output for="f_{{ f.name }}">{{ v if v is not none and v != '' else f.default }}%</output></div>
+  {% elif f.type == 'color' %}
+    <div class="colorrow"><input id="f_{{ f.name }}" name="{{ f.name }}" {% if err %}aria-invalid="true"{% endif %} {% if err or f.help %}aria-describedby="{{ 'error_' ~ f.name if err else '' }} {{ 'help_' ~ f.name if f.help else '' }}"{% endif %} type="color" value="{{ v or '#1c4e9c' }}" data-color-label><code>{{ v }}</code></div>
+  {% elif f.type == 'image' %}
+    {% if v %}<p><img class="thumb" src="{{ upload_url(v) }}" alt="Current image"></p>{% endif %}
+    <input id="f_{{ f.name }}" name="{{ f.name }}" {% if err %}aria-invalid="true"{% endif %} {% if err or f.help %}aria-describedby="{{ 'error_' ~ f.name if err else '' }} {{ 'help_' ~ f.name if f.help else '' }}"{% endif %} type="file" accept="image/*">
+    {% if v %}<label class="check"><input type="checkbox" name="remove_{{ f.name }}" value="1"> Remove the current image</label>{% endif %}
+  {% elif f.type == 'file' %}
+    {% if v %}<p class="meta">Current file: {{ v.split('/')[-1] }}</p>{% endif %}
+    <input id="f_{{ f.name }}" name="{{ f.name }}" {% if err %}aria-invalid="true"{% endif %} {% if err or f.help %}aria-describedby="{{ 'error_' ~ f.name if err else '' }} {{ 'help_' ~ f.name if f.help else '' }}"{% endif %} type="file">
+  {% else %}
+    <input id="f_{{ f.name }}" name="{{ f.name }}" {% if err %}aria-invalid="true"{% endif %} {% if err or f.help %}aria-describedby="{{ 'error_' ~ f.name if err else '' }} {{ 'help_' ~ f.name if f.help else '' }}"{% endif %} type="{{ f.type if f.type in ('number','date','email') else 'text' }}" value="{{ v if v is not none }}" {{ req }}
+      {% if f.min is defined %}min="{{ f.min }}"{% endif %} {% if f.max is defined %}max="{{ f.max }}"{% endif %} {% if f.step is defined %}step="{{ f.step }}"{% endif %} {% if f.maxlength %}maxlength="{{ f.maxlength }}"{% endif %}>
+  {% endif %}
+{% endif %}
+  {% if f.help %}<div class="help" id="help_{{ f.name }}">{{ f.help }}</div>{% endif %}
+  {% if err %}<div class="err" id="error_{{ f.name }}" role="alert">{{ err }}</div>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+{% macro fields(fs, values, errors) %}
+  {% if errors and errors.get('_') %}<div class="msg error">{{ errors['_'] }}</div>{% endif %}
+  {% for f in fs %}{{ field(f, values.get(f.name), errors.get(f.name) if errors else None) }}{% endfor %}
+{% endmacro %}

@@ -1,0 +1,50 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Import pupils · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Import pupils</h1>
+<p class="lead">Add many pupils at once from a spreadsheet. Save the sheet as CSV (comma separated), with one pupil per row. Nothing is saved until you have checked the preview.</p>
+
+<div class="card">
+  <h3>Format</h3>
+  <p>Use these headings in the first row: <strong>{{ columns|join(', ') }}</strong>.</p>
+  <p>Only <strong>Admission number</strong>, <strong>Full name</strong> and <strong>Class</strong> are required. Write dates as YYYY-MM-DD. Class names must match a class you have already created{% if classes %} ({{ classes|map(attribute='name')|join(', ') }}){% endif %}.</p>
+  <p class="meta">The pupil list can be <a href="{{ url_for('records_students_export') }}">downloaded as CSV</a> to use as a starting point. Names starting with = + - or @ are stored as plain text, never as spreadsheet formulas.</p>
+</div>
+
+{% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
+
+{% if rows %}
+<div class="card">
+  <h3>{% if done %}Imported {{ done }} pupil{{ '' if done == 1 else 's' }}{% else %}Check before importing{% endif %}</h3>
+  <p>{% if done %}These rows still have problems and were not imported. Fix them in the file and import again.{% else %}Nothing has been saved yet. Rows marked “Not imported” are skipped.{% endif %}</p>
+  <div class="scroll"><table>
+    <tr><th>Line</th><th>Admission no.</th><th>Pupil</th><th>Class</th><th>Result</th></tr>
+    {% for r in rows %}<tr>
+      <td>{{ r.line }}</td>
+      <td>{{ r.values.admission_no or '—' }}</td>
+      <td>{{ r.values.name or '—' }}</td>
+      <td>{{ r.class_name }}</td>
+      <td>{% if r.errors %}<strong class="bad">Not imported</strong><br><span class="bad">{{ r.errors.values()|join(' ') }}</span>{% else %}<span class="ok">Ready</span>{% endif %}</td>
+    </tr>{% endfor %}
+  </table></div>
+  {% if not done %}
+  <form method="post">
+    {{ csrf_field() }}
+    <textarea name="data" hidden>{{ text }}</textarea>
+    <p style="margin-top:16px"><button class="btn" {{ 'disabled' if not ready }}>Import {{ ready }} pupil{{ '' if ready == 1 else 's' }}</button>
+      <a href="{{ url_for('records_students_import') }}">Start again</a></p>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if not done %}
+<form method="post" enctype="multipart/form-data" class="formbox">
+  {{ csrf_field() }}
+  <div class="field"><label for="file">CSV file</label><input id="file" name="file" type="file" accept=".csv,text/csv"></div>
+  <div class="field"><label for="data">…or paste the rows here</label><textarea id="data" name="data" rows="6" placeholder="Admission number,Full name,Gender,Date of birth,Class,Guardian name,Guardian phone,Guardian email,Active (yes/no)"></textarea></div>
+  <button class="btn">Check the rows</button>
+</form>
+{% endif %}
+<p><a href="{{ url_for('records_students') }}">← Back to pupils</a></p>
+{% endblock %}

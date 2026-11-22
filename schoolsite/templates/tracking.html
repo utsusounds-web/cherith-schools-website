@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Use your reference and private tracking code. A reference number alone cannot access an application. If you lost the code, contact the school so staff can verify your identity.</p>
+{% if error %}<p class="msg error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="formbox">{{ csrf_field() }}
+<div class="field"><label for="reference">Application reference</label><input id="reference" name="reference" type="text" placeholder="APP-0001" maxlength="16" required autocomplete="off"></div>
+<div class="field"><label for="code">Private tracking code</label><input id="code" name="code" type="password" maxlength="128" required autocomplete="off"></div>
+<button class="btn">Check status</button>
+</form>
+{% if application %}
+<section class="card" aria-live="polite"><h2>APP-{{ '%04d'|format(application.id) }}: {{ application.status|capitalize }}</h2>
+<p>Last updated: {{ application.updated or 'Not yet reviewed' }}</p>
+<h3>Progress</h3>
+{% for entry in history %}<div class="history-entry"><strong>{{ entry.status|capitalize }}</strong> <span class="meta">{{ entry.created }}</span>{% if entry.parent_update %}<p class="preserve">{{ entry.parent_update }}</p>{% endif %}</div>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

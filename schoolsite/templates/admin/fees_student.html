@@ -1,0 +1,56 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ student.name }} · fees · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>{{ student.name }}</h1>
+<p class="lead">{{ student.admission_no }} · {{ student.class_name }}</p>
+
+<form method="get" class="card filter-grid">
+  <div class="field"><label for="term_id">Term</label><select id="term_id" name="term_id">{% for t in terms %}<option value="{{ t.id }}" {{ 'selected' if term and t.id == term.id }}>{{ t.session }} · {{ t.name }}{% if t.is_current %} (current){% endif %}</option>{% endfor %}</select></div>
+  <div><button class="btn inline">Show</button></div>
+</form>
+
+{% if not term %}
+<div class="msg error">Create a term under <a href="{{ url_for('records_terms_list') }}">Terms</a> first.</div>
+{% elif not invoice %}
+<div class="msg">No invoice for this pupil this term yet. <a href="{{ url_for('fees_home', term_id=term.id, class_id=student.class_id) }}">Set fees for {{ student.class_name }}</a>.</div>
+{% else %}
+<section class="card">
+  <h2>Invoice · {{ term.session }} {{ term.name }}</h2>
+  <p>{{ invoice.amount|money }} invoiced · {{ paid|money }} paid · <strong>{{ balance|money }} outstanding</strong></p>
+</section>
+
+<section class="card">
+  <h2>Record a payment</h2>
+  <form method="post" action="{{ url_for('fee_payment_save', invoice_id=invoice.id) }}" class="formbox">
+    {{ csrf_field() }}
+    <div class="field"><label for="amount">Amount ({{ s.fee_currency }})</label><input id="amount" name="amount" inputmode="decimal" required placeholder="{{ '%.2f'|format(balance) }}"></div>
+    <div class="field"><label for="method">Paid by</label><select id="method" name="method">{% for key, label in methods %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="reference">Reference (optional)</label><input id="reference" name="reference" maxlength="80" placeholder="Teller or transfer reference"></div>
+    <div class="field"><label for="note">Note (optional)</label><input id="note" name="note" maxlength="300" placeholder="For example: first instalment"></div>
+    <button class="btn">Record payment</button>
+  </form>
+  <p class="meta">The amount cannot be more than the outstanding balance. The person signed in is saved as “received by”.</p>
+</section>
+
+<section class="card">
+  <h2>Payments</h2>
+  {% if payments %}
+  <div class="scroll"><table>
+    <tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Received by</th><th></th></tr>
+    {% for p in payments %}<tr>
+      <td>{{ p.received }}</td>
+      <td>{{ p.amount|money }}</td>
+      <td>{{ p.method|capitalize }}{% if p.note %}<br><span class="meta">{{ p.note }}</span>{% endif %}</td>
+      <td>{{ p.reference or '—' }}</td>
+      <td>{{ p.received_by or '—' }}</td>
+      <td class="actions"><a href="{{ url_for('fee_receipt', payment_id=p.id) }}">Receipt</a>
+        <form method="post" action="{{ url_for('fee_payment_delete', payment_id=p.id) }}" data-confirm="Remove this payment? The receipt will stop working.">{{ csrf_field() }}<button class="link">Remove</button></form></td>
+    </tr>{% endfor %}
+  </table></div>
+  {% else %}
+  <p>No payments recorded for this term yet.</p>
+  {% endif %}
+</section>
+{% endif %}
+<p><a href="{{ url_for('fees_home', term_id=term.id if term else None, class_id=student.class_id) }}">← Back to fees</a></p>
+{% endblock %}

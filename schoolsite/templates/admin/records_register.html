@@ -1,0 +1,40 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Class register · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Class register</h1>
+<p class="lead">Mark attendance for one class and one day. Leave a pupil unmarked if you are not sure; unmarked is not counted as present on the report card.</p>
+
+{% if not classes %}
+<div class="msg error">You have no class to open. {% if can('owner') %}Create a class, add pupils and assign a teacher under <a href="{{ url_for('records_classes_list') }}">Classes and subjects</a>.{% else %}Ask an owner to assign you to a class.{% endif %}</div>
+{% else %}
+<form method="get" class="card filter-grid">
+  <div class="field"><label for="class_id">Class</label><select id="class_id" name="class_id" data-autosubmit>{% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if c.id == class_id }}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="day">Day</label><input id="day" name="day" type="date" value="{{ day }}" max="{{ day }}" data-autosubmit></div>
+  <div><button class="btn inline">Open register</button> <a href="{{ url_for('records_register', class_id=class_id) }}">Today</a></div>
+  <noscript><div><button class="btn inline">Apply</button></div></noscript>
+</form>
+
+<div class="stat-tiles">
+  <div class="tile"><strong>{{ summary.present }}</strong><span>present</span></div>
+  <div class="tile"><strong>{{ summary.late }}</strong><span>late</span></div>
+  <div class="tile"><strong>{{ summary.absent }}</strong><span>absent</span></div>
+  <div class="tile"><strong>{{ summary.unmarked }}</strong><span>unmarked</span></div>
+</div>
+<p class="meta">{{ selected.name if selected else '' }} · {{ day }} · {{ students|length }} active pupil{{ '' if students|length == 1 else 's' }}</p>
+
+{% if students %}
+<form method="post">{{ csrf_field() }}
+  <input type="hidden" name="class_id" value="{{ class_id }}"><input type="hidden" name="day" value="{{ day }}">
+  <div class="register-actions noprint"><button class="btn small inline" type="button" data-mark-all="present">Mark everyone present</button> <button class="btn small inline ghostdark" type="button" data-mark-all="">Clear all</button></div>
+  <div class="scroll"><table class="register-table">
+    <tr><th>Pupil</th><th>Admission no.</th><th>Attendance</th></tr>
+    {% for s in students %}<tr>
+      <td><strong>{{ s.name }}</strong></td><td>{{ s.admission_no }}</td>
+      <td><select name="state_{{ s.id }}" data-attendance aria-label="Attendance for {{ s.name }}"><option value="">Unmarked</option>{% for value, label in states %}<option value="{{ value }}" {{ 'selected' if existing.get(s.id) == value }}>{{ label }}</option>{% endfor %}</select></td>
+    </tr>{% endfor %}
+  </table></div>
+  <div class="stickybar"><button class="btn">Save attendance</button></div>
+</form>
+{% else %}<div class="msg">This class has no active pupils. {% if can('owner') %}<a href="{{ url_for('records_student_new') }}">Add a pupil</a>.{% else %}Ask an owner to add pupils.{% endif %}</div>{% endif %}
+{% endif %}
+{% endblock %}

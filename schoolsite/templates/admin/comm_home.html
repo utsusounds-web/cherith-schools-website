@@ -1,0 +1,90 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Communication &amp; Media · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Communication &amp; Media</h1>
+<p class="lead">One place for conversations, calls, virtual classes, live events and school media.</p>
+{% include "admin/_comm_tabs.html" %}
+
+{% for call in incoming %}
+<div class="incoming-call" data-incoming-call>
+  <div><span class="dotlive"></span><strong>{{ call.caller }}</strong> is calling you now.</div>
+  <div class="actions">
+    <form method="post" action="{{ call.accept }}">{{ csrf_field() }}<button class="btn small inline">Answer</button></form>
+    <form method="post" action="{{ call.decline }}">{{ csrf_field() }}<button class="btn ghostdark small inline">Decline</button></form>
+  </div>
+</div>
+{% endfor %}
+
+<div class="stat-tiles">
+  <a class="tile" href="{{ url_for('comm_messages') }}"><strong>{{ unread }}</strong><span>Unread messages</span></a>
+  <a class="tile" href="{{ url_for('comm_calls') }}"><strong>{{ missed_n }}</strong><span>Missed calls</span></a>
+  <a class="tile" href="{{ url_for('comm_calls') }}"><strong>{{ upcoming|length }}</strong><span>Upcoming meetings and classes</span></a>
+  <a class="tile" href="{{ url_for('comm_live') }}"><strong>{{ live|selectattr('status', 'equalto', 'live')|list|length }}</strong><span>Live now</span></a>
+</div>
+
+<section class="card comm-quick">
+  <h2>Quick actions</h2>
+  <div class="quickgrid">
+    <a class="quick" href="{{ url_for('comm_compose') }}"><span class="qico">✉</span><strong>Send a message</strong><small>Direct, group or class conversation</small></a>
+    <a class="quick" href="{{ url_for('comm_calls') }}#start-call"><span class="qico">☏</span><strong>Start a call</strong><small>Audio or video with an approved person</small></a>
+    <a class="quick" href="{{ url_for('comm_meeting_new') }}"><span class="qico">▦</span><strong>Schedule a meeting</strong><small>Invite staff or family</small></a>
+    <a class="quick" href="{{ url_for('comm_class_new') }}"><span class="qico">▤</span><strong>Open a virtual class</strong><small>Your assigned classes</small></a>
+    <a class="quick" href="{{ url_for('comm_media_upload') }}"><span class="qico">⇪</span><strong>Upload media</strong><small>Photos, recordings, lesson files</small></a>
+    {% if can('owner') %}<a class="quick" href="{{ url_for('comm_live_new') }}"><span class="qico">◉</span><strong>Schedule a live event</strong><small>Assembly, graduation, parent meeting</small></a>
+    <a class="quick" href="{{ url_for('comm_settings') }}"><span class="qico">⚙</span><strong>Media settings</strong><small>Provider, limits and family portal</small></a>{% endif %}
+  </div>
+</section>
+
+<div class="commgrid">
+  <section class="card">
+    <div class="cardhead"><h2>Recent conversations</h2><a href="{{ url_for('comm_messages') }}">Open inbox</a></div>
+    {% if threads %}<div class="minilist">
+      {% for c in threads %}<a href="{{ url_for('comm_thread', tid=c.row.id) }}" class="minirow">
+        <span class="avatar">{{ c.label[:1]|upper }}</span>
+        <span class="minimain"><strong>{{ c.label }}</strong><small>{{ c.last.sender }}: {{ c.last.text }}</small></span>
+        {% if c.unread %}<span class="badge">{{ c.unread }}</span>{% endif %}
+      </a>{% endfor %}
+    </div>{% else %}<p class="empty">No conversations yet. <a href="{{ url_for('comm_compose') }}">Send the first message</a>.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>Coming up</h2><a href="{{ url_for('comm_calls') }}">Meetings</a></div>
+    {% if upcoming %}<div class="minilist">
+      {% for x in upcoming %}<a href="{{ url_for('comm_session', sid=x.id) }}" class="minirow">
+        <span class="datebox">{{ x.starts_at[8:10] if x.starts_at else '—' }}<small>{{ x.starts_at[5:7] if x.starts_at else '' }}</small></span>
+        <span class="minimain"><strong>{{ x.title }}</strong><small>{{ session_label(x) }} · {{ x.starts_at|comm_dt if x.starts_at else 'Any time' }}</small></span>
+        <span class="pill {{ x.status }}">{{ x.status|capitalize }}</span>
+      </a>{% endfor %}
+    </div>{% else %}<p class="empty">No meetings or virtual classes scheduled.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>Live events</h2><a href="{{ url_for('comm_live') }}">All events</a></div>
+    {% if live %}<div class="minilist">{% for x in live %}
+      <a href="{{ url_for('comm_session', sid=x.id) }}" class="minirow"><span class="dotlive"></span>
+        <span class="minimain"><strong>{{ x.title }}</strong><small>{{ 'Live now' if x.status == 'live' else (x.starts_at|comm_dt if x.starts_at else 'Scheduled') }}</small></span>
+        <span class="pill {{ x.status }}">{{ x.status|capitalize }}</span></a>
+    {% endfor %}</div>{% else %}<p class="empty">No broadcasts scheduled.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>Recent media</h2><a href="{{ url_for('comm_media_page') }}">Library</a></div>
+    {% if media %}<div class="minilist">{% for m in media %}
+      <a href="{{ url_for('comm_media_detail', mid=m.id) }}" class="minirow"><span class="fileicon">{{ {'photo':'▧','video':'▶','audio':'♪','document':'▤'}.get(m.kind, '▤') }}</span>
+        <span class="minimain"><strong>{{ m.title }}</strong><small>{{ m.kind|capitalize }} · {{ m.size|comm_size }} · {{ m.created|comm_dt }}</small></span></a>
+    {% endfor %}</div>{% else %}<p class="empty">The library is empty. <a href="{{ url_for('comm_media_upload') }}">Upload a file</a>.</p>{% endif %}
+  </section>
+</div>
+
+{% if missed %}
+<section class="card"><h2>Recent missed calls</h2>
+<div class="scroll"><table><tr><th>From</th><th>When</th><th>Status</th><th></th></tr>
+{% for c in missed %}<tr><td>{{ c.caller_name }}</td><td>{{ c.created|comm_dt }}</td><td>Missed</td>
+<td><a href="{{ url_for('comm_call', sid=c.session_id) }}">Details</a></td></tr>{% endfor %}
+</table></div></section>
+{% endif %}
+
+{% if server.fallback %}
+<div class="msg error">LiveKit was selected but its server keys are missing, so rooms are using Jitsi. Add LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET on the server to use LiveKit.</div>
+{% endif %}
+{% endblock %}
