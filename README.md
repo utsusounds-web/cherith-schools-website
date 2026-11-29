@@ -15,7 +15,8 @@ The first visit to `/admin` on the computer running the site asks for the owner'
 To open it from a phone on the same network: `python run.py --host 0.0.0.0`.
 
 ## What visitors see
-Home page, About, Academics, any extra pages you create, Admissions with an online form and a confirmation page (reference number
+Home page, About, Academics, any extra pages you create, Branches (a campus directory with its own address, phone, email and
+map link, shown once you publish branches), Admissions with an online form and a confirmation page (reference number
 and "what happens next" text), News and Events, Events calendar, Gallery with albums and a full-screen photo viewer (keyboard,
 swipe and captions), Videos (uploaded files or YouTube/Vimeo), Staff, FAQ, Downloads, Contact (form, map, WhatsApp button, office
 hours), a phone-friendly menu, the school logo centred while every page loads (and again when a link takes a moment), an
@@ -26,11 +27,13 @@ pupil’s admission number and date of birth.
 | Area | Controls |
 |---|---|
 | Name and logo | School name, short name, motto, logo (also the browser tab icon), year founded |
-| Colours and look | Main, accent, page-background and card colours, font style, thin contact bar |
+| Colours and look | Main, accent, page-background and card colours, font style, thin contact bar, one button design (shape, size, lettering, hover) used site-wide, automatic gallery grade |
 | Contact and social | Address, phones, email, WhatsApp, office hours, map, social links |
-| Home page | Heading, subheading, buttons, numbers strip, welcome text, principal's message, section titles, show/hide each section |
-| Section introductions | Short welcome text under the heading of News, Events, Gallery, Staff, FAQ, Downloads and Videos (hidden when empty) |
-| Banners | Pictures across the top of the home page, one or a slideshow, each with optional heading, line of text and button |
+| Home page | Heading, subheading, buttons, numbers strip, welcome text and academic divisions, "the difference" section, principal's message, section titles, show/hide each section |
+| Section introductions | Short welcome text under the heading of News, Events, Gallery, Staff, FAQ, Downloads, Videos and Branches (hidden when empty) |
+| Branches and campuses | Each branch's name, address, phone, email, hours, map link, photo and description; mark the main campus (its address takes over the thin top bar); classes can be attached to a branch and the admissions form asks for a campus. Two or more published branches add a Branches link to the menu automatically |
+| Image books | Gallery albums open as a book on a shelf: choose a look (Natural, Warm, Classic, Cool, Monochrome, Vivid) and fine-tune brightness, contrast and colour per page. The website shows the look; original files are never changed |
+| School life | Photos for the home page. Tick one to be the big hero and set its heading, line, button, alignment, height, photo focus, phone picture and photo sliders; the rest form the strip, each keeping its own shape |
 | Admissions | Accepting on/off, opening and closing dates, closed message, staff alert email, open-strip, page text, classes, confirmation messages |
 | Announcement and maintenance | A banner across every page; a "be right back" page for visitors |
 | Footer, links and search | Footer message, results-portal button and link, search-engine description |
@@ -119,7 +122,11 @@ needs a TURN service (for example coturn) so calls work on strict school or mobi
 ask the first person into a room to sign in with a Google, GitHub or Facebook account; a self-hosted server avoids that prompt.
 
 ## Communication & Media Centre
-The admin sidebar has one collapsible **Communication & Media** group (it remembers whether you left it open) with
+The admin sidebar is folded into five groups — **Communication & Media**, **School records**, **Website content**,
+**Admissions & fees** and **Admin & help** — and only one opens at a time, so the list stays short. The group for the
+page you are on opens by itself, and the sidebar remembers your scroll position between pages. The two longest groups fold
+again into small sections: **Website content** into *Pages and pictures*, *People and home* and *Site settings*, and
+**School records** into *Every day* and *Set up*. **Communication & Media** contains
 **Overview**, **Messages**, **Calls & meetings**, **Virtual classrooms**, **Live events**, **Media library**,
 **Communication history** and owner-only **Media settings**. Each area checks the signed-in role before it loads.
 
@@ -176,16 +183,32 @@ and the pupil's article.
   issues and draft entries are never shown on the public pages — preview them from the admin entries screen.
 - Deleting an issue or entry removes its uploaded pictures from `data/media/`.
 
-## Writing styles and banners
+## Writing styles and pictures
 Every long text box (pages, news, events, staff biographies, FAQs, testimonials, section introductions, the magazine
 introduction and article) has a formatting toolbar: bold, italic, underline, strike-through, headings, quotes, text size,
 text colour, highlight colour, lists, alignment, links, undo and clear formatting. Formatting is cleaned by an allowlist
 sanitiser before it is saved, so pasted scripts, event handlers and unsafe links are removed. Older text written with
 `##`, `-` and `**` still renders as before.
 
-Banner pictures are never cropped. The admin sees the exact image on a blurred backdrop, with sliders for **brightness**,
-**contrast** and **colour strength**. The sliders update the preview live and the same filters are applied on the home page.
-Phone and portrait pictures keep their full frame, and the stored width and height of each upload are shown in the list.
+The public site follows a fixed institutional sequence: a slim contact bar, a menu with **Apply Now**, the hero, the five
+school values, about and academic divisions, The Cherith Difference, the four admissions steps, School life, latest news,
+testimonials and the closing "strong foundation" box. Each section hides itself while its content is empty.
+
+The hero uses the **School life** picture that is ticked as the big home-page hero: its own heading, line and button over
+the photo, with text alignment, height, photo focus and an optional phone picture set on the same form. Without a flagged
+photo the page opens with a designed navy brand hero — accent glow, school name, motto and crest — so it looks finished
+before any photo is uploaded. Every other published picture appears in the School life strip. Pictures are never cropped:
+each keeps its own shape (its stored width and height), so the whole photo shows. Sliders for **brightness**, **contrast**
+and **colour strength** update the admin preview live and the same filters are applied on the home page. The stored size of
+each upload is shown in the list.
+
+All buttons — hero, sections, forms, the Apply Now tab — are drawn from one design set under **Colours and look**: shape,
+size, lettering and hover, with colours taken from the school's theme. Gallery photos receive a gentle automatic grade in
+the browser (original file untouched, switchable). Under **Gallery → Image books**, each album opens as a book and every
+page gets its own look: a preset (Natural, Warm, Classic, Cool, Monochrome, Vivid) plus brightness, contrast and colour
+sliders, previewed live and shown on the public gallery and photo viewer without ever altering the file. Each SS3
+magazine entry keeps the pupil's own picture while the issue cover stays separate, and the same look presets colour
+pupil portraits in the issue.
 
 ## First-time admin guide
 Every admin account has **Help → How to use the admin**: a role-aware walkthrough of what each menu area does, a live owner
@@ -228,8 +251,9 @@ It fills the database only with public website text; it never creates or changes
 pupils, applications or backups. Do not run it on a copy that belongs to another school.
 
 ## Tests
-`python -m unittest tests.test_magazine tests.test_editor tests.test_site tests.test_workflow tests.test_records tests.test_security tests.test_comm` (96 end-to-end tests: admin screens, branding changes,
-validation, uploads, forms, inbox search and pages, banners, videos and byte-range delivery, private expiring calls, teacher access,
+`python -m unittest discover tests` (119 end-to-end tests: the premium public shell and home sequence, photo hero, button
+design, editorial gallery grade, admin screens, branding changes,
+validation, uploads, forms, inbox search and pages, School life pictures, videos and byte-range delivery, private expiring calls, teacher access,
 backup and restore, upgrade from an older database, roles, parent tracking, email queue with a stand-in mail server, school.env
 settings, staff delivery fallback, the role-aware admin guide, an empty-install check, restart safety, photo rotation, the gallery
 viewer, proxy headers, the logo loading splash, records setup and defaults, the class register, score validation, report
@@ -241,7 +265,10 @@ private messaging and polling, class groups, family portal login and forced pass
 policy, call answer/decline/missed handling, meeting and live-event access, broadcast viewer restrictions, media
 access by class, refused uploads and guest tokens, and JaaS token signing with fallback, plus the SS3 magazine: one
 entry per pupil, SS3-only entries, public covers with private articles, family sign-in return and draft privacy, and
-the writing toolbar and banner filters: HTML sanitising, range clamping, stored picture size and uncropped display).
+the writing toolbar and picture filters: HTML sanitising, range clamping, stored picture size and uncropped display,
+plus branches and the image book: the published-campus directory, menu and footer links only when branches exist, the
+main-campus address in the top bar, campuses on admission forms and the branch link on classes, and per-photo looks
+(presets and sliders) on gallery and magazine portraits with look-name and slider sanitising).
 
 ## Security
 Passwords are hashed; all forms carry CSRF tokens; uploaded images are re-encoded and documents/videos limited by type and checked

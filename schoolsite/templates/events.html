@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
+<div class="pagegrid"><div class="pagecontent">
 {% if s.events_intro %}<div class="prose intro">{{ s.events_intro|rich }}</div>{% endif %}
 <h2>Coming up</h2>
 {% for e in upcoming %}<a class="event" href="{{ url_for('news_detail', nid=e.id) }}"><div class="date">{{ e.event_date[8:] if e.event_date else '' }}<small>{{ e.event_date[:7] if e.event_date else '' }}</small></div>
   <div><strong>{{ e.title }}</strong><br><span class="meta">{{ e.event_time or '' }}{% if e.location %} · {{ e.location }}{% endif %}</span></div></a>
 {% else %}<p>No upcoming events right now.</p>{% endfor %}
 {% if past %}<h2>Past events</h2>{% for e in past %}<a class="event past" href="{{ url_for('news_detail', nid=e.id) }}"><div class="date">{{ e.event_date[8:] }}<small>{{ e.event_date[:7] }}</small></div><div><strong>{{ e.title }}</strong></div></a>{% endfor %}{% endif %}
+</div>{% include "partials/rail.html" %}</div>
 {% endblock %}

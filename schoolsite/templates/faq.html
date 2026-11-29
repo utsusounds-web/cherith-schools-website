@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
+<div class="pagegrid"><div class="pagecontent">
 {% if s.faq_intro %}<div class="prose intro">{{ s.faq_intro|rich }}</div>{% endif %}
 {% for f in faqs %}<details><summary>{{ f.question }}</summary><p>{{ f.answer }}</p></details>{% else %}<p>No questions have been published yet. Please contact the school office if you need help.</p>{% endfor %}
+</div>{% include "partials/rail.html" %}</div>
 {% endblock %}

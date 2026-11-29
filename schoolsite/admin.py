@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlparse
 from flask import (Response, abort, current_app, flash, redirect, render_template, request, send_file,
                    session, url_for)
 
-from . import calls, crud, db, forms, media, security, settings, workflow, operations
+from . import calls, crud, db, forms, looks, media, security, settings, workflow, operations
 from .security import admin_required
 
 APP_STATUSES = ["new", "contacted", "admitted", "declined"]
@@ -178,7 +178,7 @@ def register(app):
             ("Add your school logo", bool(s["logo"]), url_for("settings_group", group="identity")),
             ("Add your address and phone number", bool(s["address"] and s["phone"]), url_for("settings_group", group="contact")),
             ("Write something on the home page welcome", bool(s["welcome_text"]), url_for("settings_group", group="home")),
-            ("Add a home page banner", n("SELECT COUNT(*) FROM banners") > 0, url_for("banners_new")),
+            ("Add School life pictures", n("SELECT COUNT(*) FROM banners") > 0, url_for("banners_new")),
             ("Post your first news item", n("SELECT COUNT(*) FROM news") > 0, url_for("news_new")),
             ("Add your staff", n("SELECT COUNT(*) FROM staff") > 0, url_for("staff_new")),
             ("Add photos to the gallery", n("SELECT COUNT(*) FROM gallery") > 0, url_for("gallery_admin")),
@@ -230,7 +230,7 @@ def register(app):
                  "Parents use these to reach the school; the WhatsApp button is built from the number."),
                 ("Write the home page welcome", bool(s["welcome_text"]),
                  url_for("settings_group", group="home"),
-                 "Empty home sections stay hidden, so add a short welcome and a banner."),
+                 "Empty home sections stay hidden, so add a short welcome and some School life pictures."),
                 ("Publish your pages", n("SELECT COUNT(*) FROM pages WHERE published=1") > 0,
                  url_for("pages_list"),
                  "Pages appear in the menu only after they are published."),
@@ -349,16 +349,30 @@ def register(app):
               {"name": "photo", "label": "Photo", "type": "image", "folder": "people", "max_px": 600},
               {"name": "sort", "label": "Order on the page (1 comes first)", "type": "number", "min": 0, "max": 999}],
       columns=[("name", "Name"), ("role", "Role"), ("sort", "Order")], list_sql="SELECT id, name, role, sort FROM staff ORDER BY sort, name")
-    c(slug="banners", title="Banners", singular="Banner", table="banners",
-      note="Large pictures across the top of the home page. Add one, or several that change automatically. Nothing appears until you add one.",
-      fields=[{"name": "image", "label": "Banner picture", "type": "image", "folder": "banners", "max_px": 2000,
-               "required": True, "dimensions": ("width", "height")},
+    c(slug="banners", title="School life pictures", singular="Picture", table="banners",
+      note="Add real photos of pupils, lessons and events. One picture can be the big hero at the top of the home page; every other published picture appears in the School life strip, shown whole and uncropped. Nothing appears until you add one.",
+      fields=[{"name": "image", "label": "Picture", "type": "image", "folder": "banners", "max_px": 2000,
+               "required": True, "dimensions": ("width", "height"),
+               "help": "A wide photo works best for the hero. Every picture keeps its own shape and is shown whole."},
               {"name": "width", "type": "number", "virtual": True, "column": True, "default": 0},
               {"name": "height", "type": "number", "virtual": True, "column": True, "default": 0},
+              {"name": "is_hero", "label": "Use as the big home-page hero", "type": "bool",
+               "help": "Only one picture can be the hero. If several are ticked, the first in order is used."},
               {"name": "title", "label": "Heading on the picture (optional)", "maxlength": 120},
               {"name": "subtitle", "label": "Short line under the heading (optional)", "maxlength": 250},
               {"name": "button_text", "label": "Button text (optional)", "maxlength": 30},
               {"name": "button_url", "label": "Button link", "type": "url", "help": "/admissions for a page on this site, or https://… for another site."},
+              {"name": "text_align", "label": "Hero text alignment", "type": "select", "default": "left",
+               "options": [("left", "Left"), ("center", "Centred"), ("right", "Right")]},
+              {"name": "hero_height", "label": "Hero height", "type": "select", "default": "medium",
+               "options": [("compact", "Compact"), ("medium", "Medium"), ("tall", "Tall")]},
+              {"name": "overlay", "label": "Dark overlay over the hero", "type": "range", "default": 35, "min": 0, "max": 80,
+               "help": "Helps white text stay readable on a bright photo."},
+              {"name": "focus", "label": "Which part of the hero photo to keep in view", "type": "select", "default": "center",
+               "options": [("center", "Centre"), ("top center", "Top"), ("bottom center", "Bottom"),
+                           ("left center", "Left"), ("right center", "Right")]},
+              {"name": "mobile_image", "label": "Picture for phones (optional)", "type": "image", "folder": "banners", "max_px": 1400,
+               "help": "A tall or tightly framed version of the hero photo for small screens. Leave empty to use the main picture."},
               {"name": "brightness", "label": "Brightness", "type": "range", "default": 100, "min": 50, "max": 150,
                "help": "The whole picture is always shown; adjust how bright or rich it looks."},
               {"name": "contrast", "label": "Contrast", "type": "range", "default": 100, "min": 50, "max": 150},
@@ -398,6 +412,28 @@ def register(app):
               {"name": "published", "label": "Show on the website", "type": "bool"}],
       columns=[("name", "Name"), ("quote", "Quote"), ("shown", "Shown")],
       list_sql=f"SELECT id, name, quote, {yn('published')} AS shown FROM testimonials ORDER BY sort, id")
+    def branches_saved(row_id, v, was_edit):
+        if v.get("is_main"):
+            db.execute("UPDATE branches SET is_main=0 WHERE id<>?", (row_id,))
+
+    c(slug="branches", title="Branches", singular="Branch", table="branches", after_save=branches_saved,
+      note="Publish a campus to show it on the Branches page with its own address and contacts. Classes can belong to a branch, and families choose a campus on the admissions form. Once two or more branches are published, a Branches link is added to the menu automatically.",
+      fields=[{"name": "name", "label": "Branch name", "required": True, "maxlength": 80,
+               "help": "For example “Main Campus” or “Ajah Campus”."},
+              {"name": "short_name", "label": "Short name (optional)", "maxlength": 30},
+              {"name": "address", "label": "Address", "type": "textarea", "maxlength": 300},
+              {"name": "phone", "label": "Phone", "maxlength": 40},
+              {"name": "email", "label": "Email", "type": "email"},
+              {"name": "hours", "label": "Opening hours", "maxlength": 120, "help": "For example Mon–Fri, 8am–4pm."},
+              {"name": "map_url", "label": "Map link (optional)", "type": "url"},
+              {"name": "note", "label": "Short description", "type": "textarea", "maxlength": 600, "rich": True},
+              {"name": "photo", "label": "Campus photo (optional)", "type": "image", "folder": "branches", "max_px": 1600},
+              {"name": "is_main", "label": "This is the main campus", "type": "bool",
+               "help": "The main campus address replaces the school address in the thin bar at the top of the site."},
+              {"name": "sort", "label": "Order (1 comes first)", "type": "number", "min": 0, "max": 999},
+              {"name": "published", "label": "Show on the website", "type": "bool"}],
+      columns=[("name", "Branch"), ("place", "Address"), ("main", "Main"), ("shown", "Shown")],
+      list_sql=f"SELECT id, name, COALESCE(address,'') AS place, CASE is_main WHEN 1 THEN 'Yes' ELSE '' END AS main, {yn('published')} AS shown FROM branches ORDER BY is_main DESC, sort, name")
     c(slug="menu", title="Menu", singular="Menu item", table="menu_items",
       note="The links across the top of the website. Change the order with the number (1 comes first), hide items, or add your own links.",
       fields=[{"name": "label", "label": "Text", "required": True, "maxlength": 30},
@@ -589,7 +625,7 @@ def register(app):
             done = 0
             try:
                 for f in files:
-                    db.execute("INSERT INTO gallery(title, album, filename) VALUES(?,?,?)", (title, album, media.save_image(f, "gallery", 1600)))
+                    db.execute("INSERT INTO gallery(title, album, filename) VALUES(?,?,?)", (title, album, media.save_image(f, "gallery", 1600, grade=True)))
                     done += 1
             except ValueError as e:
                 flash(str(e), "error")
@@ -603,7 +639,14 @@ def register(app):
     @app.route("/admin/gallery/<int:pid>/edit", methods=["POST"])
     @admin_required
     def gallery_edit(pid):
-        db.execute("UPDATE gallery SET title=?, album=? WHERE id=?", (request.form.get("title", "").strip()[:120], request.form.get("album", "").strip()[:60], pid))
+        def level(name, default):
+            try:
+                return max(50, min(150, int(request.form.get(name, default))))
+            except ValueError:
+                return default
+        db.execute("UPDATE gallery SET title=?, album=?, brightness=?, contrast=?, saturation=? WHERE id=?",
+                   (request.form.get("title", "").strip()[:120], request.form.get("album", "").strip()[:60],
+                    level("brightness", 102), level("contrast", 104), level("saturation", 106), pid))
         flash("Saved.", "success")
         return redirect(url_for("gallery_admin"))
 
@@ -615,6 +658,38 @@ def register(app):
             media.delete(row["filename"])
             db.execute("DELETE FROM gallery WHERE id=?", (pid,))
         return redirect(url_for("gallery_admin"))
+
+    # ---------------- image books ----------------
+    @app.route("/admin/gallery/books")
+    @admin_required
+    def gallery_books():
+        books = db.query("""SELECT g.album AS album, COUNT(*) AS photos,
+                                   (SELECT filename FROM gallery c
+                                     WHERE COALESCE(c.album,'')=COALESCE(g.album,'')
+                                     ORDER BY c.id DESC LIMIT 1) AS cover
+                            FROM gallery g GROUP BY COALESCE(g.album,'')
+                            ORDER BY (COALESCE(g.album,'') = ''), g.album""")
+        return render_template("admin/gallery_books.html", books=books)
+
+    @app.route("/admin/gallery/book")
+    @admin_required
+    def gallery_book():
+        album = request.args.get("album", "").strip()[:60]
+        photos = db.query("SELECT * FROM gallery WHERE COALESCE(album,'')=? ORDER BY id DESC", (album,))
+        return render_template("admin/gallery_book.html", album=album, photos=photos,
+                               presets=looks.PRESETS, extras=looks.EXTRA)
+
+    @app.route("/admin/gallery/<int:pid>/look", methods=["POST"])
+    @admin_required
+    def gallery_look(pid):
+        if not db.one("SELECT 1 FROM gallery WHERE id=?", (pid,)):
+            abort(404)
+        db.execute("UPDATE gallery SET look=?, brightness=?, contrast=?, saturation=? WHERE id=?",
+                   (looks.clean(request.form.get("look")), looks.clamp(request.form.get("brightness")),
+                    looks.clamp(request.form.get("contrast")), looks.clamp(request.form.get("saturation")), pid))
+        security.audit("Gallery look updated", f"gallery/{pid}")
+        flash("Look saved. The website shows it; the original photo is unchanged.", "success")
+        return redirect(url_for("gallery_book", album=request.form.get("album", "").strip()[:60]))
 
     # ---------------- inbox ----------------
     @app.route("/admin/inbox")
@@ -745,7 +820,7 @@ def register(app):
     def export_csv(kind):
         if kind not in ("applications", "messages"):
             abort(404)
-        columns = ("id,child_name,date_of_birth,class_applying,parent_name,phone,email,notes,status,created,assigned_to,follow_up" if kind == "applications"
+        columns = ("id,child_name,date_of_birth,class_applying,campus,parent_name,phone,email,notes,status,created,assigned_to,follow_up" if kind == "applications"
                    else "id,name,phone,email,message,handled,created")
         rows = db.query(f"SELECT {columns} FROM {kind} ORDER BY id")
         security.audit("CSV exported", kind)

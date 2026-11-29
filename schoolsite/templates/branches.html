@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section branchesband"><div class="wrap">
+  {% if intro %}<div class="prose intro branchesintro">{{ intro|rich }}</div>{% endif %}
+  {% if branches %}
+  <div class="branches">{% for b in branches %}
+    <article class="branchcard">
+      {% if b.photo %}<div class="branchphoto"><img src="{{ upload_url(b.photo) }}" alt="{{ b.name }}" loading="lazy"></div>
+      {% else %}<div class="branchphoto branchnone"><span>{{ b.name[:1]|upper }}</span></div>{% endif %}
+      <div class="branchpad">
+        <div class="branchhead"><h2>{{ b.name }}</h2>{% if b.is_main %}<span class="pill">Main campus</span>{% endif %}</div>
+        {% if b.note %}<div class="prose branchNote">{{ b.note|rich }}</div>{% endif %}
+        <ul class="branchfacts">
+          {% if b.address %}<li><span>Address</span>{{ b.address }}</li>{% endif %}
+          {% if b.phone %}<li><span>Phone</span><a href="tel:{{ b.phone }}">{{ b.phone }}</a></li>{% endif %}
+          {% if b.email %}<li><span>Email</span><a href="mailto:{{ b.email }}">{{ b.email }}</a></li>{% endif %}
+          {% if b.hours %}<li><span>Hours</span>{{ b.hours }}</li>{% endif %}
+        </ul>
+        {% if b.map_url or b.phone %}<div class="branchacts">
+          {% if b.map_url %}<a class="btn ghost small" href="{{ b.map_url }}" rel="noopener" target="_blank">Open map</a>{% endif %}
+          {% if b.phone %}<a class="btn small" href="tel:{{ b.phone }}">Call this campus</a>{% endif %}
+        </div>{% endif %}
+      </div>
+    </article>{% endfor %}
+  </div>
+  {% else %}<p class="lead">Our campuses will appear here soon.</p>{% endif %}
+</div></section>
+{% endblock %}

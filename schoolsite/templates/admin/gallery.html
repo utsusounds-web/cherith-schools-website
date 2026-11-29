@@ -2,6 +2,7 @@
 {% block title %}Gallery · {{ site.name }}{% endblock %}
 {% block admin %}
 <h1>Gallery</h1>
+<p class="lead">Photos are grouped into albums. Open the <a class="btn ghost small" href="{{ url_for('gallery_books') }}">image books</a> to give an album its own cover look, page by page, with presets and fine sliders.</p>
 <form method="post" enctype="multipart/form-data" class="formbox wideform">{{ csrf_field() }}
   <div class="field"><label for="ph">Add photos (choose as many as you like)</label><input id="ph" type="file" name="photos" accept="image/*" multiple required></div>
   <div class="field"><label for="al">Album (optional, e.g. Sports Day 2026)</label><input id="al" name="album" maxlength="60"></div>
@@ -12,6 +13,9 @@
 {% for p in photos %}<figure><img src="{{ upload_url(p.filename) }}" alt="{{ p.title or '' }}" loading="lazy">
   <form method="post" action="{{ url_for('gallery_edit', pid=p.id) }}">{{ csrf_field() }}
     <input name="title" value="{{ p.title or '' }}" placeholder="Caption" maxlength="120"><input name="album" value="{{ p.album or '' }}" placeholder="Album" maxlength="60">
+    <div class="photorange"><label>Brightness <input type="range" name="brightness" min="50" max="150" value="{{ p.brightness or 102 }}"></label>
+      <label>Contrast <input type="range" name="contrast" min="50" max="150" value="{{ p.contrast or 104 }}"></label>
+      <label>Colour <input type="range" name="saturation" min="50" max="150" value="{{ p.saturation or 106 }}"></label></div>
     <button class="btn small">Save</button></form>
   <form method="post" action="{{ url_for('gallery_delete', pid=p.id) }}" data-confirm="Delete this photo?">{{ csrf_field() }}<button class="link">Delete photo</button></form></figure>
 {% else %}<p>No photos yet.</p>{% endfor %}</div>

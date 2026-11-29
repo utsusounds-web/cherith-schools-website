@@ -1,3 +1,4 @@
 {% extends "base.html" %}
-{% block content %}{% if page.body %}<div class="prose">{{ page.body|rich }}</div>
-{% else %}<p class="lead">This page has not been written yet.</p>{% if site.is_admin %}<p><a class="btn inline small" href="{{ url_for('pages_edit', row_id=page.id) }}">Write this page</a></p>{% endif %}{% endif %}{% endblock %}
+{% block content %}<div class="pagegrid"><div class="pagecontent">{% if page.body %}<div class="prose">{{ page.body|rich }}</div>
+{% else %}<p class="lead">This page has not been written yet.</p>{% if site.is_admin %}<p><a class="btn inline small" href="{{ url_for('pages_edit', row_id=page.id) }}">Write this page</a></p>{% endif %}{% endif %}</div>
+{% include "partials/rail.html" %}</div>{% endblock %}

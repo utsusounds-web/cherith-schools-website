@@ -1,0 +1,16 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Image books · {{ site.name }}{% endblock %}
+{% block admin %}
+<p class="meta"><a href="{{ url_for('gallery_admin') }}">← Back to the gallery</a></p>
+<h1>Image books</h1>
+<p class="lead">Every album is a book on a shelf. Open one to set its look page by page with presets and fine sliders. The website shows the look; the photo file itself is never changed.</p>
+{% if books %}
+<div class="bookgrid">{% for b in books %}
+  <a class="bookcard" href="{{ url_for('gallery_book', album=b.album) }}">
+    <span class="bookspine">{% if b.cover %}<img src="{{ upload_url(b.cover) }}" alt="" loading="lazy">{% else %}<span class="bookmono">{{ (b.album or site.short)[:1]|upper }}</span>{% endif %}</span>
+    <span class="bookmeta"><strong>{{ b.album or 'Unsorted photos' }}</strong>
+      <span class="meta">{{ b.photos }} page{{ 's' if b.photos != 1 }}</span><span class="bookopen">Open book →</span></span>
+  </a>{% endfor %}
+</div>
+{% else %}<div class="formbox"><p>No photos yet. Add photos in the <a href="{{ url_for('gallery_admin') }}">Gallery</a> first, then their albums appear here as books.</p></div>{% endif %}
+{% endblock %}

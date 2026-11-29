@@ -21,7 +21,8 @@ def register(app, guard, *, slug, title, singular, table, fields, columns, list_
         existing = db.one(f"SELECT * FROM {table} WHERE id=?", (row_id,)) if row_id else None
         if row_id and not existing:
             abort(404)
-        values, errors = (dict(existing) if existing else {}), {}
+        values, errors = dict(existing) if existing else {
+            f["name"]: f["default"] for f in fs if f.get("default") is not None}, {}
         if request.method == "POST":
             values, errors = forms.clean(fs, request.form)
             replaced, created = [], []

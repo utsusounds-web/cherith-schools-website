@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
+<div class="pagegrid"><div class="pagecontent">
 {% if s.staff_intro %}<div class="prose intro">{{ s.staff_intro|rich }}</div>{% endif %}
 {% if staff %}<div class="cards staffgrid">{% for m in staff %}<div class="card person">
   {% if m.photo %}<img src="{{ upload_url(m.photo) }}" alt="{{ m.name }}">{% else %}<div class="avatar">{{ m.name[:1] }}</div>{% endif %}
   <h3>{{ m.name }}</h3><p class="meta">{{ m.role }}</p>{% if m.bio %}<p>{{ m.bio }}</p>{% endif %}</div>{% endfor %}</div>
 {% else %}<p>Staff profiles are being added. Please contact the school office if you would like to speak with a member of the team.</p>{% endif %}
+</div>{% include "partials/rail.html" %}</div>
 {% endblock %}

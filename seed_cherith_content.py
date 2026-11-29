@@ -42,6 +42,18 @@ SETTINGS = {
         "passing the test. We work closely with parents, because a child thrives when home and school "
         "pull in the same direction."
     ),
+    "academic_levels": (
+        "Nursery | Nursery 1 to Nursery 2 | /academics\n"
+        "Primary | Primary 1 to Primary 6 | /academics\n"
+        "Junior Secondary | JSS 1 to JSS 3 | /academics\n"
+        "Senior Secondary | SS 1 to SS 3 | /academics"
+    ),
+    "difference_title": "The Cherith Difference",
+    "difference_text": (
+        "<p><strong>Academic excellence, moral clarity and spiritual grounding</strong> held together in one "
+        "purposeful school day.</p><ul><li>High expectations, explained and upheld</li>"
+        "<li>Discipline that builds self-respect</li><li>A community that knows every family</li></ul>"
+    ),
     "features_title": "Why families choose us",
     "head_name": "Mrs Chinelu Adeleke",
     "head_title": "Principal",

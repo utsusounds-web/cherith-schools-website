@@ -105,6 +105,41 @@ def init(schema):
                     if name not in present:
                         c.execute(f"ALTER TABLE banners ADD COLUMN {name} {definition}")
                 c.execute("PRAGMA user_version=7")
+        if version < 8:
+            with c:
+                for table, columns in {
+                    "banners": {"is_hero": "INTEGER NOT NULL DEFAULT 0", "text_align": "TEXT NOT NULL DEFAULT 'left'",
+                                "hero_height": "TEXT NOT NULL DEFAULT 'medium'", "overlay": "INTEGER NOT NULL DEFAULT 35",
+                                "focus": "TEXT NOT NULL DEFAULT 'center'", "mobile_image": "TEXT"},
+                    "gallery": {"brightness": "INTEGER NOT NULL DEFAULT 102", "contrast": "INTEGER NOT NULL DEFAULT 104",
+                                "saturation": "INTEGER NOT NULL DEFAULT 106"},
+                    "magazine_entries": {"own_photo": "TEXT"},
+                }.items():
+                    present = {row[1] for row in c.execute(f"PRAGMA table_info({table})")}
+                    for name, definition in columns.items():
+                        if name not in present:
+                            c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+                c.execute("PRAGMA user_version=8")
+        if version < 9:
+            with c:
+                c.execute("""CREATE TABLE IF NOT EXISTS branches(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL,
+                    short_name TEXT, address TEXT, phone TEXT, email TEXT, hours TEXT, map_url TEXT, note TEXT,
+                    photo TEXT, sort INTEGER DEFAULT 0, is_main INTEGER NOT NULL DEFAULT 0,
+                    published INTEGER NOT NULL DEFAULT 1, created TEXT DEFAULT CURRENT_TIMESTAMP)""")
+                for table, columns in {
+                    "classes": {"branch_id": "INTEGER REFERENCES branches(id) ON DELETE SET NULL"},
+                    "applications": {"campus": "TEXT"},
+                    "gallery": {"look": "TEXT NOT NULL DEFAULT ''"},
+                    "magazine_entries": {"look": "TEXT NOT NULL DEFAULT ''",
+                                         "brightness": "INTEGER NOT NULL DEFAULT 100",
+                                         "contrast": "INTEGER NOT NULL DEFAULT 100",
+                                         "saturation": "INTEGER NOT NULL DEFAULT 100"},
+                }.items():
+                    present = {row[1] for row in c.execute(f"PRAGMA table_info({table})")}
+                    for name, definition in columns.items():
+                        if name not in present:
+                            c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+                c.execute("PRAGMA user_version=9")
         c.commit()
     finally:
         c.close()

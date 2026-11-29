@@ -4,7 +4,7 @@
 <p><a href="{{ url_for('inbox') }}">Back to inbox</a></p>
 <h1>APP-{{ '%04d'|format(a.id|int) }} · {{ a.child_name }}</h1>
 <div class="twocol"><section class="card"><h2>Application details</h2><dl>
-<dt>Class</dt><dd>{{ a.class_applying }}</dd><dt>Date of birth</dt><dd>{{ a.date_of_birth }}</dd><dt>Parent or guardian</dt><dd>{{ a.parent_name }}</dd><dt>Phone</dt><dd>{{ a.phone }}</dd><dt>Email</dt><dd>{{ a.email or 'Not provided' }}</dd><dt>Submitted</dt><dd>{{ a.created }}</dd><dt>Notes from applicant</dt><dd class="preserve">{{ a.notes or 'None' }}</dd></dl></section>
+<dt>Class</dt><dd>{{ a.class_applying }}</dd><dt>Campus</dt><dd>{{ a.campus or 'Not specified' }}</dd><dt>Date of birth</dt><dd>{{ a.date_of_birth }}</dd><dt>Parent or guardian</dt><dd>{{ a.parent_name }}</dd><dt>Phone</dt><dd>{{ a.phone }}</dd><dt>Email</dt><dd>{{ a.email or 'Not provided' }}</dd><dt>Submitted</dt><dd>{{ a.created }}</dd><dt>Notes from applicant</dt><dd class="preserve">{{ a.notes or 'None' }}</dd></dl></section>
 <form method="post" class="formbox">{{ csrf_field() }}<h2>Review and follow up</h2>
 <div class="field"><label for="status">Status (visible to parent)</label><select id="status" name="status">{% for st in statuses %}<option value="{{ st }}" {{ 'selected' if st == a.status }}>{{ st|capitalize }}</option>{% endfor %}</select></div>
 <div class="field"><label for="assigned_to">Responsible staff member</label><select id="assigned_to" name="assigned_to"><option value="">Unassigned</option>{% for person in staff %}<option value="{{ person.id }}" {{ 'selected' if person.id|string == a.assigned_to|string }}>{{ person.username }}</option>{% endfor %}</select></div>

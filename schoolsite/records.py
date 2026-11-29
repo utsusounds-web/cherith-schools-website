@@ -314,11 +314,16 @@ def register(app):
     # ---------------- setup ----------------
     crud.register(app, owner_required, slug="records_classes", path="/admin/records/classes",
                   title="Classes", singular="Class", table="classes",
-                  note="Create the classes that pupils belong to. A class cannot be deleted while it still has pupils or subjects.",
+                  note="Create the classes that pupils belong to. A class cannot be deleted while it still has pupils or subjects. If your school has several campuses, you can attach each class to a branch.",
                   fields=[{"name": "name", "label": "Class name", "required": True, "maxlength": 80},
+                          {"name": "branch_id", "label": "Branch or campus (optional)", "type": "select",
+                           "options": lambda: [(row["id"], row["name"]) for row in
+                                               db.query("SELECT id, name FROM branches ORDER BY is_main DESC, sort, name")],
+                           "help": "Leave as “Not set” if your school has one campus."},
                           {"name": "sort", "label": "Order (1 comes first)", "type": "number", "min": 0, "max": 999, "default": 0}],
-                  columns=[("name", "Class"), ("sort", "Order")],
-                  list_sql="SELECT id, name, sort FROM classes ORDER BY sort, name")
+                  columns=[("name", "Class"), ("branch_name", "Branch"), ("sort", "Order")],
+                  list_sql="""SELECT c.id, c.name, COALESCE(b.name, '—') AS branch_name, c.sort
+                              FROM classes c LEFT JOIN branches b ON b.id=c.branch_id ORDER BY c.sort, c.name""")
     crud.register(app, owner_required, slug="records_subjects", path="/admin/records/subjects",
                   title="Subjects", singular="Subject", table="subjects",
                   note="A subject can be offered by several classes. A subject with scores cannot be deleted.",

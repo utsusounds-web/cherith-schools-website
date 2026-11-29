@@ -57,6 +57,41 @@ class SiteTests(unittest.TestCase):
             c.close()
 
     # ---------- the admin can reach every screen ----------
+    def test_admin_menu_is_five_foldable_groups_that_keep_position(self):
+        home = self.admin.get("/admin").data.decode()
+        self.assertEqual(home.count("data-nav-group="), 5)
+        self.assertEqual(home.count("data-nav-toggle"), 5)
+        for key in ("comm", "records", "content", "money", "admin"):
+            self.assertIn(f'data-nav-group="{key}"', home)
+        for label in ("Communication &amp; Media", "School records", "Website content",
+                      "Admissions &amp; fees", "Admin &amp; help"):
+            self.assertIn(label, home)
+        self.assertIn('class="navgroup open" data-nav-group="comm"',
+                      self.admin.get("/admin/comm").data.decode())
+        self.assertIn('class="navgroup open" data-nav-group="records"',
+                      self.admin.get("/admin/records/register").data.decode())
+        self.assertIn('class="navgroup open" data-nav-group="content"',
+                      self.admin.get("/admin/settings/identity").data.decode())
+        self.assertIn('class="navgroup open" data-nav-group="money"',
+                      self.admin.get("/admin/fees").data.decode())
+        self.assertIn('class="navgroup open" data-nav-group="admin"',
+                      self.admin.get("/admin/guide").data.decode())
+        self.assertGreaterEqual(home.count("data-subgroup="), 5)
+        for label in ("Pages and pictures", "People and home", "Site settings",
+                      "Every day", "Set up"):
+            self.assertIn(label, home)
+        self.assertIn('data-subgroup="pages" open',
+                      self.admin.get("/admin/banners").data.decode())
+        self.assertIn('data-subgroup="daily" open',
+                      self.admin.get("/admin/records/register").data.decode())
+        self.assertIn('data-subgroup="settings" open',
+                      self.admin.get("/admin/settings/identity").data.decode())
+        script = Path(__file__).resolve().parent.parent.joinpath(
+            "schoolsite", "static", "js", "admin.js").read_text()
+        self.assertIn("adminSidebarScroll", script)
+        self.assertIn("data-nav-toggle", script)
+        self.assertIn("data-subgroup", script)
+
     def test_every_admin_page_loads(self):
         paths = ["/admin"] + [f"/admin/settings/{g}" for g in ("identity", "look", "contact", "home", "intros", "admissions", "announce", "records", "seo")]
         paths += [f"/admin/{s}" for s in ("pages", "news", "staff", "faqs", "downloads", "features", "testimonials", "menu", "gallery", "videos", "inbox", "admins", "security", "password", "calls", "records")]
@@ -109,13 +144,45 @@ class SiteTests(unittest.TestCase):
 
     def test_background_and_surface_colours_are_changeable(self):
         home = self.visitor.get("/").data.decode()
-        self.assertIn("--bg:#ffe3ee", home)                      # the default page colour is a bright light pink, not white
-        self.assertIn("--surface:#fff2f8", home)                 # menu bar and cards are a lighter pink
+        self.assertIn("--bg:#ffe3ee", home)                      # the default soft tint for section bands
+        self.assertIn("--surface:#fff2f8", home)                 # the default form and sidebar colour
         self.assertIn("Saved", self.settings("look", color_primary="#1b3a6b", color_accent="#c24d7b", color_background="#fdf3e1", color_surface="#fffaf0", font_style="elegant", show_topbar="1").data.decode())
         home = self.visitor.get("/").data.decode()
         self.assertIn("--bg:#fdf3e1", home)
         self.assertIn("--surface:#fffaf0", home)
         self.assertIn(b"Choose a colour", self.settings("look", color_primary="#1b3a6b", color_accent="#c24d7b", color_background="white", color_surface="#ffffff", font_style="elegant").data)
+
+    def test_public_header_is_white_and_offers_an_apply_button(self):
+        home = self.visitor.get("/").data.decode()
+        self.assertIn('<header class="top">', home)
+        self.assertIn('class="navapply"', home)
+        self.assertIn('href="/admissions" class="navapply"', home)
+        css = Path(__file__).resolve().parent.parent.joinpath("schoolsite", "static", "css", "site.css").read_text()
+        self.assertIn("header.top{background:#fff", css)
+        self.assertIn("position:sticky", css)
+        self.assertIn("nav.main a.navapply{background:var(--accent)", css)
+
+    def test_home_leads_with_a_brand_hero_then_school_life(self):
+        self.admin.upload("/admin/banners/new", {"image": (io.BytesIO(png(size=(2000, 900))), "day.png"),
+                                                 "title": "Sports day", "published": "1"})
+        home = self.visitor.get("/").data.decode()
+        self.assertIn('class="hero brandhero"', home)
+        self.assertIn('class="hero-crest"', home)
+        self.assertIn("data-schoollife", home)
+        self.assertLess(home.index('class="hero brandhero"'), home.index("data-schoollife"))
+        css = Path(__file__).resolve().parent.parent.joinpath("schoolsite", "static", "css", "site.css").read_text()
+        self.assertIn(".hero.brandhero{", css)
+        self.assertIn("radial-gradient", css)
+        self.assertIn("var(--primary-deep)", css)
+
+    def test_inner_pages_have_a_navy_heading_band_and_a_quick_contact_rail(self):
+        page = self.visitor.get("/about").data.decode()
+        for needle in ('class="pagehead"', 'class="crumbs"', 'class="pagegrid"', 'class="rail"'):
+            self.assertIn(needle, page)
+        self.assertIn('class="pagegrid"', self.visitor.get("/faq").data.decode())
+        css = Path(__file__).resolve().parent.parent.joinpath("schoolsite", "static", "css", "site.css").read_text()
+        self.assertIn(".pagehead{background:linear-gradient(135deg,var(--primary-deep),var(--primary))", css)
+        self.assertIn(".rail{position:sticky", css)
 
     # ---------- contact, social, banner, maintenance ----------
     def test_contact_social_announcement_and_maintenance(self):
@@ -309,7 +376,7 @@ class SiteTests(unittest.TestCase):
     def test_only_pictures_added_by_the_admin_appear(self):
         home = self.visitor.get("/").data.decode()
         self.assertNotIn("<img", home)                      # a brand-new site shows no pictures at all
-        self.assertNotIn('class="banner"', home)
+        self.assertNotIn("data-schoollife", home)
         self.assertNotIn("rel=\"icon\"", home)
         self.assertEqual(self.visitor.get("/static/img/art/hero.jpg", follow=False).status_code, 404)
         self.assertEqual(self.visitor.get("/favicon.ico", follow=False).status_code, 204)
@@ -317,7 +384,7 @@ class SiteTests(unittest.TestCase):
             self.assertNotIn("<img", self.visitor.get(page).data.decode(), page)
         self.admin.upload("/admin/banners/new", {"image": (io.BytesIO(png(size=(1600, 900))), "school.png"), "published": "1"})
         home = self.visitor.get("/").data.decode()
-        self.assertIn('class="banner"', home)               # the admin's own picture now appears
+        self.assertIn("data-schoollife", home)              # the admin's own picture now appears
         self.assertEqual(home.count("<img"), 1)
         self.admin.upload("/admin/settings/identity", {"school_name": "Hope", "logo": (io.BytesIO(png()), "l.png")})
         self.assertEqual(self.visitor.get("/favicon.ico", follow=False).status_code, 302)
@@ -330,17 +397,15 @@ class SiteTests(unittest.TestCase):
         self.admin.upload("/admin/banners/new", {"image": (io.BytesIO(png((0, 90, 160), (2000, 800))), "two.png"), "title": "Sports day", "sort": "2", "published": "1"})
         self.admin.upload("/admin/banners/new", {"image": (io.BytesIO(png((9, 9, 9), (2000, 800))), "three.png"), "title": "Hidden one", "sort": "3"})   # not published
         home = self.visitor.get("/").data.decode()
-        self.assertIn("data-banner", home)
-        self.assertEqual(len(re.findall(r'class="slide( on)?"', home)), 2)  # two published slides
+        self.assertIn("data-schoollife", home)
+        self.assertEqual(home.count('class="slife-item"'), 2)   # two published pictures, all shown at once
         self.assertIn("Admissions", home)
         self.assertIn("Sports day", home)
         self.assertNotIn("Hidden one", home)
-        self.assertIn('class="bprev"', home)                                # arrows appear when there is more than one
         self.assertLess(home.index("Admissions"), home.index("Sports day"))
         self.admin.post("/admin/banners/2/delete")
         home = self.visitor.get("/").data.decode()
-        self.assertEqual(len(re.findall(r'class="slide( on)?"', home)), 1)
-        self.assertNotIn('class="bprev"', home)                             # a single banner has no arrows
+        self.assertEqual(home.count('class="slife-item"'), 1)
         self.assertEqual(len(list(Path(self.dir, "uploads", "banners").glob("*"))), 2)   # the deleted banner's file is gone
 
     def test_a_new_site_contains_no_invented_content(self):

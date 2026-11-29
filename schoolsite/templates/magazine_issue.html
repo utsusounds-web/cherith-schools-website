@@ -15,7 +15,7 @@
   {% if entries %}
   <div class="cards magpeople">{% for e in entries %}
     <article class="card magperson">
-      {% if e.photo %}<img class="magphoto" src="{{ upload_url(e.photo) }}" alt="{{ e.name }}">{% else %}<div class="magphoto magempty">{{ e.name[:1]|upper }}</div>{% endif %}
+      {% if e.photo %}<img class="magphoto" src="{{ upload_url(e.photo) }}" alt="{{ e.name }}"{% if e.look %} style="{{ photo_style(e.look, e.brightness, e.contrast, e.saturation) }}"{% endif %}>{% else %}<div class="magphoto magempty">{{ e.name[:1]|upper }}</div>{% endif %}
       <div class="pad">
         <div class="magname"><h3>{{ e.name }}</h3>{% if e.position %}<span class="pill magpos">{{ e.position }}</span>{% endif %}</div>
         <a class="btn ghost small" href="{{ url_for('magazine_article', year=issue.year, eid=e.id) }}">Read full article</a>

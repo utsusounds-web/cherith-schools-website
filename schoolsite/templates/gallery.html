@@ -5,7 +5,10 @@
 {% if albums %}<p class="filters"><a class="chip {{ 'on' if not album }}" href="{{ url_for('gallery_page') }}">All</a>{% for a in albums %}<a class="chip {{ 'on' if a == album }}" href="{{ url_for('gallery_page', album=a) }}">{{ a }}</a>{% endfor %}</p>{% endif %}
 <div class="photos">{% for g in photos %}<figure>
   <button type="button" class="photobtn" data-lightbox data-src="{{ upload_url(g.filename) }}" data-caption="{{ g.title or '' }}" aria-label="Open photo{{ ': ' ~ g.title if g.title else '' }}">
-    <img src="{{ upload_url(g.filename) }}" alt="{{ g.title or site.name ~ ' photo' }}" loading="lazy"></button>
+    {% if g.look %}{% set lookfilter = photo_style(g.look, g.brightness or 102, g.contrast or 104, g.saturation or 106) %}<img class="photograded" src="{{ upload_url(g.filename) }}" alt="{{ g.title or site.name ~ ' photo' }}" loading="lazy" style="{{ lookfilter }}" data-grade="{{ lookfilter }}">
+    {% elif s.gallery_grade == '1' %}<img class="photograded" src="{{ upload_url(g.filename) }}" alt="{{ g.title or site.name ~ ' photo' }}" loading="lazy"
+         style="--g-b:{{ g.brightness or 102 }}%;--g-c:{{ g.contrast or 104 }}%;--g-s:{{ g.saturation or 106 }}%" data-grade="--g-b:{{ g.brightness or 102 }}%;--g-c:{{ g.contrast or 104 }}%;--g-s:{{ g.saturation or 106 }}%">
+    {% else %}<img src="{{ upload_url(g.filename) }}" alt="{{ g.title or site.name ~ ' photo' }}" loading="lazy">{% endif %}</button>
   {% if g.title %}<figcaption>{{ g.title }}</figcaption>{% endif %}</figure>
 {% else %}<p>Photos will appear here.</p>{% endfor %}</div>
 {% endblock %}

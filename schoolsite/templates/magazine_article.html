@@ -4,10 +4,11 @@
 <p class="meta"><a href="{{ url_for('magazine_issue', year=entry.year) }}">← {{ entry.issue_title }}</a></p>
 <article class="magarticle">
   <header class="magarticlehead">
-    {% if entry.photo %}<img src="{{ upload_url(entry.photo) }}" alt="{{ entry.name }}">{% else %}<div class="magempty">{{ entry.name[:1]|upper }}</div>{% endif %}
+    {% if entry.photo %}<img src="{{ upload_url(entry.photo) }}" alt="{{ entry.name }}"{% if entry.look %} style="{{ photo_style(entry.look, entry.brightness, entry.contrast, entry.saturation) }}"{% endif %}>{% else %}<div class="magempty">{{ entry.name[:1]|upper }}</div>{% endif %}
     <div><span class="eyebrow">{{ entry.issue_title }} · {{ entry.year }}</span><h1>{{ entry.name }}</h1>
       {% if entry.position %}<span class="pill magpos">{{ entry.position }}</span>{% endif %}</div>
   </header>
+  {% if entry.own_photo %}<figure class="magspread"><img src="{{ upload_url(entry.own_photo) }}" alt="The magazine feature by {{ entry.name }}" loading="lazy"><figcaption>The magazine feature</figcaption></figure>{% endif %}
   <div class="prose magbody">{{ entry.article|rich }}</div>
   <div class="actions"><a class="btn ghostdark inline" href="{{ url_for('magazine_issue', year=entry.year) }}">Back to the issue</a>
     <button class="btn ghostdark inline" type="button" onclick="window.print()">Print this article</button></div>

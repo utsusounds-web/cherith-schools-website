@@ -2,9 +2,27 @@
   // Phone menu
   document.addEventListener("click", function (e) {
     var t = e.target.closest("[data-nav-toggle]");
-    if (t) { var n = document.getElementById("mainnav"); var open = n.classList.toggle("open"); t.setAttribute("aria-expanded", open); }
-    var s = e.target.closest("[data-side-toggle]");
-    if (s) { var sideOpen = document.getElementById("sidebar").classList.toggle("open"); s.setAttribute("aria-expanded", sideOpen); }
+    if (t && !t.closest("#sidebar")) { var n = document.getElementById("mainnav"); var open = n.classList.toggle("open"); t.setAttribute("aria-expanded", open); }
+  });
+  // Elegant menu drop-downs: click to pin open, click elsewhere or Escape to close
+  document.addEventListener("click", function (e) {
+    var button = e.target.closest("[data-nav-drop]");
+    var current = button ? button.closest(".navdrop") : null;
+    document.querySelectorAll(".navdrop.open").forEach(function (d) {
+      if (d !== current) { d.classList.remove("open"); var b = d.querySelector("[data-nav-drop]"); if (b) b.setAttribute("aria-expanded", "false"); }
+    });
+    if (button) {
+      var open = current.classList.toggle("open");
+      button.setAttribute("aria-expanded", open);
+    }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll(".navdrop.open").forEach(function (d) {
+      d.classList.remove("open");
+      var b = d.querySelector("[data-nav-drop]");
+      if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); }
+    });
   });
   // "Are you sure?" on delete buttons
   document.addEventListener("submit", function (e) {
@@ -25,28 +43,6 @@
     }
     if (e.target.closest("[data-print]")) window.print();
   });
-})();
-
-// Banner slideshow: automatic, with arrows and dots; pauses on hover and respects reduced-motion settings
-(function () {
-  var box = document.querySelector("[data-banner]");
-  if (!box) return;
-  var slides = box.querySelectorAll(".slide"), dots = box.querySelectorAll(".dot"), i = 0, timer;
-  if (slides.length < 2) return;
-  function show(n) {
-    slides[i].classList.remove("on"); if (dots[i]) dots[i].classList.remove("on");
-    i = (n + slides.length) % slides.length;
-    slides[i].classList.add("on"); if (dots[i]) dots[i].classList.add("on");
-    var img = slides[i].querySelector("img"); if (img) img.loading = "eager";
-  }
-  function play() { stop(); if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) timer = setInterval(function () { show(i + 1); }, 6000); }
-  function stop() { clearInterval(timer); }
-  box.querySelector(".bprev").addEventListener("click", function () { show(i - 1); play(); });
-  box.querySelector(".bnext").addEventListener("click", function () { show(i + 1); play(); });
-  dots.forEach(function (d, k) { d.addEventListener("click", function () { show(k); play(); }); });
-  box.addEventListener("mouseenter", stop); box.addEventListener("mouseleave", play);
-  box.addEventListener("focusin", stop); box.addEventListener("focusout", play);
-  play();
 })();
 
 // Copy buttons (invitation links)
@@ -97,6 +93,9 @@ document.addEventListener("click", function (e) {
     var item = items[index];
     img.src = item.getAttribute("data-src");
     img.alt = item.querySelector("img") ? item.querySelector("img").alt : "";
+    var graded = item.querySelector("img[data-grade]");
+    if (graded) { img.setAttribute("style", graded.getAttribute("data-grade")); img.classList.add("photograded"); }
+    else { img.removeAttribute("style"); img.classList.remove("photograded"); }
     var text = item.getAttribute("data-caption") || "";
     cap.textContent = text;
     cap.hidden = !text;

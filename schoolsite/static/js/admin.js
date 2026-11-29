@@ -140,8 +140,91 @@
     });
   }
 
+  // ---------------------------------------------------------------- sidebar
+  // Foldable groups plus a scroll position that survives toggles and reloads.
+  function setupSidebar() {
+    var side = document.getElementById("sidebar");
+    if (!side) return;
+    var key = "adminSidebarScroll";
+    var groups = side.querySelectorAll("[data-nav-group]");
+    function buttonFor(group) { return group.querySelector("[data-nav-toggle]"); }
+    function remember() {
+      try { sessionStorage.setItem(key, String(side.scrollTop)); } catch (_) {}
+    }
+    side.addEventListener("scroll", remember, { passive: true });
+    window.addEventListener("pagehide", remember);
+
+    function setOpen(group, open) {
+      group.classList.toggle("open", open);
+      var button = buttonFor(group);
+      if (button) button.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    each(groups, function (group) {
+      var button = buttonFor(group);
+      if (!button) return;
+      button.addEventListener("click", function () {
+        var open = !group.classList.contains("open");
+        each(groups, function (other) { if (other !== group) setOpen(other, false); });
+        setOpen(group, open);
+        // Leave the scroll container where it is; moving it is what made the
+        // menu jump back to the top while someone was working lower down.
+        remember();
+      });
+    });
+
+    each(side.querySelectorAll("details[data-subgroup]"), function (fold) {
+      fold.addEventListener("toggle", function () {
+        if (!fold.open) return;
+        each(fold.parentNode.children, function (other) {
+          if (other !== fold && other.tagName === "DETAILS" && other.hasAttribute("data-subgroup")) other.open = false;
+        });
+      });
+    });
+
+    function reveal() {
+      var saved = 0;
+      try { saved = parseInt(sessionStorage.getItem(key) || "0", 10) || 0; } catch (_) {}
+      if (saved) side.scrollTop = saved;
+      var active = side.querySelector("nav a.on");
+      if (!active) return;
+      var box = side.getBoundingClientRect(), item = active.getBoundingClientRect();
+      if (item.top < box.top + 12) side.scrollTop -= box.top + 12 - item.top;
+      else if (item.bottom > box.bottom - 12) side.scrollTop += item.bottom - box.bottom + 12;
+    }
+    requestAnimationFrame(reveal);
+    window.addEventListener("pageshow", function (e) { if (e.persisted) requestAnimationFrame(reveal); });
+
+    var mobile = document.querySelector("[data-side-toggle]");
+    if (mobile) mobile.addEventListener("click", function () {
+      var open = side.classList.toggle("open");
+      mobile.setAttribute("aria-expanded", open ? "true" : "false");
+      requestAnimationFrame(reveal);
+    });
+  }
+
+  function setupLookBooks() {
+    each(document.querySelectorAll("[data-look-page]"), function (page) {
+      var img = page.querySelector(".bookpic img");
+      if (!img) return;
+      var update = function () {
+        var pick = page.querySelector('input[name="look"]:checked');
+        var parts = [];
+        each(page.querySelectorAll('input[type="range"][data-dim]'), function (r) {
+          parts.push(r.getAttribute("data-dim") + "(" + r.value + "%)");
+        });
+        if (pick && pick.getAttribute("data-filter")) parts.push(pick.getAttribute("data-filter"));
+        img.style.filter = parts.join(" ");
+      };
+      each(page.querySelectorAll('input[name="look"]'), function (r) { r.addEventListener("change", update); });
+      each(page.querySelectorAll('input[type="range"][data-dim]'), function (r) { r.addEventListener("input", update); });
+      update();
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     each(document.querySelectorAll("textarea[data-rich]"), setupEditor);
     setupFilters();
+    setupSidebar();
+    setupLookBooks();
   });
 })();

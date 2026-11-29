@@ -1,21 +1,6 @@
-// Communication & Media Centre: accordion, composer, message polling,
-// incoming-call notices, call status and the optional LiveKit room.
+// Communication & Media Centre: composer, message polling, incoming-call
+// notices, call status and the optional LiveKit room.
 (function () {
-  // Remember whether the Communication & Media group is open.
-  var group = document.querySelector('[data-nav-group="comm"]');
-  if (group) {
-    var toggle = group.querySelector('[data-comm-toggle]');
-    var stored = null;
-    try { stored = localStorage.getItem("commNavOpen"); } catch (_) {}
-    if (stored === "1") { group.classList.add("open"); toggle.setAttribute("aria-expanded", "true"); }
-    if (stored === "0") { group.classList.remove("open"); toggle.setAttribute("aria-expanded", "false"); }
-    toggle.addEventListener("click", function () {
-      var open = group.classList.toggle("open");
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-      try { localStorage.setItem("commNavOpen", open ? "1" : "0"); } catch (_) {}
-    });
-  }
-
   // Compose: show only the pane for the chosen conversation type.
   document.querySelectorAll("[data-compose]").forEach(function (form) {
     var radios = form.querySelectorAll("[data-compose-kind]");

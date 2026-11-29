@@ -5,13 +5,38 @@ from pathlib import Path
 
 from flask import Flask, abort, render_template, send_from_directory, url_for
 
-from . import db, media, richtext, security, seed, settings
+from . import db, looks, media, richtext, security, seed, settings
 from .schema import SCHEMA
 
 SANS = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif"
 SERIF = "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif"
 ROUND = "'Trebuchet MS', 'Segoe UI', system-ui, sans-serif"
 FONTS = {"elegant": (SANS, SERIF), "sans": (SANS, SANS), "serif": (SERIF, SERIF), "rounded": (ROUND, ROUND)}
+BTN_SHAPES = {"square": "2px", "soft": "10px", "rounded": "14px", "pill": "999px"}
+BTN_SIZES = {"compact": ("0.8rem", "12px 18px"), "normal": ("0.9rem", "14px 25px"), "large": ("1rem", "17px 32px")}
+BTN_CASES = {"normal": "none", "upper": "uppercase"}
+BTN_HOVERS = {"lift": ("translateY(-2px)", "1"), "darken": ("none", "0.88"), "both": ("translateY(-2px)", "0.88")}
+# Menu addresses that belong together in one elegant dropdown. Labels stay admin-controlled.
+NAV_GROUPS = {"/about": "About", "/staff": "About", "/faq": "About", "/downloads": "About",
+              "/academics": "Academics",
+              "/gallery": "School Life", "/videos": "School Life", "/magazine": "School Life",
+              "/news": "News & Events", "/events": "News & Events"}
+
+
+def nav_groups(items):
+    """Group the admin's menu into top-level links and a few dropdowns, keeping its order."""
+    groups, seen = [], {}
+    for m in items:
+        url = (m["url"] or "").strip()
+        key = NAV_GROUPS.get(url.rstrip("/") or "/") if not url.startswith("http") else None
+        if not key:
+            groups.append({"label": m["label"], "url": url, "children": [], "key": None})
+            continue
+        if key not in seen:
+            seen[key] = {"label": key, "url": url, "children": [], "key": key}
+            groups.append(seen[key])
+        seen[key]["children"].append({"label": m["label"], "url": url})
+    return groups
 
 
 def create_app(data_dir=None):
@@ -34,8 +59,14 @@ def create_app(data_dir=None):
     with app.app_context():
         db.init(SCHEMA)
         seed.run()
+        # banners added before sizes were stored still need their real shape on the home page
+        for row in db.query("SELECT id, image FROM banners WHERE width=0 OR height=0"):
+            size = media.read_size(data / "uploads" / row["image"])
+            if size:
+                db.execute("UPDATE banners SET width=?, height=? WHERE id=?", (size[0], size[1], row["id"]))
     app.jinja_env.filters["rich"] = richtext.render
     app.jinja_env.globals["upload_url"] = lambda p: url_for("uploads", path=p) if p else None
+    app.jinja_env.globals["photo_style"] = looks.style
 
     @app.context_processor
     def _site():
@@ -49,17 +80,38 @@ def create_app(data_dir=None):
         digits = "".join(ch for ch in s["whatsapp"] if ch.isdigit())
         items = db.query("SELECT label, url, visible FROM menu_items ORDER BY sort, id")
         menu = [m for m in items if m["visible"]]
+        videos_in_menu = any((m["url"] or "").rstrip("/") == "/videos" for m in items)
+        magazine_in_menu = any((m["url"] or "").rstrip("/") == "/magazine" for m in items)
+        has_videos = bool(db.one("SELECT 1 FROM videos WHERE published=1 LIMIT 1"))
+        has_magazine = bool(db.one("SELECT 1 FROM magazines WHERE published=1 LIMIT 1"))
+        nav_items = list(menu)
+        if has_videos and not videos_in_menu:
+            nav_items.append({"label": "Videos", "url": "/videos", "visible": 1})
+        if has_magazine and not magazine_in_menu:
+            nav_items.append({"label": "Magazine", "url": "/magazine", "visible": 1})
+        branches = db.query("SELECT * FROM branches WHERE published=1 ORDER BY is_main DESC, sort, name")
+        branches_in_menu = any((m["url"] or "").rstrip("/") == "/branches" for m in items)
+        if len(branches) >= 2 and not branches_in_menu:
+            nav_items.append({"label": "Branches", "url": "/branches", "visible": 1})
+        main_branch = next((b for b in branches if b["is_main"]), None)
+        radius = BTN_SHAPES.get(s["btn_shape"], BTN_SHAPES["soft"])
+        btn_font, btn_pad = BTN_SIZES.get(s["btn_size"], BTN_SIZES["normal"])
+        lift, shade = BTN_HOVERS.get(s["btn_hover"], BTN_HOVERS["both"])
         site = {
             "name": s["school_name"], "short": s["short_name"] or s["school_name"],
             "logo_url": up(s["logo"]), "head_photo_url": up(s["head_photo"]),
             "theme": (f":root{{--primary:{primary};--on-primary:{settings.luminance_text(primary)};"
                       f"--accent:{accent};--on-accent:{settings.luminance_text(accent)};"
-                      f"--bg:{s['color_background']};--surface:{s['color_surface']};--paper:{settings.mix(s['color_background'], accent, .07)};--line:{settings.mix(s['color_background'], accent, .22)};--accent-soft:{settings.mix(s['color_background'], accent, .16)};--primary-soft:{settings.mix(s['color_surface'], primary, .09)};--primary-deep:{settings.shade(primary, .62)};--font:{FONTS.get(s['font_style'], FONTS['elegant'])[0]};--font-head:{FONTS.get(s['font_style'], FONTS['elegant'])[1]}}}"),
+                      f"--bg:{s['color_background']};--surface:{s['color_surface']};--paper:{settings.mix(s['color_background'], accent, .07)};--line:{settings.mix(s['color_background'], accent, .22)};--accent-soft:{settings.mix(s['color_background'], accent, .16)};--primary-soft:{settings.mix(s['color_surface'], primary, .09)};--primary-deep:{settings.shade(primary, .62)};--font:{FONTS.get(s['font_style'], FONTS['elegant'])[0]};--font-head:{FONTS.get(s['font_style'], FONTS['elegant'])[1]};"
+                      f"--btn-radius:{radius};--btn-font:{btn_font};--btn-pad:{btn_pad};--btn-caps:{BTN_CASES.get(s['btn_case'], 'none')};--btn-lift:{lift};--btn-shade:{shade}}}"),
             "menu": menu,
-            "videos_in_menu": any((m["url"] or "").rstrip("/") == "/videos" for m in items),
-            "has_videos": bool(db.one("SELECT 1 FROM videos WHERE published=1 LIMIT 1")),
-            "has_magazine": bool(db.one("SELECT 1 FROM magazines WHERE published=1 LIMIT 1")),
-            "magazine_in_menu": any((m["url"] or "").rstrip("/") == "/magazine" for m in items),
+            "nav": nav_groups(nav_items),
+            "videos_in_menu": videos_in_menu,
+            "has_videos": has_videos,
+            "has_magazine": has_magazine,
+            "magazine_in_menu": magazine_in_menu,
+            "branches": branches, "has_branches": bool(branches), "main_branch": main_branch,
+            "branches_in_menu": branches_in_menu,
             "social": social, "whatsapp_url": f"https://wa.me/{digits}" if digits else "",
             "stats": [(s[f"stat{i}_value"], s[f"stat{i}_label"]) for i in range(1, 5) if s[f"stat{i}_value"]],
             "is_admin": bool(security.current_admin()),

@@ -9,13 +9,16 @@ from flask import abort, current_app, flash, redirect, render_template, request,
 from . import calls, db, forms, security, settings, workflow
 
 PUBLIC = {"home", "about", "academics", "custom_page", "admissions", "news_page", "news_detail", "events",
-          "gallery_page", "staff_page", "faq", "downloads", "contact", "videos_page", "magazine", "magazine_issue"}
+          "gallery_page", "staff_page", "faq", "downloads", "contact", "videos_page", "magazine", "magazine_issue",
+          "branches_page"}
 
-ADMISSION_FIELDS = lambda classes: [
+ADMISSION_FIELDS = lambda classes, campuses=(): [
     {"name": "child_name", "label": "Child’s full name", "required": True},
     {"name": "date_of_birth", "label": "Date of birth", "type": "date", "required": True},
     ({"name": "class_applying", "label": "Class applying for", "type": "select", "required": True, "options": [(c, c) for c in classes]}
      if classes else {"name": "class_applying", "label": "Class applying for", "required": True, "maxlength": 40}),
+    *([{"name": "campus", "label": "Campus you are applying to", "type": "select", "options": [(c, c) for c in campuses],
+        "help": "Choose the campus closest to you. You can change this later."}] if campuses else []),
     {"name": "parent_name", "label": "Parent or guardian name", "required": True},
     {"name": "phone", "label": "Phone number", "required": True, "maxlength": 25},
     {"name": "email", "label": "Email (optional)", "type": "email"},
@@ -50,11 +53,20 @@ def register(app):
 
     @app.route("/")
     def home():
+        s = settings.all()
+        levels = []
+        for line in (s["academic_levels"] or "").splitlines():
+            parts = [p.strip() for p in line.split("|")]
+            if parts and parts[0]:
+                levels.append({"name": parts[0], "note": parts[1] if len(parts) > 1 else "",
+                               "url": parts[2] if len(parts) > 2 else ""})
         return render_template(
             "home.html",
             news=db.query("SELECT * FROM news WHERE published=1 ORDER BY created DESC, id DESC LIMIT 3"),
-            banners=db.query("SELECT * FROM banners WHERE published=1 ORDER BY sort, id"),
+            hero=db.one("SELECT * FROM banners WHERE published=1 AND is_hero=1 ORDER BY sort, id"),
+            banners=db.query("SELECT * FROM banners WHERE published=1 AND is_hero=0 ORDER BY sort, id"),
             features=db.query("SELECT * FROM features ORDER BY sort, id"),
+            levels=levels,
             testimonials=db.query("SELECT * FROM testimonials WHERE published=1 ORDER BY sort, id"))
 
     def show_page(slug):
@@ -101,7 +113,15 @@ def register(app):
         if not workflow.admissions_available():
             return render_template("admissions.html", title="Admissions", accepting=False), (403 if request.method == "POST" else 200)
         classes = [c.strip() for c in s["admission_classes"].splitlines() if c.strip()]
-        return public_form(ADMISSION_FIELDS(classes), "applications", "admissions.html", "admissions_thanks", "apply", title="Admissions", accepting=True)
+        campuses = [r["name"] for r in
+                    db.query("SELECT name FROM branches WHERE published=1 ORDER BY is_main DESC, sort, name")]
+        return public_form(ADMISSION_FIELDS(classes, campuses), "applications", "admissions.html", "admissions_thanks", "apply", title="Admissions", accepting=True)
+
+    @app.route("/branches")
+    def branches_page():
+        return render_template("branches.html", title="Branches",
+                               branches=db.query("SELECT * FROM branches WHERE published=1 ORDER BY is_main DESC, sort, name"),
+                               intro=settings.all()["branches_intro"])
 
     @app.route("/contact", methods=["GET", "POST"])
     def contact():
@@ -272,6 +292,8 @@ def register(app):
         urls += [f"/news/{r['id']}" for r in db.query("SELECT id FROM news WHERE published=1")]
         if db.one("SELECT 1 FROM videos WHERE published=1 LIMIT 1"):
             urls.append("/videos")
+        if db.one("SELECT 1 FROM branches WHERE published=1 LIMIT 1"):
+            urls.append("/branches")
         magazines = db.query("SELECT year FROM magazines WHERE published=1 ORDER BY year DESC")
         if magazines:
             urls.append("/magazine")

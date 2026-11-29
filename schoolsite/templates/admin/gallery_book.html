@@ -1,0 +1,30 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ album or 'Unsorted photos' }} · Image book · {{ site.name }}{% endblock %}
+{% block admin %}
+<p class="meta"><a href="{{ url_for('gallery_books') }}">← All image books</a></p>
+<h1>{{ album or 'Unsorted photos' }}</h1>
+<p class="lead">{{ photos|length }} page{{ 's' if photos|length != 1 }} in this book. Choose a look and fine-tune it, then save each page. The website shows the look; the original photo stays untouched.</p>
+{% if photos %}
+<div class="bookpages">{% for p in photos %}
+  <form method="post" action="{{ url_for('gallery_look', pid=p.id) }}" class="bookpage" data-look-page>{{ csrf_field() }}
+    <input type="hidden" name="album" value="{{ album }}">
+    <div class="bookpic"><img src="{{ upload_url(p.filename) }}" alt="{{ p.title or '' }}" loading="lazy"
+      {% if p.look %}style="{{ photo_style(p.look, p.brightness, p.contrast, p.saturation) }}"{% endif %}></div>
+    <div class="booktools">
+      <p class="bookno">Page {{ loop.index }}</p>
+      <p class="bookcap">{{ p.title or 'Untitled photo' }}</p>
+      <div class="lookchips">
+        <label><input type="radio" name="look" value="" data-filter="" {{ 'checked' if not p.look }}><span>Auto</span></label>
+        {% for key, label in presets %}<label><input type="radio" name="look" value="{{ key }}" data-filter="{{ extras[key] }}" {{ 'checked' if p.look == key }}><span>{{ label }}</span></label>{% endfor %}
+      </div>
+      <div class="looksliders">
+        <label>Brightness <input type="range" name="brightness" min="50" max="150" value="{{ p.brightness or 100 }}" data-dim="brightness"></label>
+        <label>Contrast <input type="range" name="contrast" min="50" max="150" value="{{ p.contrast or 100 }}" data-dim="contrast"></label>
+        <label>Colour <input type="range" name="saturation" min="50" max="150" value="{{ p.saturation or 100 }}" data-dim="saturation"></label>
+      </div>
+      <button class="btn small">Save look</button>
+    </div>
+  </form>{% endfor %}
+</div>
+{% else %}<div class="formbox"><p>This book has no pages. Add photos to “{{ album or 'Unsorted photos' }}” in the <a href="{{ url_for('gallery_admin') }}">Gallery</a>.</p></div>{% endif %}
+{% endblock %}

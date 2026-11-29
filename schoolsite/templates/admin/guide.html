@@ -3,6 +3,7 @@
 {% block admin %}
 <h1>How to use the admin</h1>
 <p class="lead">A short guide for {{ roles[role]|lower }}. Opening this page changes nothing on the website.</p>
+<p>The left menu is folded into groups — Communication &amp; Media, School records, Website content, Admissions &amp; fees and Admin &amp; help, depending on your role. Open one group at a time to see its pages, then close it again; the longest groups fold again into smaller sections such as Pages and pictures, People and home, Site settings, Every day and Set up. The menu opens the group you are working in and keeps its place between pages.</p>
 
 {% if role == 'owner' %}
 <div class="card">
@@ -17,7 +18,7 @@
 <section class="card"><h2>Your first week</h2>
 <p><strong>1. Set the identity.</strong> Add the name, motto and logo. The logo also appears on the first-visit loading screen and as the browser icon.</p>
 <p><strong>2. Write the public pages.</strong> Under <em>Pages</em>, edit About and Academics, then create any extra pages. Leave <em>Visible</em> unticked until the text is ready.</p>
-<p><strong>3. Fill the home page.</strong> Add a banner, a welcome paragraph, the stats strip and a closing box. A banner picture is never cut: the whole frame is shown, and the brightness, contrast and colour sliders let you adjust it without editing the file.</p>
+<p><strong>3. Fill the home page.</strong> Add School life pictures and tick <em>Use as the big home-page hero</em> on one of them. The same form sets its heading, line, button, text alignment, height, photo focus, an optional picture for phones, and brightness, contrast and colour sliders. Every other published picture appears in the School life strip. Until a hero photo is added, the home page opens with a designed brand hero built from your colours, name and motto. Pictures are never cut: each keeps its own shape.</p>
 <p><strong>4. Add people, news and video.</strong> Staff, news and events, gallery albums, videos and testimonials hide themselves while empty, so visitors never see a blank heading. Add a video under <em>Content</em> by pasting a YouTube or Vimeo link or uploading an MP4 or WebM file.</p>
 <p><strong>5. Open admissions.</strong> In Admissions settings, tick <em>Accept online applications</em>, set optional dates, choose the classes and write the closed message. Then share the <a href="{{ url_for('admissions') }}" target="_blank" rel="noopener">admissions page</a>.</p>
 <p><strong>6. Meet families online.</strong> Under <em>Communication &amp; Media</em>, open <em>Calls &amp; meetings</em>, start a call or schedule a meeting, and invite only the people involved. Test the camera and microphone on this computer before using it with a family.</p>
@@ -26,8 +27,8 @@
 <p><strong>8. Add fees and the timetable.</strong> Under <em>Fees</em>, give each class its fee items, generate invoices and record payments as they arrive; receipts print from the pupil’s page. Under <em>Timetable</em>, fill the week for each class and print it. After you publish a term, families can check the report card at <a href="{{ url_for('results_check') }}" target="_blank" rel="noopener">/results</a>.</p>
 </section>
 <section class="card"><h2>What each menu area does</h2>
-<p><strong>Site settings</strong> — identity, colours, contact, home page, section introductions, admissions, announcement or maintenance, fees wording, footer and search.</p>
-<p><strong>Content</strong> — banners, pages, news and events, gallery, videos, staff, FAQ, downloads, home features, testimonials and the menu.</p>
+<p><strong>Site settings</strong> — identity, colours, contact, home page, section introductions, admissions, announcement or maintenance, fees wording, footer and search. Under <em>Colours and look</em>, one button design (shape, size, lettering and hover) applies to every button on the public site.</p>
+<p><strong>Content</strong> — School life pictures, pages, news and events, gallery and image books, videos, staff, FAQ, downloads, home features, testimonials, the menu, and branches under <em>Site settings</em>.</p>
 <p><strong>School life</strong> — the SS3 leavers' magazine. Make one issue per year, then add each SS3 pupil's photo, name, optional position and article. Publish an entry only when the pupil and family are happy with it.</p>
 <p><strong>Communication &amp; Media</strong> — the centre for messages, calls and meetings, virtual classrooms, live events, the media library and history. The overview shows unread messages, missed calls and what is coming up. Teachers can write to colleagues and to families in their classes. Owners control provider keys, upload limits, the recording policy and family portal accounts.</p>
 <p><strong>Calls</strong> — the older private room links are still available for a one-off guest invitation. Use <em>Communication &amp; Media</em> for staff-to-parent calls, meetings and classes.</p>
@@ -56,7 +57,7 @@
 {% elif role == 'editor' %}
 <div class="twocol">
 <section class="card"><h2>What you can change</h2>
-<p><strong>Content</strong> — pages, news and events, gallery, videos, staff, FAQ, downloads, banners, home features, testimonials and the menu.</p>
+<p><strong>Content</strong> — pages, news and events, gallery and image books, videos, staff, FAQ, downloads, School life pictures, home features, testimonials, the menu, and branches and campuses.</p>
 <p><strong>School life</strong> — the SS3 leavers' magazine: an issue per year, with each pupil's photo, name, position and article.</p>
 <p><strong>Some settings</strong> — school name and logo, colours, contact details, home page, section introductions, and footer or search text.</p>
 <p>You cannot open applications, staff accounts, backups or the activity log. Ask an owner if you need one of those.</p>
@@ -117,7 +118,9 @@
 <div class="card"><h2>Writing and pictures (everyone)</h2>
 <p>Long text boxes have a formatting toolbar: bold, italic, underline, headings, quotes, colour, size, lists, alignment and links. Put a link on selected words rather than pasting a long address. Clearing formatting removes colour and size but keeps the words.</p>
 <p>Pasted text is cleaned before it is saved, so hidden scripts and unsafe links are dropped. If an old page was written with <code>##</code>, <code>-</code> or <code>**</code>, it still displays correctly.</p>
-<p>Banner pictures are shown whole, never cropped to fill the space. If a picture looks too bright or pale, use the sliders on the banner form instead of editing it again.</p></div>
+<p>School life pictures are shown whole: each keeps the shape of the original instead of being cropped into a fixed box, so a tall photo makes a tall tile and a wide photo a wide tile. Use real photos of pupils, lessons and events — the school crest already appears in the header and hero. If a picture looks too bright or pale, use the sliders on the picture form instead of editing it again. Gallery photos receive a gentle automatic grade in the browser (turn it off under <em>Colours and look</em>); the original file is never changed. In the SS3 magazine, add each pupil's own picture to their entry — the issue cover is a separate picture.</p>
+<p><strong>Image books.</strong> Under <em>Gallery → Image books</em> every album opens like a book: choose a look for each page (Natural, Warm, Classic, Cool, Monochrome or Vivid) and adjust brightness, contrast and colour. The preview updates as you move a slider, and the website shows exactly that look — the uploaded photo is never modified, so you can always change your mind.</p>
+<p><strong>Branches.</strong> If the school opens more campuses, add them under <em>Site settings → Branches and campuses</em>. Each branch page shows its own address, phone, email and opening hours. Tick the main campus so its address appears in the thin bar at the top, attach classes to a branch under <em>School records → Classes</em>, and families will choose a campus when they apply. Publish two or more branches and a Branches link appears in the menu automatically.</p></div>
 
 <div class="card"><h2>Account safety (everyone)</h2>
 <p>Use your own account — never share a login. Change your password from <em>My password</em>; changing it signs out your other devices. Owners can revoke access and change roles from <em>Staff access</em>.</p>

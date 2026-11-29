@@ -5,7 +5,7 @@ import sqlite3
 
 from flask import abort, flash, redirect, render_template, request, url_for
 
-from . import db, forms, media, richtext, security
+from . import db, forms, looks, media, richtext, security
 
 
 def _ss3_class(name):
@@ -111,8 +111,9 @@ def register(app):
     @security.admin_required
     def magazine_admin_delete(mid):
         row = issue(mid)
-        for e in db.query("SELECT photo FROM magazine_entries WHERE magazine_id=?", (mid,)):
+        for e in db.query("SELECT photo, own_photo FROM magazine_entries WHERE magazine_id=?", (mid,)):
             media.delete(e["photo"])
+            media.delete(e["own_photo"])
         db.execute("DELETE FROM magazines WHERE id=?", (mid,))
         media.delete(row["cover"])
         security.audit("Magazine issue deleted", f"magazines/{mid}")
@@ -140,10 +141,19 @@ def register(app):
             {"name": "position", "label": "Position (optional, for example Head Boy)", "maxlength": 60},
             {"name": "article", "label": "Article", "type": "textarea", "required": True, "maxlength": 30000, "rich": True},
             {"name": "photo", "label": "Pupil photo", "type": "image"},
+            {"name": "own_photo", "label": "The magazine feature (pupil’s own picture)", "type": "image",
+             "help": "The spread or picture the pupil prepared for their magazine page. It appears with the article inside the family portal."},
+            {"name": "look", "label": "Portrait look", "type": "select", "default": "",
+             "options": [("", "Auto (leave the photo as it is)")] + looks.PRESETS,
+             "help": "A preset that colours the portrait on the website. The original file is never changed."},
+            {"name": "brightness", "label": "Brightness", "type": "range", "default": 100, "min": 50, "max": 150},
+            {"name": "contrast", "label": "Contrast", "type": "range", "default": 100, "min": 50, "max": 150},
+            {"name": "saturation", "label": "Colour strength", "type": "range", "default": 100, "min": 50, "max": 150},
             {"name": "sort", "label": "Order (1 comes first)", "type": "number", "min": 0, "max": 999},
             {"name": "published", "label": "Show this entry in the issue", "type": "bool"},
         ])
-        values = dict(existing) if existing else {"published": 1, "sort": 0}
+        values = dict(existing) if existing else {"published": 1, "sort": 0, "look": "", "brightness": 100,
+                                                  "contrast": 100, "saturation": 100}
         errors = {}
         if request.method == "POST":
             values, errors = forms.clean(fs, request.form)
@@ -169,27 +179,50 @@ def register(app):
                 values["photo"] = None
             else:
                 values["photo"] = old
+            old_own = existing["own_photo"] if existing else None
+            new_own = None
+            up_own = request.files.get("own_photo")
+            if up_own and up_own.filename:
+                try:
+                    new_own = media.save_image(up_own, "magazine", 1600)
+                    values["own_photo"] = new_own
+                except ValueError as e:
+                    errors["own_photo"], values["own_photo"] = str(e), old_own
+            elif request.form.get("remove_own_photo"):
+                values["own_photo"] = None
+            else:
+                values["own_photo"] = old_own
             if not errors:
                 try:
                     if existing:
-                        db.execute("""UPDATE magazine_entries SET student_id=?,name=?,position=?,article=?,photo=?,
+                        db.execute("""UPDATE magazine_entries SET student_id=?,name=?,position=?,article=?,photo=?,own_photo=?,
+                                      look=?,brightness=?,contrast=?,saturation=?,
                                       sort=?,published=?,updated=CURRENT_TIMESTAMP WHERE id=?""",
                                    (sid, values["name"], values["position"], values["article"], values["photo"],
-                                    values["sort"], values["published"], existing["id"]))
+                                    values["own_photo"], looks.clean(values.get("look")),
+                                    looks.clamp(values.get("brightness")), looks.clamp(values.get("contrast")),
+                                    looks.clamp(values.get("saturation")), values["sort"], values["published"], existing["id"]))
                         saved = existing["id"]
                     else:
                         saved = db.execute("""INSERT INTO magazine_entries(magazine_id,student_id,name,position,article,
-                                              photo,sort,published) VALUES(?,?,?,?,?,?,?,?)""",
+                                              photo,own_photo,look,brightness,contrast,saturation,sort,published)
+                                              VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                                            (row["id"], sid, values["name"], values["position"], values["article"],
-                                            values["photo"], values["sort"], values["published"]))
+                                            values["photo"], values["own_photo"], looks.clean(values.get("look")),
+                                            looks.clamp(values.get("brightness")), looks.clamp(values.get("contrast")),
+                                            looks.clamp(values.get("saturation")), values["sort"], values["published"]))
                 except sqlite3.IntegrityError:
                     errors["_"] = "That pupil already has an entry in this issue. Open it and edit it instead."
                     if new:
                         media.delete(new)
-                    values["photo"] = old
+                    if new_own:
+                        media.delete(new_own)
+                    values["photo"], values["own_photo"] = old, old_own
                 else:
                     if new and old:
                         media.delete(old)
+                    if new_own and old_own:
+                        media.delete(old_own)
                     security.audit("Magazine entry saved", f"magazine_entries/{saved}")
                     flash("Entry saved.", "success")
                     return redirect(url_for("magazine_entries", mid=row["id"]))
@@ -207,6 +240,7 @@ def register(app):
         row = entry(eid)
         db.execute("DELETE FROM magazine_entries WHERE id=?", (eid,))
         media.delete(row["photo"])
+        media.delete(row["own_photo"])
         security.audit("Magazine entry deleted", f"magazine_entries/{eid}")
         flash("Entry deleted.", "success")
         return redirect(url_for("magazine_entries", mid=row["magazine_id"]))

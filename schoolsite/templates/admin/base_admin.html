@@ -3,75 +3,123 @@
 {% block bodyclass %}adminbody{% endblock %}
 {% block body %}
 {% set apps_new, msgs_new = admin_counts() %}
+{% set path = request.path %}
+{% set nav = namespace(group='') %}
+{% if path.startswith('/admin/comm') %}{% set nav.group = 'comm' %}
+{% elif path.startswith('/admin/records') or path == '/admin/settings/records' %}{% set nav.group = 'records' %}
+{% elif path.startswith('/admin/inbox') or path.startswith('/admin/fees') or path == '/admin/settings/admissions' or path == '/admin/settings/fees' %}{% set nav.group = 'money' %}
+{% elif path in ['/admin/guide', '/admin/admins', '/admin/activity', '/admin/operations', '/admin/backup', '/admin/security', '/admin/password', '/admin/settings/announce'] %}{% set nav.group = 'admin' %}
+{% elif path.startswith('/admin/') %}{% set nav.group = 'content' %}
+{% endif %}
+{% macro navgroup(key, label, is_open, badge=0) -%}
+<div class="navgroup{{ ' open' if is_open }}" data-nav-group="{{ key }}">
+  <button type="button" class="navgroup-btn" data-nav-toggle aria-expanded="{{ 'true' if is_open else 'false' }}" aria-controls="nav-{{ key }}">
+    <span>{{ label }}{% if badge %}<span class="badge">{{ badge }}</span>{% endif %}</span>
+    <span class="chev" aria-hidden="true">⌄</span>
+  </button>
+  <div class="navgroup-panel" id="nav-{{ key }}">{{ caller() }}</div>
+</div>
+{%- endmacro %}
 <div class="adminwrap">
 <aside class="side" id="sidebar">
   <a class="sidebrand" href="{{ url_for('admin_home') }}">{% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}<span>{{ site.name }}<small>Admin panel</small></span></a>
   <nav aria-label="Admin">
-    <a href="{{ url_for('admin_home') }}" class="{{ 'on' if request.path == '/admin' }}">Dashboard</a>
-    <p class="grp">Site settings</p>
-    {% for key, label in [('identity','Name and logo'),('look','Colours and look'),('contact','Contact and social'),('home','Home page'),('intros','Section introductions'),('admissions','Admissions'),('announce','Announcement and maintenance'),('records','Assessment and reports'),('fees','Fees and invoices'),('seo','Footer, links and search')] %}
-    {% if can('owner') or (can('content') and key in ['identity','look','contact','home','intros','seo']) or (can('admissions') and key == 'admissions') %}
-    <a href="{{ url_for('settings_group', group=key) }}" class="{{ 'on' if request.path == '/admin/settings/' ~ key }}">{{ label }}</a>{% endif %}{% endfor %}
-    {% if can('content') %}
-    <p class="grp">Content</p>
-    {% for ep, label in [('banners_list','Banners'),('pages_list','Pages'),('news_list','News and events'),('gallery_admin','Gallery'),('videos_admin','Videos'),('staff_list','Staff'),('faqs_list','FAQ'),('downloads_list','Downloads'),('features_list','Home features'),('testimonials_list','Testimonials'),('menu_list','Menu')] %}
-    <a href="{{ url_for(ep) }}" class="{{ 'on' if request.path == url_for(ep) or request.path.startswith(url_for(ep) + '/') }}">{{ label }}</a>{% endfor %}
-    {% endif %}
-    {% if can('magazine') %}
-    <p class="grp">School life</p>
-    <a href="{{ url_for('magazine_admin') }}" class="{{ 'on' if request.path.startswith('/admin/magazine') }}">SS3 Magazine</a>
-    {% endif %}
-    {% if can('records') %}
-    <p class="grp">School records</p>
-    <a href="{{ url_for('records_home') }}" class="{{ 'on' if request.path == '/admin/records' }}">Overview</a>
-    {% if can('owner') %}<a href="{{ url_for('records_students') }}" class="{{ 'on' if request.path.startswith('/admin/records/students') }}">Students</a>{% endif %}
-    <a href="{{ url_for('records_register') }}" class="{{ 'on' if request.path == '/admin/records/register' }}">Class register</a>
-    <a href="{{ url_for('records_timetable') }}" class="{{ 'on' if request.path.startswith('/admin/records/timetable') }}">Timetable</a>
-    <a href="{{ url_for('records_scores') }}" class="{{ 'on' if request.path == '/admin/records/scores' }}">Assessment scores</a>
-    <a href="{{ url_for('records_reports') }}" class="{{ 'on' if request.path.startswith('/admin/records/reports') }}">Report cards</a>
-    {% if can('owner') %}
-    <a href="{{ url_for('records_classes_list') }}" class="{{ 'on' if request.path.startswith('/admin/records/classes') }}">Classes and subjects</a>
-    <a href="{{ url_for('records_assignments_list') }}" class="{{ 'on' if request.path.startswith('/admin/records/assignments') }}">Class subjects</a>
-    <a href="{{ url_for('records_terms_list') }}" class="{{ 'on' if request.path.startswith('/admin/records/terms') }}">Terms</a>
-    <a href="{{ url_for('records_components_list') }}" class="{{ 'on' if request.path.startswith('/admin/records/components') }}">Assessment weights</a>
-    <a href="{{ url_for('records_grades_list') }}" class="{{ 'on' if request.path.startswith('/admin/records/grades') }}">Grade scale</a>
-    {% endif %}
-    {% endif %}
-    {% if can('owner') %}
-    <p class="grp">Fees</p>
-    <a href="{{ url_for('fees_home') }}" class="{{ 'on' if request.path.startswith('/admin/fees') }}">Fee ledger</a>
-    {% endif %}
+    <a href="{{ url_for('admin_home') }}" class="{{ 'on' if path == '/admin' }}">Dashboard</a>
     {% if can('comm') %}
     {% set comm_unread, comm_missed = comm_counts() %}
-    <div class="navgroup {{ 'open' if comm_nav_open() }}" data-nav-group="comm">
-      <button type="button" class="navgroup-btn" data-comm-toggle aria-expanded="{{ 'true' if comm_nav_open() else 'false' }}">
-        <span>Communication &amp; Media{% if comm_unread or comm_missed %}<span class="badge">{{ comm_unread + comm_missed }}</span>{% endif %}</span>
-        <span class="chev" aria-hidden="true">⌄</span>
-      </button>
-      <div class="navgroup-panel">
-        <a href="{{ url_for('comm_home') }}" class="{{ 'on' if request.path == '/admin/comm' }}">Overview</a>
-        <a href="{{ url_for('comm_messages') }}" class="{{ 'on' if request.path.startswith('/admin/comm/messages') }}">Messages{% if comm_unread %}<span class="badge">{{ comm_unread }}</span>{% endif %}</a>
-        <a href="{{ url_for('comm_calls') }}" class="{{ 'on' if request.path.startswith('/admin/comm/calls') or request.path.startswith('/admin/comm/meetings') }}">Calls &amp; meetings{% if comm_missed %}<span class="badge">{{ comm_missed }}</span>{% endif %}</a>
-        <a href="{{ url_for('comm_classes') }}" class="{{ 'on' if request.path.startswith('/admin/comm/classes') }}">Virtual classrooms</a>
-        <a href="{{ url_for('comm_live') }}" class="{{ 'on' if request.path.startswith('/admin/comm/live') }}">Live events</a>
-        <a href="{{ url_for('comm_media_page') }}" class="{{ 'on' if request.path.startswith('/admin/comm/media') }}">Media library</a>
-        <a href="{{ url_for('comm_history') }}" class="{{ 'on' if request.path.startswith('/admin/comm/history') }}">Communication history</a>
-        {% if can('owner') %}<a href="{{ url_for('comm_settings') }}" class="{{ 'on' if request.path.startswith('/admin/comm/settings') }}">Media settings</a>{% endif %}
-      </div>
-    </div>
+    {% call navgroup('comm', 'Communication & Media', nav.group == 'comm', comm_unread + comm_missed) %}
+      <a href="{{ url_for('comm_home') }}" class="{{ 'on' if path == '/admin/comm' }}">Overview</a>
+      <a href="{{ url_for('comm_messages') }}" class="{{ 'on' if path.startswith('/admin/comm/messages') }}">Messages{% if comm_unread %}<span class="badge">{{ comm_unread }}</span>{% endif %}</a>
+      <a href="{{ url_for('comm_calls') }}" class="{{ 'on' if path.startswith('/admin/comm/calls') or path.startswith('/admin/comm/meetings') }}">Calls &amp; meetings{% if comm_missed %}<span class="badge">{{ comm_missed }}</span>{% endif %}</a>
+      <a href="{{ url_for('comm_classes') }}" class="{{ 'on' if path.startswith('/admin/comm/classes') }}">Virtual classrooms</a>
+      <a href="{{ url_for('comm_live') }}" class="{{ 'on' if path.startswith('/admin/comm/live') }}">Live events</a>
+      <a href="{{ url_for('comm_media_page') }}" class="{{ 'on' if path.startswith('/admin/comm/media') }}">Media library</a>
+      <a href="{{ url_for('comm_history') }}" class="{{ 'on' if path.startswith('/admin/comm/history') }}">Communication history</a>
+      {% if can('owner') %}<a href="{{ url_for('comm_settings') }}" class="{{ 'on' if path.startswith('/admin/comm/settings') }}">Media settings</a>{% endif %}
+    {% endcall %}
     {% endif %}
-    {% if can('admissions') %}
-    <p class="grp">Inbox</p>
-    <a href="{{ url_for('inbox') }}" class="{{ 'on' if request.path == '/admin/inbox' }}">Applications and messages {% if apps_new or msgs_new %}<span class="badge">{{ apps_new + msgs_new }}</span>{% endif %}</a>
+    {% if can('records') %}
+    {% set daily_open = path.startswith('/admin/records/register') or path.startswith('/admin/records/timetable') or path.startswith('/admin/records/scores') or path.startswith('/admin/records/reports') %}
+    {% set setup_open = path.startswith('/admin/records/classes') or path.startswith('/admin/records/assignments') or path.startswith('/admin/records/terms') or path.startswith('/admin/records/components') or path.startswith('/admin/records/grades') or path == '/admin/settings/records' %}
+    {% call navgroup('records', 'School records', nav.group == 'records') %}
+      <a href="{{ url_for('records_home') }}" class="{{ 'on' if path == '/admin/records' }}">Overview</a>
+      {% if can('owner') %}<a href="{{ url_for('records_students') }}" class="{{ 'on' if path.startswith('/admin/records/students') }}">Students</a>{% endif %}
+      <details class="navfold" data-subgroup="daily" {{ 'open' if daily_open }}>
+        <summary>Every day</summary>
+        <a href="{{ url_for('records_register') }}" class="{{ 'on' if path == '/admin/records/register' }}">Class register</a>
+        <a href="{{ url_for('records_timetable') }}" class="{{ 'on' if path.startswith('/admin/records/timetable') }}">Timetable</a>
+        <a href="{{ url_for('records_scores') }}" class="{{ 'on' if path == '/admin/records/scores' }}">Assessment scores</a>
+        <a href="{{ url_for('records_reports') }}" class="{{ 'on' if path.startswith('/admin/records/reports') }}">Report cards</a>
+      </details>
+      {% if can('owner') %}
+      <details class="navfold" data-subgroup="setup" {{ 'open' if setup_open }}>
+        <summary>Set up</summary>
+        <a href="{{ url_for('records_classes_list') }}" class="{{ 'on' if path.startswith('/admin/records/classes') }}">Classes and subjects</a>
+        <a href="{{ url_for('records_assignments_list') }}" class="{{ 'on' if path.startswith('/admin/records/assignments') }}">Class subjects</a>
+        <a href="{{ url_for('records_terms_list') }}" class="{{ 'on' if path.startswith('/admin/records/terms') }}">Terms</a>
+        <a href="{{ url_for('records_components_list') }}" class="{{ 'on' if path.startswith('/admin/records/components') }}">Assessment weights</a>
+        <a href="{{ url_for('records_grades_list') }}" class="{{ 'on' if path.startswith('/admin/records/grades') }}">Grade scale</a>
+        <a href="{{ url_for('settings_group', group='records') }}" class="{{ 'on' if path == '/admin/settings/records' }}">Assessment and reports</a>
+      </details>
+      {% endif %}
+    {% endcall %}
     {% endif %}
-    <p class="grp">Help</p>
-    <a href="{{ url_for('admin_guide') }}" class="{{ 'on' if request.path == '/admin/guide' }}">How to use the admin</a>
-    <p class="grp">Account</p>
-    {% if can('owner') %}<a href="{{ url_for('admins') }}">Staff access</a><a href="{{ url_for('activity') }}">Activity log</a><a href="{{ url_for('operations_page') }}">Backups and delivery</a><a href="{{ url_for('backup') }}">Download backup</a>{% endif %}
-    <a href="{{ url_for('admin_security') }}" class="{{ 'on' if request.path == '/admin/security' }}">My security</a>
-    <a href="{{ url_for('admin_password') }}">My password</a>
-    <a href="{{ url_for('home') }}" target="_blank" rel="noopener">View website</a>
-    <form method="post" action="{{ url_for('admin_logout') }}">{{ csrf_field() }}<button class="navbtn">Log out</button></form>
+    {% if can('content') or can('magazine') %}
+    {% call navgroup('content', 'Website content', nav.group == 'content') %}
+      {% if can('content') %}
+      {% set pages_open = path.startswith('/admin/banners') or path.startswith('/admin/pages') or path.startswith('/admin/news') or path.startswith('/admin/gallery') or path.startswith('/admin/videos') %}
+      {% set people_open = path.startswith('/admin/staff') or path.startswith('/admin/faqs') or path.startswith('/admin/downloads') or path.startswith('/admin/features') or path.startswith('/admin/testimonials') or path.startswith('/admin/menu') %}
+      {% set look_open = path in ['/admin/settings/identity', '/admin/settings/look', '/admin/settings/contact', '/admin/settings/home', '/admin/settings/intros', '/admin/settings/seo'] or path.startswith('/admin/branches') %}
+      <details class="navfold" data-subgroup="pages" {{ 'open' if pages_open }}>
+        <summary>Pages and pictures</summary>
+        {% for ep, label in [('banners_list','School life'),('pages_list','Pages'),('news_list','News and events'),('gallery_admin','Gallery'),('gallery_books','Image books'),('videos_admin','Videos')] %}
+        {% set nav_on = (path == url_for(ep)) if ep == 'gallery_admin' else (path.startswith('/admin/gallery/book') if ep == 'gallery_books' else (path == url_for(ep) or path.startswith(url_for(ep) + '/'))) %}
+        <a href="{{ url_for(ep) }}" class="{{ 'on' if nav_on }}">{{ label }}</a>{% endfor %}
+      </details>
+      {% endif %}
+      {% if can('magazine') %}<a href="{{ url_for('magazine_admin') }}" class="{{ 'on' if path.startswith('/admin/magazine') }}">SS3 Magazine</a>{% endif %}
+      {% if can('content') %}
+      <details class="navfold" data-subgroup="people" {{ 'open' if people_open }}>
+        <summary>People and home</summary>
+        {% for ep, label in [('staff_list','Staff'),('faqs_list','FAQ'),('downloads_list','Downloads'),('features_list','Home features'),('testimonials_list','Testimonials'),('menu_list','Menu')] %}
+        <a href="{{ url_for(ep) }}" class="{{ 'on' if path == url_for(ep) or path.startswith(url_for(ep) + '/') }}">{{ label }}</a>{% endfor %}
+      </details>
+      <details class="navfold" data-subgroup="settings" {{ 'open' if look_open }}>
+        <summary>Site settings</summary>
+        {% for key, label in [('identity','Name and logo'),('look','Colours and look'),('contact','Contact and social'),('home','Home page'),('intros','Section introductions'),('seo','Footer, links and search')] %}
+        {% if can('owner') or (can('content') and key in ['identity','look','contact','home','intros','seo']) %}
+        <a href="{{ url_for('settings_group', group=key) }}" class="{{ 'on' if path == '/admin/settings/' ~ key }}">{{ label }}</a>{% endif %}{% endfor %}
+        <a href="{{ url_for('branches_list') }}" class="{{ 'on' if path.startswith('/admin/branches') }}">Branches and campuses</a>
+      </details>
+      {% endif %}
+    {% endcall %}
+    {% endif %}
+    {% if can('admissions') or can('owner') %}
+    {% call navgroup('money', 'Admissions & fees', nav.group == 'money', (apps_new + msgs_new) if can('admissions') else 0) %}
+      {% if can('admissions') %}<a href="{{ url_for('inbox') }}" class="{{ 'on' if path == '/admin/inbox' }}">Applications and messages {% if apps_new or msgs_new %}<span class="badge">{{ apps_new + msgs_new }}</span>{% endif %}</a>{% endif %}
+      {% if can('admissions') or can('owner') %}<a href="{{ url_for('settings_group', group='admissions') }}" class="{{ 'on' if path == '/admin/settings/admissions' }}">Admissions</a>{% endif %}
+      {% if can('owner') %}
+      <a href="{{ url_for('fees_home') }}" class="{{ 'on' if path.startswith('/admin/fees') }}">Fee ledger</a>
+      <a href="{{ url_for('settings_group', group='fees') }}" class="{{ 'on' if path == '/admin/settings/fees' }}">Fees and invoices</a>
+      {% endif %}
+    {% endcall %}
+    {% endif %}
+    {% call navgroup('admin', 'Admin & help', nav.group == 'admin') %}
+      <a href="{{ url_for('admin_guide') }}" class="{{ 'on' if path == '/admin/guide' }}">How to use the admin</a>
+      {% if can('owner') %}
+      <p class="navsub">School administration</p>
+      <a href="{{ url_for('settings_group', group='announce') }}" class="{{ 'on' if path == '/admin/settings/announce' }}">Announcement and maintenance</a>
+      <a href="{{ url_for('admins') }}">Staff access</a>
+      <a href="{{ url_for('activity') }}">Activity log</a>
+      <a href="{{ url_for('operations_page') }}">Backups and delivery</a>
+      <a href="{{ url_for('backup') }}">Download backup</a>
+      {% endif %}
+      <p class="navsub">My account</p>
+      <a href="{{ url_for('admin_security') }}" class="{{ 'on' if path == '/admin/security' }}">My security</a>
+      <a href="{{ url_for('admin_password') }}" class="{{ 'on' if path == '/admin/password' }}">My password</a>
+      <a href="{{ url_for('home') }}" target="_blank" rel="noopener">View website</a>
+      <form method="post" action="{{ url_for('admin_logout') }}">{{ csrf_field() }}<button class="navbtn">Log out</button></form>
+    {% endcall %}
   </nav>
 </aside>
 <section class="adminmain">

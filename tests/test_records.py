@@ -102,7 +102,7 @@ class RecordsTests(unittest.TestCase):
 
     # ---------- defaults and navigation ----------
     def test_a_new_install_has_records_with_sensible_defaults(self):
-        self.assertEqual(self.scalar("PRAGMA user_version"), 7)
+        self.assertEqual(self.scalar("PRAGMA user_version"), 9)
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM assessment_components"), 3)
         self.assertEqual(self.scalar("SELECT SUM(max_score) FROM assessment_components"), 100)
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM grade_bands"), 6)
@@ -614,7 +614,7 @@ class RecordsTests(unittest.TestCase):
             connection.close()
         upgraded = create_app(legacy)
         with upgraded.app_context():
-            self.assertEqual(db.one("PRAGMA user_version")[0], 7)
+            self.assertEqual(db.one("PRAGMA user_version")[0], 9)
             self.assertEqual(db.one("SELECT COUNT(*) FROM assessment_components")[0], 3)
             self.assertEqual(db.one("SELECT COUNT(*) FROM grade_bands")[0], 6)
             self.assertEqual(db.one("SELECT COUNT(*) FROM students")[0], 0)

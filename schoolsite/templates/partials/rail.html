@@ -1,0 +1,12 @@
+<aside class="rail" aria-label="Quick links">
+  <div class="railcard">
+    <h3>Apply to {{ site.short }}</h3>
+    <a class="btn accent" href="{{ url_for('admissions') }}">Apply for admission</a>
+    <div class="railinfo">
+      {% if s.phone %}<a href="tel:{{ s.phone }}"><span>Call</span><strong>{{ s.phone }}</strong></a>{% endif %}
+      {% if s.email %}<a href="mailto:{{ s.email }}"><span>Email</span><strong>{{ s.email }}</strong></a>{% endif %}
+      {% if s.address %}<p><span>Visit</span><strong>{{ s.address }}</strong></p>{% endif %}
+      {% if s.hours %}<p><span>Open</span><strong>{{ s.hours }}</strong></p>{% endif %}
+    </div>
+  </div>
+</aside>

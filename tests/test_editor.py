@@ -77,16 +77,37 @@ class EditorCase(unittest.TestCase):
         self.assertEqual((row["brightness"], row["contrast"], row["saturation"]), (120, 90, 140))
         home = self.visitor.get("/").data.decode()
         self.assertIn("brightness(120%) contrast(90%) saturate(140%)", home)
-        self.assertIn("bgb", home)
+        # pictures live in the School life strip, each in its own shape and shown whole
+        self.assertIn("data-schoollife", home)
+        self.assertIn('class="slife-item" style="--ar:1200/800"', home)
+        self.assertNotIn("bgb", home)                       # no blurred stand-in behind a box-fitted picture
+        # the brand hero owns the top of the page; the pictures come after it
+        self.assertLess(home.index('class="hero brandhero"'), home.index("data-schoollife"))
         css = Path(__file__).resolve().parent.parent.joinpath("schoolsite", "static", "css", "site.css").read_text()
-        self.assertIn(".slide .fg", css)
-        self.assertIn("object-fit:contain", css)
+        self.assertIn("aspect-ratio:var(--ar", css)
+        # never taller than half the screen: a tall or square picture is shown whole instead of cropped
+        self.assertIn("height:min(54vh,440px)", css)
+        self.assertIn(".slife-item img{width:100%;height:100%;object-fit:cover;display:block}", css)
         self.admin.upload("/admin/banners/1/edit",
                           {"image": (io.BytesIO(png()), "b.png"), "title": "Full picture",
                            "brightness": "500", "contrast": "10", "saturation": "-5", "published": "1"})
         with self.app.app_context():
             row = db.one("SELECT brightness, contrast, saturation FROM banners")
         self.assertEqual((row["brightness"], row["contrast"], row["saturation"]), (150, 50, 50))
+
+    def test_banner_saved_before_sizes_were_kept_keeps_its_real_shape_after_a_restart(self):
+        self.admin.upload("/admin/banners/new",
+                          {"image": (io.BytesIO(png((900, 1200))), "tall.png"), "title": "Older banner", "published": "1"})
+        self.admin.upload("/admin/banners/new",
+                          {"image": (io.BytesIO(png()), "gone.png"), "sort": "2", "published": "1"})
+        with self.app.app_context():
+            from schoolsite import db
+            db.execute("UPDATE banners SET width=0, height=0")
+            db.execute("UPDATE banners SET image='banners/missing.jpg' WHERE sort=2")
+        home = Browser(create_app(self.data), "/").get("/").data.decode()
+        self.assertIn("--ar:900/1200", home)                # the real shape is read back from the file
+        self.assertNotIn("--ar:0/0", home)
+        self.assertIn('style="--ar:3/2"', home)              # a lost file falls back to a safe wide shape
 
     def test_styled_page_text_is_saved_and_rendered_safely(self):
         self.admin.post("/admin/pages/new",

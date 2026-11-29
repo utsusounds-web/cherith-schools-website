@@ -5,7 +5,7 @@ import secrets
 from pathlib import Path
 
 from flask import current_app
-from PIL import Image, ImageOps
+from PIL import Image, ImageEnhance, ImageOps
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 DOC_TYPES = {"pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "jpg", "jpeg", "png"}
@@ -20,7 +20,7 @@ def root():
     return p
 
 
-def save_image(file, folder, max_px=1600, png=False):
+def save_image(file, folder, max_px=1600, png=False, grade=False):
     raw = file.read(MAX_IMAGE + 1)
     if len(raw) > MAX_IMAGE:
         raise ValueError("That image is too large (limit 8 MB).")
@@ -30,6 +30,10 @@ def save_image(file, folder, max_px=1600, png=False):
         img = ImageOps.exif_transpose(img)
     except Exception:
         raise ValueError("That file is not a valid image. Use JPG or PNG.")
+    if grade:
+        # a gentle editorial lift for school galleries: even light, slightly richer colour
+        img = ImageOps.autocontrast(img.convert("RGB"), cutoff=1)
+        img = ImageEnhance.Color(img).enhance(1.06)
     img.thumbnail((max_px, max_px))
     d = root() / folder
     d.mkdir(parents=True, exist_ok=True)
@@ -43,6 +47,14 @@ def save_image(file, folder, max_px=1600, png=False):
             img.paste(rgba, mask=rgba.split()[-1])
         img.convert("RGB").save(d / name, "JPEG", quality=85)
     return f"{folder}/{name}"
+
+
+def read_size(path):
+    try:
+        with Image.open(path) as img:
+            return img.size
+    except Exception:
+        return None
 
 
 def save_doc(file):

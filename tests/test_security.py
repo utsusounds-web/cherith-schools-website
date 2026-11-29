@@ -33,7 +33,8 @@ class SecurityTests(unittest.TestCase):
         self.admin.post("/admin/security/totp/start")
         with self.admin.c.session_transaction() as s:
             secret = s["totp_setup"]["secret"]
-        page = self.admin.post("/admin/security/totp/enable", {"code": security.totp_now(secret)}).data.decode()
+        self.enable_code = security.totp_now(secret)
+        page = self.admin.post("/admin/security/totp/enable", {"code": self.enable_code}).data.decode()
         codes = RECOVERY.findall(page)
         self.assertEqual(len(codes), 10)
         return secret, codes
@@ -86,7 +87,7 @@ class SecurityTests(unittest.TestCase):
         page = self.admin.post("/admin/login", {"username": "boss", "password": "secret123"}).data
         self.assertIn(b"Two-step sign-in for boss", page)
         self.assertIn(b"Admin login", self.admin.get("/admin").data)
-        used = security.totp_now(secret, 0)
+        used = self.enable_code
         # the code used to switch two-step on can't be replayed
         page = self.admin.post("/admin/verify", {"code": used}).data
         self.assertIn(b"already been used", page)
@@ -157,12 +158,12 @@ class SecurityTests(unittest.TestCase):
         self.assertIsNone(plain.headers.get("Strict-Transport-Security"))
 
     def test_database_upgrades_in_place_to_version_four(self):
-        self.assertEqual(self.scalar("PRAGMA user_version"), 7)
+        self.assertEqual(self.scalar("PRAGMA user_version"), 9)
         with self.app.app_context():
             db.execute("UPDATE admins SET totp_enabled=1, totp_secret='ABC'")
         upgraded = create_app(self.temp.name)
         with upgraded.app_context():
-            self.assertEqual(db.one("PRAGMA user_version")[0], 7)
+            self.assertEqual(db.one("PRAGMA user_version")[0], 9)
             self.assertEqual(db.one("SELECT totp_enabled FROM admins")[0], 1)
             self.assertEqual(db.one("SELECT totp_secret FROM admins")[0], "ABC")
 

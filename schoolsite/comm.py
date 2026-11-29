@@ -653,7 +653,6 @@ def register(app):
         return unread, missed
 
     app.jinja_env.globals["comm_counts"] = counts
-    app.jinja_env.globals["comm_nav_open"] = lambda: request.path.startswith(("/admin/comm", "/media/"))
     app.jinja_env.filters["comm_dt"] = fmt_dt
     app.jinja_env.filters["comm_size"] = human_size
     app.jinja_env.filters["comm_duration"] = duration_text
