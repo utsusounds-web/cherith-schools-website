@@ -74,6 +74,8 @@
       </details>
       <a href="{{ url_for('records_home') }}" class="{{ 'on' if path == '/admin/records' }}">Overview</a>
       {% if can('owner') %}<a href="{{ url_for('records_students') }}" class="{{ 'on' if path.startswith('/admin/records/students') }}">Students</a>{% endif %}
+      {% set signups_new = student_signup_count() %}
+      <a href="{{ url_for('records_signups') }}" class="{{ 'on' if path.startswith('/admin/records/signups') }}">Pupil sign-ups{% if signups_new %}<span class="badge">{{ signups_new }}</span>{% endif %}</a>
       {% if can('owner') %}
       <details class="navfold" data-subgroup="setup" {{ 'open' if setup_open }}>
         <summary>Set up</summary>

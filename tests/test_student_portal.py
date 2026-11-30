@@ -130,3 +130,49 @@ class StudentPortalCase(unittest.TestCase):
         browser.post("/student/logout", {})
         page = browser.get("/student").data.decode()
         self.assertIn("Sign in", page)
+
+    def approve(self, account_id, browser=None):
+        return (browser or self.owner).post(f"/admin/records/signups/{account_id}/approve", {})
+
+    def test_form_teacher_approves_only_their_own_class(self):
+        form_a = self.make_staff("form_a", "teacher")
+        form_b = self.make_staff("form_b", "teacher")
+        self.execute("UPDATE classes SET form_teacher_id=? WHERE id=?", (form_a, self.class_a))
+        self.execute("UPDATE classes SET form_teacher_id=? WHERE id=?", (form_b, self.class_b))
+        self.make_student(self.class_a, "A-100", "Ngozi Eze")
+        self.signup("Ngozi Eze", self.class_a)
+        account = self.account_id("Ngozi Eze")
+        teacher_a = Browser(self.app)
+        teacher_a.post("/admin/login", {"username": "form_a", "password": "securepass123"})
+        teacher_b = Browser(self.app)
+        teacher_b.post("/admin/login", {"username": "form_b", "password": "securepass123"})
+        self.assertIn("Ngozi Eze", teacher_a.get("/admin/records/signups").data.decode())
+        self.assertNotIn("Ngozi Eze", teacher_b.get("/admin/records/signups").data.decode())
+        self.assertEqual(teacher_b.post(f"/admin/records/signups/{account}/approve", {}).status_code, 403)
+        self.approve(account)
+        self.assertEqual(self.scalar("SELECT approved FROM comm_accounts WHERE id=?", (account,)), 1)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM comm_members WHERE member_kind='account' "
+                                     "AND member_id=?", (account,)), 2)
+
+    def test_owner_can_approve_any_class_and_the_menu_shows_the_queue(self):
+        self.make_student(self.class_b, "B-100", "Tunde Bello")
+        self.signup("Tunde Bello", self.class_b)
+        page = self.owner.get("/admin").data.decode()
+        self.assertIn("Pupil sign-ups", page)
+        self.assertEqual(self.approve(self.account_id("Tunde Bello")).status_code, 200)
+        self.assertEqual(self.scalar("SELECT approved FROM comm_accounts WHERE display_name='Tunde Bello'"), 1)
+
+    def test_refusing_a_signup_blocks_sign_in_and_keeps_the_record(self):
+        self.make_student(self.class_a, "A-100", "Ngozi Eze")
+        self.signup("Ngozi Eze", self.class_a)
+        account = self.account_id("Ngozi Eze")
+        self.owner.post(f"/admin/records/signups/{account}/reject", {})
+        self.assertEqual(self.scalar("SELECT approved || ':' || active FROM comm_accounts WHERE id=?",
+                                     (account,)), "0:0")
+        browser = Browser(self.app, "/student/login")
+        page = browser.post("/student/login", {"name": "Ngozi Eze", "password": "pupilpass123"}).data.decode()
+        self.assertIn("do not match", page)
+
+    def test_classes_form_has_a_form_teacher_field(self):
+        page = self.owner.get("/admin/records/classes/new").data.decode()
+        self.assertIn('name="form_teacher_id"', page)

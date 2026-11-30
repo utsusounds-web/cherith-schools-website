@@ -108,7 +108,35 @@ def create_signup(values, password, confirm):
     return account_id, ""
 
 
+def signup_scope(me):
+    if me["role"] == "owner":
+        return "1=1", ()
+    return "c.form_teacher_id=?", (me["id"],)
+
+
+def signup_rows(me):
+    where, args = signup_scope(me)
+    return db.query("""SELECT ca.id, ca.display_name, ca.created, s.name AS student_name,
+                              s.admission_no, s.class_id, c.name AS class_name
+                       FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
+                       JOIN classes c ON c.id=s.class_id
+                       WHERE ca.role='student' AND ca.active=1 AND ca.approved=0 AND """ + where +
+                    " ORDER BY ca.created, ca.id", args)
+
+
+def signup_count():
+    me = security.current_admin()
+    if not me or not security.can("records"):
+        return 0
+    where, args = signup_scope(me)
+    return db.one("""SELECT COUNT(*) FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
+                     JOIN classes c ON c.id=s.class_id
+                     WHERE ca.role='student' AND ca.active=1 AND ca.approved=0 AND """ + where, args)[0]
+
+
 def register(app):
+    app.jinja_env.globals["student_signup_count"] = signup_count
+
     @app.errorhandler(StudentAuthRequired)
     def _student_login(_):
         return redirect(url_for("student_login", next=request.path))
@@ -210,6 +238,42 @@ def register(app):
         acc = student_portal()
         return render_template("student/home.html", acc=acc,
                                label=settings.all()["student_portal_label"])
+
+    @app.route("/admin/records/signups")
+    @security.admin_required
+    def records_signups():
+        me = security.current_admin()
+        return render_template("admin/student_signups.html", rows=signup_rows(me), me=me)
+
+    @app.route("/admin/records/signups/<int:account_id>/<action>", methods=["POST"])
+    @security.admin_required
+    def records_signup_action(account_id, action):
+        if action not in ("approve", "reject"):
+            abort(404)
+        me = security.current_admin()
+        row = db.one("""SELECT ca.*, s.name AS student_name, s.class_id, c.form_teacher_id
+                        FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
+                        JOIN classes c ON c.id=s.class_id
+                        WHERE ca.id=? AND ca.role='student'""", (account_id,))
+        if not row:
+            abort(404)
+        if me["role"] != "owner" and row["form_teacher_id"] != me["id"]:
+            abort(403)
+        if not row["approved"] and row["active"]:
+            if action == "approve":
+                db.execute("UPDATE comm_accounts SET approved=1 WHERE id=?", (account_id,))
+                join_general(account_id)
+                thread_id = comm.ensure_class_thread(row["class_id"])
+                if thread_id:
+                    db.execute("INSERT OR IGNORE INTO comm_members(thread_id,member_kind,member_id,can_post) "
+                               "VALUES(?,?,?,1)", (thread_id, "account", account_id))
+                security.audit("Approved a pupil account", row["student_name"])
+                flash(f"{row['student_name']} can now use the student portal.", "success")
+            else:
+                db.execute("UPDATE comm_accounts SET approved=0, active=0 WHERE id=?", (account_id,))
+                security.audit("Refused a pupil account", row["student_name"])
+                flash(f"The sign-up for {row['student_name']} was refused.", "success")
+        return redirect(url_for("records_signups"))
 
     @app.route("/student/logout", methods=["POST"])
     def student_logout():

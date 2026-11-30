@@ -320,10 +320,15 @@ def register(app):
                            "options": lambda: [(row["id"], row["name"]) for row in
                                                db.query("SELECT id, name FROM branches ORDER BY is_main DESC, sort, name")],
                            "help": "Leave as “Not set” if your school has one campus."},
+                          {"name": "form_teacher_id", "label": "Form teacher (optional)", "type": "select",
+                           "options": _teacher_options,
+                           "help": "The form teacher approves pupil accounts for this class."},
                           {"name": "sort", "label": "Order (1 comes first)", "type": "number", "min": 0, "max": 999, "default": 0}],
-                  columns=[("name", "Class"), ("branch_name", "Branch"), ("sort", "Order")],
-                  list_sql="""SELECT c.id, c.name, COALESCE(b.name, '—') AS branch_name, c.sort
-                              FROM classes c LEFT JOIN branches b ON b.id=c.branch_id ORDER BY c.sort, c.name""")
+                  columns=[("name", "Class"), ("branch_name", "Branch"), ("form_teacher", "Form teacher"), ("sort", "Order")],
+                  list_sql="""SELECT c.id, c.name, COALESCE(b.name, '—') AS branch_name,
+                              COALESCE(a.username, '—') AS form_teacher, c.sort
+                              FROM classes c LEFT JOIN branches b ON b.id=c.branch_id
+                              LEFT JOIN admins a ON a.id=c.form_teacher_id ORDER BY c.sort, c.name""")
     crud.register(app, owner_required, slug="records_subjects", path="/admin/records/subjects",
                   title="Subjects", singular="Subject", table="subjects",
                   note="A subject can be offered by several classes. A subject with scores cannot be deleted.",

@@ -1,0 +1,23 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Pupil sign-ups · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Pupil sign-ups</h1>
+<p class="lead">Pupils who created a student portal account. Approving lets them see announcements, their timetable, class resources and the school chat. Refusing keeps the record but blocks the account.</p>
+{% if not rows %}
+  <div class="msg">No sign-ups are waiting.{% if me.role != 'owner' %} Sign-ups for your classes appear here once a pupil registers.{% endif %}</div>
+{% else %}
+<div class="scroll"><table>
+  <tr><th>Pupil</th><th>Admission no.</th><th>Class</th><th>Registered</th><th></th></tr>
+  {% for s in rows %}<tr>
+    <td><strong>{{ s.student_name }}</strong>{% if s.display_name and s.display_name != s.student_name %}<br><span class="meta">typed “{{ s.display_name }}”</span>{% endif %}</td>
+    <td>{{ s.admission_no }}</td>
+    <td>{{ s.class_name }}</td>
+    <td>{{ s.created|comm_dt }}</td>
+    <td class="actions">
+      <form method="post" action="{{ url_for('records_signup_action', account_id=s.id, action='approve') }}">{{ csrf_field() }}<button class="btn small inline">Approve</button></form>
+      <form method="post" action="{{ url_for('records_signup_action', account_id=s.id, action='reject') }}" data-confirm="Refuse the account for {{ s.student_name }}? They will not be able to sign in.">{{ csrf_field() }}<button class="link">Refuse</button></form>
+    </td>
+  </tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

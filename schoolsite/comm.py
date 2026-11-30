@@ -1887,13 +1887,21 @@ def slug_username(prefix, admission):
     return candidate
 
 
+def norm_name(text):
+    text = re.sub(r"[^a-z0-9 ]+", "", (text or "").casefold())
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def provision_account(student, role):
     password = new_password()
     prefix = "p" if role == "parent" else "s"
     username = slug_username(prefix, student["admission_no"])
     name = (student["guardian_name"] or ("Parent of " + student["name"])) if role == "parent" else student["name"]
-    aid = db.execute("""INSERT INTO comm_accounts(username,password_hash,role,student_id,display_name,active,must_change)
-                        VALUES(?,?,?,?,?,1,1)""", (username, security.hash_pw(password), role, student["id"], name))
+    pupil = role == "student"
+    aid = db.execute("""INSERT INTO comm_accounts(username,password_hash,role,student_id,display_name,active,must_change,
+                        login_name,approved) VALUES(?,?,?,?,?,1,1,?,?)""",
+                     (username, security.hash_pw(password), role, student["id"], name,
+                      norm_name(student["name"]) if pupil else None, 1 if pupil else 0))
     for thread in db.query("SELECT id FROM comm_threads WHERE kind='class' AND class_id=?", (student["class_id"],)):
         db.execute("INSERT OR IGNORE INTO comm_members(thread_id,member_kind,member_id,can_post) VALUES(?,?,?,1)",
                    (thread["id"], "account", aid))
