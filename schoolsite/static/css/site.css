@@ -1069,3 +1069,7 @@ a.tile:hover{transform:translateY(-2px);box-shadow:0 18px 32px -26px rgba(16,35,
 .groupacts form { margin: 0; }
 .inlinerename { display: flex; gap: 8px; align-items: center; }
 .inlinerename input { width: 180px; padding: 8px 10px; }
+.staffonline { font-size: .85rem; color: var(--muted); margin: 4px 0 12px; }
+.staffonline .presence { margin-right: 6px; }
+.reportacts { display: flex; gap: 6px; flex-wrap: wrap; }
+.reportacts form { margin: 0; }

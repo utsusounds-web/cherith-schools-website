@@ -23,6 +23,9 @@
 
   <aside class="card">
     <h2>Start a conversation</h2>
+    {% if online_staff|default([]) %}
+    <p class="staffonline"><span class="presence on">Teachers online</span> {{ online_staff|join(', ') }}</p>
+    {% endif %}
     <p class="meta">Students and families only see conversations they are part of. Staff can write to staff and to families in their classes.</p>
     <a class="btn inline" href="{{ url_for('comm_compose') }}">New message</a>
     <h3>Approved class groups</h3>

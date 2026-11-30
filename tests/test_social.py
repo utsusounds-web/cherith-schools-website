@@ -461,5 +461,35 @@ class SocialCase(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM social_group_members WHERE group_id=?", (gid,)), 2)
 
 
+    # ---------- moderation ----------
+    def reported_post(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Ada Obi", self.class_a, "A-101")
+        post = self.make_post(self.pupil("Ngozi Eze"), "Unkind words")
+        self.pupil("Ada Obi").post(f"/social/post/{post}/report", {"reason": "It is unkind"})
+        return post, self.scalar("SELECT id FROM social_reports WHERE target_id=?", (post,))
+
+    def test_staff_hide_a_reported_post(self):
+        post, rid = self.reported_post()
+        self.owner.post(f"/admin/social/report/{rid}/hide", {})
+        self.assertEqual(self.scalar("SELECT hidden FROM social_posts WHERE id=?", (post,)), 1)
+        self.assertEqual(self.scalar("SELECT handled FROM social_reports WHERE id=?", (rid,)), 1)
+        self.assertNotIn("Unkind words", self.pupil("Ngozi Eze").get("/student").data.decode())
+
+    def test_staff_delete_or_dismiss_a_reported_post(self):
+        post, rid = self.reported_post()
+        self.owner.post(f"/admin/social/report/{rid}/dismiss", {})
+        self.assertEqual(self.scalar("SELECT hidden FROM social_posts WHERE id=?", (post,)), 0)
+        self.assertEqual(self.scalar("SELECT handled FROM social_reports WHERE id=?", (rid,)), 1)
+        self.owner.post(f"/admin/social/report/{rid}/delete", {})
+        self.assertIsNone(self.scalar("SELECT id FROM social_posts WHERE id=?", (post,)))
+
+    def test_staff_presence_lists_online_teachers(self):
+        teacher = self.make_staff("teacher1", "teacher")
+        presence.touch(f"staff:{teacher}")
+        page = self.owner.get("/admin/comm/messages").data.decode()
+        self.assertIn("teacher1", page)
+
+
 if __name__ == "__main__":
     unittest.main()

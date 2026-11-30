@@ -819,7 +819,8 @@ def register(app):
                  WHERE m.deleted=0 AND m.body LIKE ? ORDER BY m.id DESC LIMIT 40""", (kind, mid, f"%{q}%")):
                 results.append(m)
         return render_template("admin/comm_messages.html", cards=thread_cards(rows, kind, mid), q=q,
-                               results=results, options=display_options(staff_options(me)))
+                               results=results, options=display_options(staff_options(me)),
+                               online_staff=social.online_staff())
 
     @app.route("/admin/comm/messages/new", methods=["GET", "POST"])
     @security.admin_required

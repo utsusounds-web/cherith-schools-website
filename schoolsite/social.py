@@ -134,6 +134,21 @@ def can_message(viewer, target_kind, target):
     return True
 
 
+def online_staff():
+    """Usernames of staff whose privacy setting lets colleagues see them online."""
+    ids = []
+    for key in presence.online_keys():
+        if key.startswith("staff:"):
+            rest = key.split(":", 1)[1]
+            if rest.isdigit():
+                ids.append(int(rest))
+    if not ids:
+        return []
+    rows = db.query(f"SELECT id, username FROM admins WHERE id IN ({','.join('?' * len(ids))})",
+                    tuple(ids))
+    return [row["username"] for row in rows if prefs("staff", row["id"])["online"]]
+
+
 def alert_count(member):
     row = db.one("""SELECT COUNT(*) AS n FROM social_notifications
                     WHERE member_kind=? AND member_id=? AND seen=0""",
@@ -644,6 +659,32 @@ def register(app):
             LEFT JOIN comm_accounts ca ON p.author_kind='account' AND ca.id=p.author_id
             WHERE r.handled=0 ORDER BY r.id DESC LIMIT 100""")
         return render_template("admin/social.html", reports=reports)
+
+    @app.route("/admin/social/report/<int:rid>/<action>", methods=["POST"])
+    @security.admin_required
+    def social_report_action(rid, action):
+        report = db.one("SELECT * FROM social_reports WHERE id=?", (rid,))
+        if not report:
+            abort(404)
+        if action == "hide":
+            db.execute("UPDATE social_posts SET hidden=1 WHERE id=?", (report["target_id"],))
+            db.execute("""UPDATE social_reports SET handled=1
+                          WHERE kind='post' AND target_id=?""", (report["target_id"],))
+            security.audit("social_hide_post", report["target_id"])
+            flash("The post is hidden from every feed.", "success")
+        elif action == "delete":
+            db.execute("DELETE FROM social_posts WHERE id=?", (report["target_id"],))
+            db.execute("""UPDATE social_reports SET handled=1
+                          WHERE kind='post' AND target_id=?""", (report["target_id"],))
+            security.audit("social_delete_post", report["target_id"])
+            flash("The post was deleted.", "success")
+        elif action == "dismiss":
+            db.execute("UPDATE social_reports SET handled=1 WHERE id=?", (rid,))
+            security.audit("social_dismiss_report", rid)
+            flash("Report dismissed. The post stays visible.", "success")
+        else:
+            abort(404)
+        return redirect(url_for("social_admin"))
 
     @app.route("/admin/alerts")
     @security.admin_required

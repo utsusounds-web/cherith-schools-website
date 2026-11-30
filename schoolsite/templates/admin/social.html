@@ -5,7 +5,7 @@
 <section class="card">
   {% if reports %}
   <table class="table">
-    <thead><tr><th>Reported</th><th>Author</th><th>Post</th><th>Reason</th><th>Status</th></tr></thead>
+    <thead><tr><th>Reported</th><th>Author</th><th>Post</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>
     <tbody>
     {% for r in reports %}
     <tr>
@@ -14,6 +14,11 @@
       <td>{{ (r.post_body or '(post removed)')[:200] }}</td>
       <td>{{ r.reason }}</td>
       <td>{% if r.post_hidden %}<span class="pill">Hidden</span>{% else %}<span class="pill mine">Visible</span>{% endif %}</td>
+      <td class="reportacts">
+        <form method="post" action="{{ url_for('social_report_action', rid=r.id, action='hide') }}">{{ csrf_field() }}<button class="btn small inline outline">Hide</button></form>
+        <form method="post" action="{{ url_for('social_report_action', rid=r.id, action='delete') }}" data-confirm="Delete this post permanently?">{{ csrf_field() }}<button class="btn small inline outline">Delete</button></form>
+        <form method="post" action="{{ url_for('social_report_action', rid=r.id, action='dismiss') }}">{{ csrf_field() }}<button class="btn small inline">Dismiss</button></form>
+      </td>
     </tr>
     {% endfor %}
     </tbody>
