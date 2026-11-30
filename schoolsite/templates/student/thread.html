@@ -1,0 +1,26 @@
+{% extends "student/layout.html" %}
+{% block title %}{{ title }} · {{ site.name }}{% endblock %}
+{% block student %}
+<div class="chathead">
+  <a class="backlink" href="{{ url_for('student_chat') }}">← Chats</a>
+  <div class="chat-title"><span class="avatar big">{{ title[:1]|upper }}</span><div><h1>{{ title }}</h1>
+    <p class="meta">{% if thread.kind == 'general' %}School common room · every approved pupil{% else %}Private chat · only you two can read it{% endif %}</p></div></div>
+</div>
+<section class="card chat" data-thread="{{ thread.id }}" data-poll="{{ url_for('student_thread_poll', tid=thread.id) }}" data-me="account:{{ acc.id }}">
+  <div class="chatlog" id="chatlog">
+    {% for m in msgs %}
+    <div class="chatmsg {{ 'me' if m.sender_kind == 'account' and m.sender_id == acc.id }}" data-msg-id="{{ m.id }}">
+      <span class="avatar">{{ m.sender_name[:1]|upper }}</span>
+      <div class="bubble"><span class="who">{{ m.sender_name }}<time>{{ m.created|comm_dt }}</time></span>
+        {% if m.body %}<p>{{ m.body }}</p>{% endif %}</div>
+    </div>
+    {% else %}<p class="empty">No messages yet. Say hello.</p>{% endfor %}
+  </div>
+  <form method="post" class="composer">{{ csrf_field() }}
+    <label class="sr-only" for="msgbody">Message</label>
+    <textarea id="msgbody" name="body" rows="2" maxlength="4000" placeholder="Write a message…"></textarea>
+    <div class="composerbar"><button class="btn inline">Send</button></div>
+  </form>
+</section>
+<p class="meta">Private chats between pupils are not visible to other pupils or to teachers. Use the school office for anything urgent.</p>
+{% endblock %}

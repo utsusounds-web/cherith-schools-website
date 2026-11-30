@@ -251,3 +251,47 @@ class StudentPortalCase(unittest.TestCase):
         media = self.add_media("SS1 notes", "class", self.class_a)
         page = browser.get(f"/student/media/{media}").data.decode()
         self.assertIn("not approved", page)
+
+    def approved_pupil(self, name, class_id, admission, dob="2010-05-06"):
+        self.make_student(class_id, admission, name, dob=dob)
+        self.signup(name, class_id, dob=dob)
+        account = self.account_id(name)
+        self.approve(account)
+        return account
+
+    def test_approved_pupils_share_the_common_room(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Tunde Bello", self.class_b, "B-100")
+        general = self.scalar("SELECT id FROM comm_threads WHERE kind='general'")
+        browser = self.pupil("Ngozi Eze")
+        self.assertIn("School common room", browser.get("/student/chat").data.decode())
+        browser.post(f"/student/chat/{general}", {"body": "Hello school"})
+        other = self.pupil("Tunde Bello")
+        self.assertIn("Hello school", other.get(f"/student/chat/{general}").data.decode())
+        polled = other.get(f"/student/chat/{general}/poll?after=0").get_json()
+        self.assertIn("Hello school", [m["body"] for m in polled["messages"]])
+
+    def test_private_chat_is_invisible_to_other_pupils_and_to_staff(self):
+        account_a = self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        account_b = self.approved_pupil("Tunde Bello", self.class_b, "B-100")
+        self.approved_pupil("Ada Obi", self.class_b, "B-101")
+        browser = self.pupil("Tunde Bello")
+        browser.post("/student/chat/start", {"to": str(account_a)})
+        with self.app.app_context():
+            thread = comm.find_direct("account", account_b, "account", account_a)
+        self.assertIsNotNone(thread)
+        page = browser.get(f"/student/chat/{thread['id']}").data.decode()
+        self.assertIn("Private chat", page)
+        self.assertEqual(self.pupil("Ada Obi").get(f"/student/chat/{thread['id']}").status_code, 404)
+        self.assertEqual(self.owner.get(f"/admin/comm/messages/{thread['id']}").status_code, 404)
+        browser.post("/student/chat/start", {"to": str(account_a)})
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM comm_threads WHERE kind='direct'"), 1)
+
+    def test_pending_pupil_cannot_send_messages(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.make_student(self.class_b, "B-100", "Tunde Bello")
+        pending, _ = self.signup("Tunde Bello", self.class_b)
+        general = self.scalar("SELECT id FROM comm_threads WHERE kind='general'")
+        page = pending.post(f"/student/chat/{general}", {"body": "Let me in"}).data.decode()
+        self.assertIn("not approved", page)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM comm_messages WHERE body='Let me in'"), 0)

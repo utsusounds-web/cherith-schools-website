@@ -19,6 +19,7 @@
   <a class="tile" href="{{ url_for('student_announcements') }}"><strong>{{ news|length }}</strong><span>Latest announcements</span></a>
   <a class="tile" href="{{ url_for('student_timetable') }}"><strong>{{ lessons|length }}</strong><span>Lessons today</span></a>
   <a class="tile" href="{{ url_for('student_resources') }}"><strong>Library</strong><span>Class notes and books</span></a>
+  <a class="tile" href="{{ url_for('student_chat') }}"><strong>{{ unread }}</strong><span>Unread chats</span></a>
   <a class="tile" href="{{ url_for('student_profile') }}"><strong>{{ acc.class_name }}</strong><span>Your class</span></a>
 </div>
 {% endif %}

@@ -319,6 +319,97 @@ def register(app):
                          as_attachment=request.args.get("download") == "1",
                          download_name=row["title"] + Path(row["filename"]).suffix)
 
+    def chat_thread(acc, tid):
+        thread = comm.thread_access(tid, "account", acc["id"])
+        if not thread or thread["kind"] not in ("general", "direct"):
+            return None
+        members = comm.thread_members(tid)
+        if any(m["member_kind"] != "account" for m in members):
+            return None
+        if thread["kind"] == "direct" and len(members) != 2:
+            return None
+        return thread
+
+    def approved_peer(account_id):
+        return db.one("""SELECT ca.*, s.class_id, s.active AS student_active
+                         FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
+                         WHERE ca.id=? AND ca.role='student' AND ca.active=1 AND ca.approved=1
+                         AND s.active=1""", (account_id,))
+
+    def direct_cards(acc):
+        rows = [r for r in comm.thread_rows_for("account", acc["id"]) if r["kind"] == "direct"]
+        return comm.thread_cards(rows, "account", acc["id"])
+
+    def peers(acc):
+        return db.query("""SELECT ca.id, ca.display_name, c.name AS class_name
+                           FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
+                           JOIN classes c ON c.id=s.class_id
+                           WHERE ca.role='student' AND ca.approved=1 AND ca.active=1 AND s.active=1
+                           AND ca.id<>? ORDER BY c.sort, c.name, ca.display_name""", (acc["id"],))
+
+    @app.route("/student/chat")
+    def student_chat():
+        acc = student_portal()
+        if not approved(acc):
+            return redirect(url_for("student_home"))
+        return portal_page("student/chat.html", general=general_thread(), cards=direct_cards(acc),
+                           people=peers(acc)[:20])
+
+    @app.route("/student/people")
+    def student_people():
+        acc = student_portal()
+        if not approved(acc):
+            return redirect(url_for("student_home"))
+        return portal_page("student/people.html", people=peers(acc))
+
+    @app.route("/student/chat/start", methods=["POST"])
+    def student_chat_start():
+        acc = student_portal()
+        if not approved(acc):
+            flash("Your form teacher has not approved your account yet, so that page is locked.", "error")
+            return redirect(url_for("student_home"))
+        target = request.form.get("to", type=int)
+        if not target or target == acc["id"] or not approved_peer(target):
+            flash("Choose an approved pupil from the list.", "error")
+            return redirect(url_for("student_chat"))
+        found = comm.find_direct("account", acc["id"], "account", target)
+        tid = found["id"] if found else comm.create_thread(
+            "direct", None, None, [("account", acc["id"], 1), ("account", target, 1)],
+            "account", acc["id"])
+        return redirect(url_for("student_thread", tid=tid))
+
+    @app.route("/student/chat/<int:tid>", methods=["GET", "POST"])
+    def student_thread(tid):
+        acc = student_portal()
+        if not approved(acc):
+            flash("Your form teacher has not approved your account yet, so that page is locked.", "error")
+            return redirect(url_for("student_home"))
+        thread = chat_thread(acc, tid)
+        if not thread:
+            abort(404)
+        if request.method == "POST":
+            body = request.form.get("body", "").replace("\r", "").strip()[:4000]
+            if body:
+                comm.insert_message(tid, "account", acc["id"], acc["display_name"], body)
+            return redirect(url_for("student_thread", tid=tid))
+        msgs = db.query("SELECT * FROM comm_messages WHERE thread_id=? AND deleted=0 ORDER BY id", (tid,))
+        comm.mark_read(tid, "account", acc["id"])
+        title = "School common room" if thread["kind"] == "general" else comm.thread_label(
+            thread, comm.thread_members(tid), "account", acc["id"])
+        return portal_page("student/thread.html", thread=thread, msgs=msgs, title=title)
+
+    @app.route("/student/chat/<int:tid>/poll")
+    def student_thread_poll(tid):
+        acc = student_portal()
+        if not acc["approved"] or not chat_thread(acc, tid):
+            return jsonify({"error": "forbidden"}), 403
+        after = request.args.get("after", type=int) or 0
+        rows = db.query("""SELECT id, sender_name, sender_kind, sender_id, body, created
+                           FROM comm_messages WHERE thread_id=? AND id>? AND deleted=0 ORDER BY id""",
+                        (tid, after))
+        comm.mark_read(tid, "account", acc["id"])
+        return jsonify({"messages": [dict(r) for r in rows]})
+
     @app.route("/admin/records/signups")
     @security.admin_required
     def records_signups():

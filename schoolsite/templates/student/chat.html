@@ -1,0 +1,28 @@
+{% extends "student/layout.html" %}
+{% block title %}Chat · {{ site.name }}{% endblock %}
+{% block student %}
+<div class="studpagehead"><h1>Chat</h1><a class="btn inline outline" href="{{ url_for('student_people') }}">Find a pupil</a></div>
+<div class="studchat">
+  <section class="card">
+    <h2>Your conversations</h2>
+    {% if general %}<a class="chatrow" href="{{ url_for('student_thread', tid=general.id) }}">
+      <span class="avatar">#</span><span><strong>School common room</strong><small>Every approved pupil</small></span></a>{% endif %}
+    {% for c in cards %}<a class="chatrow" href="{{ url_for('student_thread', tid=c.row.id) }}">
+      <span class="avatar">{{ c.label[:1]|upper }}</span><span><strong>{{ c.label }}</strong>
+        <small>{{ c.last.sender }}: {{ c.last.text }}</small></span>
+      {% if c.unread %}<span class="badge">{{ c.unread }}</span>{% endif %}</a>{% endfor %}
+    {% if not cards %}<p class="empty">No private chats yet. Start one from People.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Start a chat</h2>
+    <form method="post" action="{{ url_for('student_chat_start') }}" class="stack">{{ csrf_field() }}
+      <label>Pupil<select name="to" required>
+        <option value="">Choose…</option>
+        {% for p in people %}<option value="{{ p.id }}">{{ p.display_name }} · {{ p.class_name }}</option>{% endfor %}
+      </select></label>
+      <button class="btn inline">Open chat</button>
+    </form>
+    <p class="meta">A private chat is visible only to the two pupils in it. The common room is visible to every approved pupil.</p>
+  </section>
+</div>
+{% endblock %}
