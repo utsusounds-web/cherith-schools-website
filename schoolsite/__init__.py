@@ -130,13 +130,14 @@ def create_app(data_dir=None):
         logo = settings.all()["logo"]
         return redirect(url_for("uploads", path=logo)) if logo else ("", 204)
 
-    from . import admin, comm, magazine, public, records, social, student
+    from . import admin, alumni, comm, magazine, public, records, social, student
     public.register(app)
     admin.register(app)
     records.register(app)
     comm.register(app)
     student.register(app)
     social.register(app)
+    alumni.register(app)
     magazine.register(app)
 
     @app.errorhandler(403)

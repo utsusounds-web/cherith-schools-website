@@ -155,6 +155,10 @@ DEFS = [
     d("comm_allow_video_files", "comm", "Allow video uploads", "bool", "1"),
     d("comm_allow_audio_files", "comm", "Allow audio uploads", "bool", "1"),
     d("comm_allow_documents", "comm", "Allow documents and lesson files", "bool", "1"),
+    d("social_alumni", "comm", "Let former pupils join as alumni", "bool", "0",
+      "Mark former pupils on the Alumni page, then they can create an account with their name and date of birth. "
+      "Alumni sign in through the pupil portal and can chat with pupils and staff. A pupil must accept an alumnus’s "
+      "first private chat before it opens."),
     d("comm_parent_calls", "comm", "Let parents request calls with their child’s teachers", "bool", "1"),
     d("comm_student_messages", "comm", "Let students message their own teachers", "bool", "1",
       "Students can always read their approved class group and lesson materials."),

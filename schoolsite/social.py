@@ -120,13 +120,15 @@ def person_online(viewer, target):
 
 
 def can_message(viewer, target_kind, target):
-    """Whether the signed-in pupil may start a conversation with this person."""
-    if viewer["role"] != "student":
+    """Whether the signed-in pupil or alumnus may start a conversation with this person."""
+    if viewer["role"] not in ("student", "alumni"):
         return True
     if target_kind == "staff":
         return True
-    if not target or target["role"] != "student" or target["id"] == viewer["id"]:
+    if not target or target["role"] not in ("student", "alumni") or target["id"] == viewer["id"]:
         return False
+    if viewer["role"] == "alumni" or target["role"] == "alumni":
+        return True
     mine = prefs("account", viewer["id"])
     theirs = prefs("account", target["id"])
     if (mine["chat"] == "class" or theirs["chat"] == "class") and viewer["class_id"] != target["class_id"]:
@@ -436,7 +438,7 @@ def register(app):
         if audience == "group":
             if not group_id or not group_member(group_id, "account", acc["id"]):
                 abort(403)
-        elif audience == "class":
+        elif audience == "class" and acc["class_id"]:
             audience = f"class:{acc['class_id']}"
             group_id = None
         else:

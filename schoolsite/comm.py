@@ -181,8 +181,15 @@ def display_options(options):
 
 def thread_rows_for(kind, mid):
     return db.query("""SELECT t.*, m.can_post, m.muted FROM comm_threads t JOIN comm_members m ON m.thread_id=t.id
-                       WHERE m.member_kind=? AND m.member_id=? AND t.archived=0
+                       WHERE m.member_kind=? AND m.member_id=? AND t.archived=0 AND m.accepted=1
                        ORDER BY t.last_at DESC, t.id DESC LIMIT 100""", (kind, mid))
+
+
+def pending_rows_for(kind, mid):
+    """Direct chats waiting for this person to accept."""
+    return db.query("""SELECT t.*, m.can_post, m.muted FROM comm_threads t JOIN comm_members m ON m.thread_id=t.id
+                       WHERE m.member_kind=? AND m.member_id=? AND t.archived=0 AND m.accepted=0
+                       AND t.kind='direct' ORDER BY t.created DESC, t.id DESC LIMIT 50""", (kind, mid))
 
 
 def thread_members(tid):
@@ -209,7 +216,7 @@ def thread_label(thread, members=None, me_kind=None, me_id=None):
 
 
 def thread_access(tid, kind, mid):
-    row = db.one("""SELECT t.*, m.can_post, m.muted FROM comm_threads t JOIN comm_members m ON m.thread_id=t.id
+    row = db.one("""SELECT t.*, m.can_post, m.muted, m.accepted FROM comm_threads t JOIN comm_members m ON m.thread_id=t.id
                     WHERE t.id=? AND m.member_kind=? AND m.member_id=?""", (tid, kind, mid))
     return row
 
@@ -239,7 +246,7 @@ def unread_total(kind, mid):
     row = db.one("""SELECT COUNT(*) AS n FROM comm_messages m
                     JOIN comm_members mm ON mm.thread_id=m.thread_id AND mm.member_kind=? AND mm.member_id=?
                     LEFT JOIN comm_reads r ON r.thread_id=m.thread_id AND r.member_kind=? AND r.member_id=?
-                    WHERE m.deleted=0 AND m.id>COALESCE(r.last_id,0) AND mm.muted=0
+                    WHERE m.deleted=0 AND m.id>COALESCE(r.last_id,0) AND mm.muted=0 AND mm.accepted=1
                     AND NOT (m.sender_kind=? AND m.sender_id=?)""", (kind, mid, kind, mid, kind, mid))
     return row["n"] if row else 0
 

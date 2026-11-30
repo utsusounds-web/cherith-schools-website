@@ -22,6 +22,7 @@
       <button class="btn">Sign in</button>
     </form>
     <p class="meta">No account yet? <a href="{{ url_for('student_signup') }}">Create one</a>. Your form teacher approves it.</p>
+    {% if alumni_open %}<p class="meta">Left the school? <a href="{{ url_for('alumni_join') }}">Join as a former pupil</a>.</p>{% endif %}
     <p class="meta"><a href="{{ url_for('family_login') }}">Parent portal</a> · <a href="{{ url_for('admin_login') }}">Staff sign in</a></p>
   </section>
 </div>

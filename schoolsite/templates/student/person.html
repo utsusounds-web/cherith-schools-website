@@ -6,7 +6,7 @@
   <div class="profilehead">
     <span class="avatar big profileav">{{ person.display_name[:1]|upper }}</span>
     <div><h1>{{ person.display_name }}</h1>
-      <p class="meta">{{ person.class_name }} · Pupil{% if online %} · <span class="presence on">Online now</span>{% elif show_last_seen and person.last_seen %} · Last seen {{ person.last_seen|comm_dt }}{% endif %}</p></div>
+      <p class="meta">{{ person.class_name }} · {{ 'Alumnus' if person.role == 'alumni' else 'Pupil' }}{% if online %} · <span class="presence on">Online now</span>{% elif show_last_seen and person.last_seen %} · Last seen {{ person.last_seen|comm_dt }}{% endif %}</p></div>
   </div>
   <div class="profileacts">
     {% if messageable %}

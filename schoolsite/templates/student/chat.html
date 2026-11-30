@@ -3,6 +3,22 @@
 {% block student %}
 <div class="studpagehead"><h1>Chat</h1><a class="btn inline outline" href="{{ url_for('student_people') }}">Find a pupil</a></div>
 <div class="studchat">
+{% if requests %}
+  <section class="card">
+    <h2>Chat requests</h2>
+    {% for c in requests %}
+    <div class="chatrow">
+      <span class="avatar">{{ c.label[:1]|upper }}</span>
+      <span><strong>{{ c.label }}</strong><small>Chat request · wants to talk with you</small></span>
+      <form method="post" action="{{ url_for('student_chat_accept', tid=c.row.id) }}">{{ csrf_field() }}
+        <button class="btn small inline">Accept</button></form>
+      <form method="post" action="{{ url_for('student_chat_decline', tid=c.row.id) }}">{{ csrf_field() }}
+        <button class="btn small inline outline">Decline</button></form>
+    </div>
+    {% endfor %}
+    <p class="meta">A private chat stays closed until you accept. Declining removes it.</p>
+  </section>
+  {% endif %}
   <section class="card">
     <h2>Your conversations</h2>
     {% if general %}<a class="chatrow" href="{{ url_for('student_thread', tid=general.id) }}">

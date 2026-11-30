@@ -181,6 +181,15 @@ def init(schema):
                 if "thread_id" not in present:
                     c.execute("ALTER TABLE social_groups ADD COLUMN thread_id INTEGER REFERENCES comm_threads(id) ON DELETE SET NULL")
                 c.execute("PRAGMA user_version=12")
+        if version < 13:
+            with c:
+                present = {row[1] for row in c.execute("PRAGMA table_info(students)")}
+                if "alumni_year" not in present:
+                    c.execute("ALTER TABLE students ADD COLUMN alumni_year TEXT")
+                present = {row[1] for row in c.execute("PRAGMA table_info(comm_members)")}
+                if "accepted" not in present:
+                    c.execute("ALTER TABLE comm_members ADD COLUMN accepted INTEGER NOT NULL DEFAULT 1")
+                c.execute("PRAGMA user_version=13")
         c.commit()
     finally:
         c.close()

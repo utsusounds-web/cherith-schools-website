@@ -1,0 +1,65 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Alumni · {{ site.name }}{% endblock %}
+{% block admin %}
+<div class="pagehead"><h1>Alumni</h1><p class="meta">Former pupils who can sign in through the student portal and chat with pupils and staff.
+  {% if not open %}The alumni switch is off, so the join page is hidden.{% endif %}</p></div>
+{% if waiting %}
+<section class="card">
+  <h2>Waiting for approval</h2>
+  <table class="table">
+    <thead><tr><th>Name</th><th>Admission</th><th>Class of</th><th>Requested</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for w in waiting %}
+    <tr>
+      <td>{{ w.display_name }}</td><td>{{ w.admission_no }}</td><td>{{ w.alumni_year }}</td>
+      <td class="meta">{{ w.created|comm_dt }}</td>
+      <td class="reportacts">
+        <form method="post" action="{{ url_for('admin_alumni_approve', account_id=w.id) }}">{{ csrf_field() }}<button class="btn small inline">Approve</button></form>
+        <form method="post" action="{{ url_for('admin_alumni_reject', account_id=w.id) }}" data-confirm="Remove this request?">{{ csrf_field() }}<button class="btn small inline outline">Remove</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+<section class="card">
+  <h2>Mark a former pupil</h2>
+  <p class="meta">Enter the admission number the pupil had in school. Marking does not create an account;
+    the former pupil requests one from the join page.</p>
+  <form method="post" action="{{ url_for('admin_alumni_mark') }}" class="stack">{{ csrf_field() }}
+    <label>Admission number<input name="admission_no" maxlength="40" required></label>
+    <label>Year they left (optional)<input name="alumni_year" maxlength="20" placeholder="e.g. 2021"></label>
+    <button class="btn inline">Save to alumni list</button>
+  </form>
+  <p class="meta">Submitting the same admission number with an empty year removes the mark.</p>
+</section>
+<section class="card">
+  <h2>Former pupils</h2>
+  {% if people %}
+  <table class="table">
+    <thead><tr><th>Name</th><th>Admission</th><th>Class of</th><th>Account</th><th></th></tr></thead>
+    <tbody>
+    {% for p in people %}
+    <tr>
+      <td>{{ p.name }}</td><td>{{ p.admission_no }}</td><td>{{ p.alumni_year }}</td>
+      <td>
+        {% if not p.account_id %}<span class="meta">Not joined</span>
+        {% elif p.active and p.approved %}<span class="pill mine">Signed up</span>
+        {% elif p.active %}<span class="pill">Awaiting approval</span>
+        {% else %}<span class="pill">Blocked</span>{% endif %}
+      </td>
+      <td class="reportacts">
+        {% if p.account_id and p.active and p.approved %}
+        <form method="post" action="{{ url_for('admin_alumni_reject', account_id=p.account_id) }}" data-confirm="Block this alumnus from signing in?">{{ csrf_field() }}<button class="btn small inline outline">Block</button></form>
+        {% elif p.account_id and not p.active %}
+        <form method="post" action="{{ url_for('admin_alumni_restore', account_id=p.account_id) }}">{{ csrf_field() }}<button class="btn small inline">Restore</button></form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="meta">No former pupils marked yet.</p>{% endif %}
+</section>
+{% endblock %}

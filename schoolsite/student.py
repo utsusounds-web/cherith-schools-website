@@ -30,11 +30,14 @@ def student_portal(required=True):
             raise StudentAuthRequired()
         return None
     row = db.one("""SELECT ca.*, s.name AS student_name, s.admission_no, s.class_id, s.date_of_birth,
-                           s.active AS student_active, c.name AS class_name
+                           s.active AS student_active, s.alumni_year,
+                           CASE WHEN ca.role='alumni'
+                                THEN 'Alumni' || COALESCE(' · class of ' || s.alumni_year, '')
+                                ELSE c.name END AS class_name
                     FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
-                    JOIN classes c ON c.id=s.class_id
-                    WHERE ca.id=? AND ca.role='student'""", (p["id"],))
-    if not row or not row["active"] or not row["student_active"]:
+                    LEFT JOIN classes c ON c.id=s.class_id
+                    WHERE ca.id=? AND ca.role IN ('student','alumni')""", (p["id"],))
+    if not row or not row["active"] or (row["role"] == "student" and not row["student_active"]):
         session.pop("student_portal", None)
         if required:
             raise StudentAuthRequired()
@@ -45,10 +48,10 @@ def student_portal(required=True):
 def login_rows(name):
     key = norm_name(name)
     sql = """SELECT ca.*, s.name AS student_name, s.admission_no, s.class_id, s.active AS student_active,
-                    c.name AS class_name
+                    s.alumni_year, c.name AS class_name
              FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
-             JOIN classes c ON c.id=s.class_id
-             WHERE ca.role='student' AND ca.active=1 AND s.active=1 AND """
+             LEFT JOIN classes c ON c.id=s.class_id
+             WHERE ca.role IN ('student','alumni') AND ca.active=1 AND (ca.role='alumni' OR s.active=1) AND """
     rows = db.query(sql + "ca.login_name=?", (key,))
     if not rows:
         rows = [r for r in db.query(sql + "1=1") if norm_name(r["student_name"]) == key]
@@ -109,6 +112,38 @@ def create_signup(values, password, confirm):
     return account_id, ""
 
 
+def create_alumni_signup(values, password, confirm):
+    name = re.sub(r"\s+", " ", (values.get("name") or "").strip())[:120]
+    try:
+        born = datetime.date.fromisoformat(values.get("date_of_birth") or "").isoformat()
+    except ValueError:
+        return None, "Enter your date of birth."
+    if not name:
+        return None, "Type your full name as it is written in school."
+    if len(password) < 8 or len(password) > 128:
+        return None, "Use a password of at least 8 characters."
+    if password != confirm:
+        return None, "The two passwords do not match."
+    candidates = db.query("""SELECT * FROM students
+                             WHERE alumni_year IS NOT NULL AND alumni_year<>'' AND date_of_birth=?""", (born,))
+    matches = [row for row in candidates if norm_name(row["name"]) == norm_name(name)]
+    if not matches:
+        return None, ("We could not find your record among former pupils. Check your full name and date of birth "
+                      "as they were in school, or ask the school office.")
+    student = matches[0]
+    if db.one("SELECT 1 FROM comm_accounts WHERE student_id=? AND role IN ('student','alumni')",
+              (student["id"],)):
+        return None, "You already have an account. Sign in, or ask the school office to reset your password."
+    username = comm.slug_username("a", student["admission_no"])
+    account_id = db.execute(
+        """INSERT INTO comm_accounts(username,password_hash,role,student_id,display_name,
+                                     login_name,active,approved,must_change)
+           VALUES(?,?,?,?,?,?,1,0,0)""",
+        (username, security.hash_pw(password), "alumni", student["id"], student["name"], norm_name(name)))
+    security.audit("Former pupil joined as an alumnus", student["name"])
+    return account_id, ""
+
+
 def signup_scope(me):
     if me["role"] == "owner":
         return "1=1", ()
@@ -142,6 +177,31 @@ def register(app):
     def _student_login(_):
         return redirect(url_for("student_login", next=request.path))
 
+    @app.route("/alumni/join", methods=["GET", "POST"])
+    def alumni_join():
+        if settings.all().get("social_alumni") != "1":
+            abort(404)
+        label = settings.all()["student_portal_label"]
+        if student_portal(required=False):
+            return redirect(url_for("student_home"))
+        error = ""
+        values = {"name": "", "date_of_birth": ""}
+        sent = False
+        if request.method == "POST":
+            key = "alumni-join:" + (request.remote_addr or "")
+            if security.throttled(key, 10, 900):
+                error = "Too many sign-ups from this device. Try again later, or ask the school office."
+            else:
+                values = {n: (request.form.get(n) or "").strip() for n in values}
+                account_id, error = create_alumni_signup(values, request.form.get("password", ""),
+                                                         request.form.get("confirm", ""))
+                security.record(key)
+                if account_id:
+                    sent = True
+                    security.audit("Alumni sign-up waiting for approval", values["name"])
+        return render_template("student/alumni_join.html", error=error, values=values,
+                               label=label, sent=sent)
+
     @app.route("/student/signup", methods=["GET", "POST"])
     def student_signup():
         label = settings.all()["student_portal_label"]
@@ -165,7 +225,7 @@ def register(app):
                     flash("Your account is created. Your form teacher will check it soon.", "success")
                     return redirect(url_for("student_home"))
         return render_template("student/signup.html", error=error, values=values, classes=classes,
-                               label=label)
+                               label=label, alumni_open=settings.all().get("social_alumni") == "1")
 
     @app.route("/student/login", methods=["GET", "POST"])
     def student_login():
@@ -211,7 +271,7 @@ def register(app):
                     security.record(ip_key)
                     error = "That name and password do not match an account."
         return render_template("student/login.html", error=error, name=name, choices=choices,
-                               label=label)
+                               label=label, alumni_open=settings.all().get("social_alumni") == "1")
 
     @app.route("/student/password", methods=["GET", "POST"])
     def student_password():
@@ -273,8 +333,8 @@ def register(app):
     def peer_count(account_id):
         return db.one("""SELECT COUNT(*) AS n FROM comm_accounts ca
                          JOIN students s ON s.id=ca.student_id
-                         WHERE ca.role='student' AND ca.approved=1 AND ca.active=1
-                         AND s.active=1 AND ca.id<>?""", (account_id,))["n"]
+                         WHERE ca.role IN ('student','alumni') AND ca.approved=1 AND ca.active=1
+                         AND (ca.role='alumni' OR s.active=1) AND ca.id<>?""", (account_id,))["n"]
 
     def chat_unread(account_id):
         total = 0
@@ -345,7 +405,7 @@ def register(app):
 
     def chat_thread(acc, tid):
         thread = comm.thread_access(tid, "account", acc["id"])
-        if not thread or thread["kind"] not in ("general", "direct", "group"):
+        if not thread or thread["kind"] not in ("general", "direct", "group") or not thread["accepted"]:
             return None
         members = comm.thread_members(tid)
         if any(m["member_kind"] != "account" for m in members):
@@ -357,8 +417,8 @@ def register(app):
     def approved_peer(account_id):
         return db.one("""SELECT ca.*, s.class_id, s.active AS student_active
                          FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
-                         WHERE ca.id=? AND ca.role='student' AND ca.active=1 AND ca.approved=1
-                         AND s.active=1""", (account_id,))
+                         WHERE ca.id=? AND ca.role IN ('student','alumni') AND ca.active=1 AND ca.approved=1
+                         AND (ca.role='alumni' OR s.active=1)""", (account_id,))
 
     def direct_cards(acc):
         rows = [r for r in comm.thread_rows_for("account", acc["id"]) if r["kind"] == "direct"]
@@ -369,17 +429,20 @@ def register(app):
         return comm.thread_cards(rows, "account", acc["id"])
 
     def peers(acc, q=""):
-        sql = """SELECT ca.id, ca.display_name, c.name AS class_name
+        sql = """SELECT ca.id, ca.display_name, s.alumni_year,
+                        CASE WHEN ca.role='alumni'
+                             THEN 'Alumni' || COALESCE(' · class of ' || s.alumni_year, '')
+                             ELSE c.name END AS class_name
                  FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
-                 JOIN classes c ON c.id=s.class_id
-                 WHERE ca.role='student' AND ca.approved=1 AND ca.active=1 AND s.active=1
-                 AND ca.id<>?"""
+                 LEFT JOIN classes c ON c.id=s.class_id
+                 WHERE ca.role IN ('student','alumni') AND ca.approved=1 AND ca.active=1
+                 AND (ca.role='alumni' OR s.active=1) AND ca.id<>?"""
         args = [acc["id"]]
         if q:
             esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             sql += " AND ca.display_name LIKE ? ESCAPE '\\'"
             args.append(f"%{esc}%")
-        sql += " ORDER BY (s.class_id=?) DESC, c.sort, c.name, ca.display_name"
+        sql += " ORDER BY CASE WHEN s.class_id=? THEN 0 ELSE 1 END, c.sort, c.name, ca.display_name"
         args.append(acc["class_id"])
         return db.query(sql, tuple(args))
 
@@ -389,7 +452,9 @@ def register(app):
         if not approved(acc):
             return redirect(url_for("student_home"))
         return portal_page("student/chat.html", general=general_thread(), cards=direct_cards(acc),
-                           groups=group_cards(acc), people=peers(acc)[:20])
+                           groups=group_cards(acc), people=peers(acc)[:20],
+                           requests=comm.thread_cards(comm.pending_rows_for("account", acc["id"]),
+                                                      "account", acc["id"]))
 
     @app.route("/student/people")
     def student_people():
@@ -406,15 +471,18 @@ def register(app):
             return redirect(url_for("student_home"))
         if aid == acc["id"]:
             return redirect(url_for("student_profile"))
-        person = db.one("""SELECT ca.id, ca.display_name, ca.last_seen, s.class_id, c.name AS class_name
+        person = db.one("""SELECT ca.id, ca.display_name, ca.last_seen, ca.role, s.class_id, s.alumni_year,
+                                  CASE WHEN ca.role='alumni'
+                                       THEN 'Alumni' || COALESCE(' · class of ' || s.alumni_year, '')
+                                       ELSE c.name END AS class_name
                            FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
-                           JOIN classes c ON c.id=s.class_id
-                           WHERE ca.id=? AND ca.role='student' AND ca.active=1
-                           AND ca.approved=1 AND s.active=1""", (aid,))
+                           LEFT JOIN classes c ON c.id=s.class_id
+                           WHERE ca.id=? AND ca.role IN ('student','alumni') AND ca.active=1
+                           AND ca.approved=1 AND (ca.role='alumni' OR s.active=1)""", (aid,))
         if not person:
             abort(404)
         viewer = social.member_now()
-        target = {"id": person["id"], "role": "student", "class_id": person["class_id"]}
+        target = {"id": person["id"], "role": person["role"], "class_id": person["class_id"]}
         return portal_page("student/person.html", person=person,
                            online=social.person_online(viewer, person),
                            show_last_seen=bool(social.prefs("account", person["id"])["last_seen"]),
@@ -440,17 +508,64 @@ def register(app):
         target = request.form.get("to", type=int)
         target_row = approved_peer(target) if target else None
         if not target or target == acc["id"] or not target_row:
-            flash("Choose an approved pupil from the list.", "error")
+            flash("Choose an approved pupil or alumnus from the list.", "error")
             return redirect(url_for("student_chat"))
         member = social.member_now()
         if not social.can_message(member, "account", target_row):
             flash("This pupil chats with classmates only, so you cannot start a private chat.", "error")
             return redirect(url_for("student_chat"))
         found = comm.find_direct("account", acc["id"], "account", target)
-        tid = found["id"] if found else comm.create_thread(
+        if found:
+            return redirect(url_for("student_thread", tid=found["id"]))
+        tid = comm.create_thread(
             "direct", None, None, [("account", acc["id"], 1), ("account", target, 1)],
             "account", acc["id"])
+        if acc["role"] == "alumni" and target_row["role"] != "alumni":
+            db.execute("""UPDATE comm_members SET accepted=0 WHERE thread_id=? AND member_kind='account'
+                          AND member_id=?""", (tid, target))
+            social.notify("account", target, "chat", f"{acc['display_name']} sent you a chat request.",
+                          url_for("student_chat"))
+            flash("Chat request sent. The pupil can reply once they accept.", "success")
+            return redirect(url_for("student_chat"))
         return redirect(url_for("student_thread", tid=tid))
+
+    def pending_request(acc, tid):
+        return db.one("""SELECT t.*, m.accepted FROM comm_threads t
+                         JOIN comm_members m ON m.thread_id=t.id
+                         WHERE t.id=? AND t.kind='direct' AND t.archived=0
+                         AND m.member_kind='account' AND m.member_id=? AND m.accepted=0""", (tid, acc["id"]))
+
+    @app.route("/student/chat/<int:tid>/accept", methods=["POST"])
+    def student_chat_accept(tid):
+        acc = student_portal()
+        if not approved(acc):
+            return redirect(url_for("student_home"))
+        thread = pending_request(acc, tid)
+        if not thread:
+            abort(404)
+        db.execute("""UPDATE comm_members SET accepted=1 WHERE thread_id=? AND member_kind='account'
+                      AND member_id=?""", (tid, acc["id"]))
+        other = db.one("""SELECT member_id FROM comm_members
+                          WHERE thread_id=? AND member_kind='account' AND member_id<>?""", (tid, acc["id"]))
+        if other:
+            social.notify("account", other["member_id"], "chat", f"{acc['display_name']} accepted your chat request.",
+                          url_for("student_thread", tid=tid))
+        comm.mark_read(tid, "account", acc["id"])
+        flash("Chat request accepted.", "success")
+        return redirect(url_for("student_thread", tid=tid))
+
+    @app.route("/student/chat/<int:tid>/decline", methods=["POST"])
+    def student_chat_decline(tid):
+        acc = student_portal()
+        if not approved(acc):
+            return redirect(url_for("student_home"))
+        thread = pending_request(acc, tid)
+        if not thread:
+            abort(404)
+        db.execute("DELETE FROM comm_threads WHERE id=?", (tid,))
+        security.audit("Pupil declined a chat request", acc["display_name"])
+        flash("Chat request declined.", "success")
+        return redirect(url_for("student_chat"))
 
     @app.route("/student/chat/<int:tid>", methods=["GET", "POST"])
     def student_thread(tid):
@@ -458,6 +573,10 @@ def register(app):
         if not approved(acc):
             flash("Your form teacher has not approved your account yet, so that page is locked.", "error")
             return redirect(url_for("student_home"))
+        thread = comm.thread_access(tid, "account", acc["id"])
+        if thread and not thread["accepted"]:
+            flash("Accept the chat request before opening this conversation.", "error")
+            return redirect(url_for("student_chat"))
         thread = chat_thread(acc, tid)
         if not thread:
             abort(404)

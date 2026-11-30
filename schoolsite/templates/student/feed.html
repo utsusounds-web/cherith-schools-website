@@ -7,7 +7,7 @@
   <textarea id="postbody" name="body" rows="3" maxlength="4000" placeholder="Share something with the school…"></textarea>
   <div class="postbar">
     <label class="chipradio"><input type="radio" name="audience" value="school" checked> Everyone</label>
-    <label class="chipradio"><input type="radio" name="audience" value="class"> My class ({{ acc.class_name }})</label>
+    {% if acc.class_id %}<label class="chipradio"><input type="radio" name="audience" value="class"> My class ({{ acc.class_name }})</label>{% endif %}
     <button class="btn inline">Post</button>
   </div>
 </form>
