@@ -159,6 +159,11 @@ DEFS = [
       "Mark former pupils on the Alumni page, then they can create an account with their name and date of birth. "
       "Alumni sign in through the pupil portal and can chat with pupils and staff. A pupil must accept an alumnus’s "
       "first private chat before it opens."),
+    d("social_photos", "comm", "Let pupils add one photo to a post", "bool", "0",
+      "Off by default to keep hosting light. Photos are resized and re-encoded before they are stored."),
+    d("social_stories", "comm", "Turn on 24-hour stories", "bool", "0",
+      "A row of photo stories above the home feed. Each story disappears a day after it is posted. "
+      "Stories add storage, so turn them on only when your host has room."),
     d("comm_parent_calls", "comm", "Let parents request calls with their child’s teachers", "bool", "1"),
     d("comm_student_messages", "comm", "Let students message their own teachers", "bool", "1",
       "Students can always read their approved class group and lesson materials."),

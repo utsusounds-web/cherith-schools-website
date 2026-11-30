@@ -190,6 +190,12 @@ def init(schema):
                 if "accepted" not in present:
                     c.execute("ALTER TABLE comm_members ADD COLUMN accepted INTEGER NOT NULL DEFAULT 1")
                 c.execute("PRAGMA user_version=13")
+        if version < 14:
+            with c:
+                present = {row[1] for row in c.execute("PRAGMA table_info(social_posts)")}
+                if "photo" not in present:
+                    c.execute("ALTER TABLE social_posts ADD COLUMN photo TEXT")
+                c.execute("PRAGMA user_version=14")
         c.commit()
     finally:
         c.close()

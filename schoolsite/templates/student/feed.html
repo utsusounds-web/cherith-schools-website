@@ -1,10 +1,29 @@
 {% extends "student/hub.html" %}
 {% block title %}Home · {{ site.name }}{% endblock %}
 {% block hubmain %}
-<form method="post" action="{{ url_for('social_post_create') }}" class="card composerpost">{{ csrf_field() }}
+{% if stories or s.social_stories == '1' %}
+<section class="card storyrail">
+  <h2 class="sr-only">Stories</h2>
+  {% if s.social_stories == '1' %}
+  <details class="storynew">
+    <summary class="storydot"><span class="avatar">+</span><small>Your story</small></summary>
+    <form method="post" action="{{ url_for('student_story_create') }}" enctype="multipart/form-data" class="stack">{{ csrf_field() }}
+      <label>Photo<input type="file" name="photo" accept="image/*" required></label>
+      <label>Caption (optional)<input name="caption" maxlength="200"></label>
+      <button class="btn small inline">Post story</button>
+    </form>
+  </details>
+  {% endif %}
+  {% for st in stories %}<a class="storydot" href="{{ url_for('student_story', sid=st.id) }}">
+    <span class="avatar storyav"><img src="{{ url_for('uploads', path=st.filename) }}" alt=""></span>
+    <small>{{ st.author_name }}</small></a>{% endfor %}
+</section>
+{% endif %}
+<form method="post" action="{{ url_for('social_post_create') }}" enctype="multipart/form-data" class="card composerpost">{{ csrf_field() }}
   <div class="postwho"><span class="avatar">{{ acc.display_name[:1]|upper }}</span><strong>{{ acc.display_name }}</strong></div>
   <label class="sr-only" for="postbody">Share something</label>
   <textarea id="postbody" name="body" rows="3" maxlength="4000" placeholder="Share something with the school…"></textarea>
+  {% if s.social_photos == '1' %}<label class="postphotoinput">Add a photo<input type="file" name="photo" accept="image/*"></label>{% endif %}
   <div class="postbar">
     <label class="chipradio"><input type="radio" name="audience" value="school" checked> Everyone</label>
     {% if acc.class_id %}<label class="chipradio"><input type="radio" name="audience" value="class"> My class ({{ acc.class_name }})</label>{% endif %}

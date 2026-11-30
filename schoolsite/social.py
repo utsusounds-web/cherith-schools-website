@@ -6,7 +6,7 @@ import time
 
 from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 
-from . import db, presence, security, settings
+from . import db, media, presence, security, settings
 
 DEFAULTS = {"online": 1, "last_seen": 1, "receipts": 1, "typing": 1, "chat": "school", "call": "school"}
 ALLOWED = {
@@ -190,6 +190,29 @@ _POST_SELECT = """SELECT p.*,
     FROM social_posts p
     LEFT JOIN admins a ON p.author_kind='staff' AND a.id=p.author_id
     LEFT JOIN comm_accounts ca ON p.author_kind='account' AND ca.id=p.author_id"""
+
+
+_STORY_SELECT = """SELECT st.id, st.caption, st.created, m.filename,
+    CASE st.author_kind WHEN 'staff' THEN a.username ELSE ca.display_name END AS author_name
+    FROM social_stories st
+    JOIN comm_media m ON m.id=st.media_id AND m.archived=0
+    LEFT JOIN admins a ON st.author_kind='staff' AND a.id=st.author_id
+    LEFT JOIN comm_accounts ca ON st.author_kind='account' AND ca.id=st.author_id"""
+
+
+def active_stories(limit=20):
+    return db.query(_STORY_SELECT + " WHERE st.expires > datetime('now') "
+                    "ORDER BY st.created DESC, st.id DESC LIMIT ?", (limit,))
+
+
+def prune_stories():
+    rows = db.query("""SELECT st.id, m.id AS media_id, m.filename FROM social_stories st
+                       JOIN comm_media m ON m.id=st.media_id
+                       WHERE st.expires <= datetime('now') LIMIT 50""")
+    for row in rows:
+        db.execute("DELETE FROM social_stories WHERE id=?", (row["id"],))
+        db.execute("DELETE FROM comm_media WHERE id=?", (row["media_id"],))
+        media.delete(row["filename"])
 
 
 def reaction_summary(post_id, viewer):
@@ -433,6 +456,14 @@ def register(app):
         if not require_approved(acc):
             return redirect(url_for("student_home"))
         body = request.form.get("body", "").replace("\r", "").strip()[:4000]
+        photo = ""
+        up = request.files.get("photo")
+        if up and up.filename and settings.all().get("social_photos") == "1":
+            try:
+                photo = media.save_image(up, "social", 1280)
+            except ValueError as e:
+                flash(str(e), "error")
+                return _back()
         audience = request.form.get("audience", "school")
         group_id = request.form.get("group_id", type=int)
         if audience == "group":
@@ -444,11 +475,11 @@ def register(app):
         else:
             audience = "school"
             group_id = None
-        if not body:
+        if not body and not photo:
             flash("Write something first.", "error")
             return _back()
-        db.execute("""INSERT INTO social_posts(author_kind,author_id,body,audience,group_id)
-                      VALUES(?,?,?,?,?)""", ("account", acc["id"], body, audience, group_id))
+        db.execute("""INSERT INTO social_posts(author_kind,author_id,body,audience,group_id,photo)
+                      VALUES(?,?,?,?,?,?)""", ("account", acc["id"], body, audience, group_id, photo or None))
         return _back()
 
     @app.route("/social/post/<int:pid>/react", methods=["POST"])
@@ -516,6 +547,47 @@ def register(app):
         return render_template("student/post.html", post=post, comments=comment_rows(pid),
                                viewer=viewer, acc=acc,
                                label=settings.all()["student_portal_label"])
+
+    @app.route("/student/stories", methods=["POST"])
+    def student_story_create():
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        if settings.all().get("social_stories") != "1":
+            abort(404)
+        up = request.files.get("photo")
+        if not up or not up.filename:
+            flash("Choose a photo for your story.", "error")
+            return redirect(url_for("student_home"))
+        try:
+            filename = media.save_image(up, "stories", 1080)
+        except ValueError as e:
+            flash(str(e), "error")
+            return redirect(url_for("student_home"))
+        caption = request.form.get("caption", "").replace("\r", "").strip()[:200]
+        mid = db.execute("""INSERT INTO comm_media(title,filename,mime,kind,visibility,
+                                                   uploaded_by_kind,uploaded_by_id)
+                            VALUES(?,?,?,?,?,?,?)""",
+                         ("Story", filename, "image/jpeg", "image", "school", "account", acc["id"]))
+        expires = (datetime.datetime.now() + datetime.timedelta(days=1)).isoformat(" ", "seconds")
+        db.execute("""INSERT INTO social_stories(author_kind,author_id,media_id,caption,expires)
+                      VALUES(?,?,?,?,?)""", ("account", acc["id"], mid, caption, expires))
+        flash("Your story is up for a day.", "success")
+        return redirect(url_for("student_home"))
+
+    @app.route("/student/story/<int:sid>")
+    def student_story(sid):
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        if settings.all().get("social_stories") != "1":
+            abort(404)
+        story = db.one(_STORY_SELECT + " WHERE st.id=? AND st.expires > datetime('now')", (sid,))
+        if not story:
+            abort(404)
+        return render_template("student/story.html", story=story, acc=acc,
+                               label=settings.all()["student_portal_label"],
+                               alert_count=alert_count({"kind": "account", "id": acc["id"]}))
 
     @app.route("/student/groups")
     def student_groups():

@@ -307,9 +307,14 @@ def register(app):
         viewer = {"kind": "account", "id": acc["id"], "role": acc["role"], "class_id": acc["class_id"]}
         offset = max(request.args.get("offset", type=int) or 0, 0)
         posts = social.feed_posts(viewer, offset=offset)
+        stories = []
+        if settings.all().get("social_stories") == "1":
+            social.prune_stories()
+            stories = social.active_stories()
         return portal_page("student/feed.html", posts=posts, viewer=viewer, offset=offset,
                            news=latest_news(3), online=social.online_for(viewer),
-                           more=len(posts) == social.FEED_PAGE, unread=chat_unread(acc["id"]))
+                           stories=stories, more=len(posts) == social.FEED_PAGE,
+                           unread=chat_unread(acc["id"]))
 
     def approved(acc):
         if not acc["approved"]:

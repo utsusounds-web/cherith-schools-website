@@ -1,0 +1,10 @@
+{% extends "student/hub.html" %}
+{% block title %}Story · {{ site.name }}{% endblock %}
+{% block hubmain %}
+<p class="crumb"><a href="{{ url_for('student_home') }}" class="backlink">← Feed</a></p>
+<section class="card storyview">
+  <img src="{{ url_for('uploads', path=story.filename) }}" alt="">
+  {% if story.caption %}<p class="postbody">{{ story.caption }}</p>{% endif %}
+  <p class="meta">{{ story.author_name }} · {{ story.created|comm_dt }} · disappears a day after posting</p>
+</section>
+{% endblock %}
