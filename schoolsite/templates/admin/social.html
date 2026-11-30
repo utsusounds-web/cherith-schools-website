@@ -1,0 +1,23 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Social moderation · {{ site.name }}{% endblock %}
+{% block admin %}
+<div class="pagehead"><h1>Social moderation</h1><p class="meta">Posts pupils have reported. Hidden posts stay in the database but disappear from every feed.</p></div>
+<section class="card">
+  {% if reports %}
+  <table class="table">
+    <thead><tr><th>Reported</th><th>Author</th><th>Post</th><th>Reason</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for r in reports %}
+    <tr>
+      <td class="meta">{{ r.created|comm_dt }}</td>
+      <td>{{ r.author_name or 'Unknown' }}</td>
+      <td>{{ (r.post_body or '(post removed)')[:200] }}</td>
+      <td>{{ r.reason }}</td>
+      <td>{% if r.post_hidden %}<span class="pill">Hidden</span>{% else %}<span class="pill mine">Visible</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="meta">No open reports. The school is calm.</p>{% endif %}
+</section>
+{% endblock %}

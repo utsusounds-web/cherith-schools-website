@@ -1,0 +1,22 @@
+<article class="card post" data-post="{{ p.id }}">
+  <header class="posthead">
+    <span class="avatar">{{ (p.author_name or '?')[:1]|upper }}</span>
+    <div><strong>{{ p.author_name }}</strong>
+      <span class="meta">{{ p.created|comm_dt }} · {% if p.group_id %}Group{% elif p.audience.startswith('class') %}Class only{% else %}School{% endif %}{% if p.pinned %} · <span class="pintag">Pinned</span>{% endif %}</span></div>
+  </header>
+  {% if p.body %}<p class="postbody">{{ p.body }}</p>{% endif %}
+  {% if p.shared %}
+  <div class="sharedcard"><strong>{{ p.shared.author_name }}</strong><p>{{ p.shared.body }}</p></div>
+  {% endif %}
+  <div class="poststats">
+    <span class="reactionpills">{% for k, n in p.reactions.counts.items() %}<span class="pill{% if k == p.reactions.mine %} mine{% endif %}">{{ k|capitalize }} {{ n }}</span>{% endfor %}</span>
+    <a href="{{ url_for('student_post_page', pid=p.id) }}">{{ p.comment_count }} comment{{ '' if p.comment_count == 1 else 's' }}</a>
+  </div>
+  <div class="postacts">
+    <form method="post" action="{{ url_for('social_post_react', pid=p.id) }}" data-post-react>{{ csrf_field() }}<input type="hidden" name="reaction" value="like"><button class="link">Like</button></form>
+    <form method="post" action="{{ url_for('social_post_react', pid=p.id) }}" data-post-react>{{ csrf_field() }}<input type="hidden" name="reaction" value="love"><button class="link">Love</button></form>
+    <a class="link" href="{{ url_for('student_post_page', pid=p.id) }}">Comment</a>
+    <form method="post" action="{{ url_for('social_post_share', pid=p.id) }}">{{ csrf_field() }}<button class="link">Share</button></form>
+    <form method="post" action="{{ url_for('social_post_report', pid=p.id) }}">{{ csrf_field() }}<input type="hidden" name="reason" value="Reported from the feed"><button class="link">Report</button></form>
+  </div>
+</article>

@@ -239,10 +239,17 @@ def register(app):
         acc = student_portal()
         if acc["must_change"]:
             return redirect(url_for("student_password"))
-        return portal_page(
-            "student/home.html",
-            news=latest_news(3), lessons=today_lessons(acc["class_id"]),
-            unread=chat_unread(acc["id"]), peers=peer_count(acc["id"]))
+        if not acc["approved"]:
+            return portal_page(
+                "student/home.html",
+                news=latest_news(3), lessons=today_lessons(acc["class_id"]),
+                unread=chat_unread(acc["id"]), peers=peer_count(acc["id"]))
+        viewer = {"kind": "account", "id": acc["id"], "role": acc["role"], "class_id": acc["class_id"]}
+        offset = max(request.args.get("offset", type=int) or 0, 0)
+        posts = social.feed_posts(viewer, offset=offset)
+        return portal_page("student/feed.html", posts=posts, viewer=viewer, offset=offset,
+                           news=latest_news(3), online=social.online_for(viewer),
+                           more=len(posts) == social.FEED_PAGE, unread=chat_unread(acc["id"]))
 
     def approved(acc):
         if not acc["approved"]:

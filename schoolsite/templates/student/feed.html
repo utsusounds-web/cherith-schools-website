@@ -1,0 +1,18 @@
+{% extends "student/hub.html" %}
+{% block title %}Home · {{ site.name }}{% endblock %}
+{% block hubmain %}
+<form method="post" action="{{ url_for('social_post_create') }}" class="card composerpost">{{ csrf_field() }}
+  <div class="postwho"><span class="avatar">{{ acc.display_name[:1]|upper }}</span><strong>{{ acc.display_name }}</strong></div>
+  <label class="sr-only" for="postbody">Share something</label>
+  <textarea id="postbody" name="body" rows="3" maxlength="4000" placeholder="Share something with the school…"></textarea>
+  <div class="postbar">
+    <label class="chipradio"><input type="radio" name="audience" value="school" checked> Everyone</label>
+    <label class="chipradio"><input type="radio" name="audience" value="class"> My class ({{ acc.class_name }})</label>
+    <button class="btn inline">Post</button>
+  </div>
+</form>
+{% for p in posts %}{% include "student/_post.html" %}{% else %}
+<div class="card emptyfeed"><strong>No posts yet.</strong><p class="meta">Be the first to share something with your school.</p></div>
+{% endfor %}
+{% if more %}<p class="loadmore"><a class="btn inline outline" href="{{ url_for('student_home', offset=offset + 12) }}">Load older posts</a></p>{% endif %}
+{% endblock %}

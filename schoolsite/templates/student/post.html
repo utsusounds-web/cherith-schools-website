@@ -1,0 +1,20 @@
+{% extends "student/hub.html" %}
+{% block title %}Post · {{ site.name }}{% endblock %}
+{% block hubmain %}
+<p class="crumb"><a href="{{ url_for('student_home') }}" class="backlink">← News feed</a></p>
+{% set p = post %}{% include "student/_post.html" %}
+<section class="card post comments">
+  <h2>Comments ({{ comments|length }})</h2>
+  {% for c in comments %}
+  <div class="commentrow">
+    <span class="avatar sm">{{ (c.author_name or '?')[:1]|upper }}</span>
+    <div><strong>{{ c.author_name }}</strong><span class="meta"> · {{ c.created|comm_dt }}</span><p>{{ c.body }}</p></div>
+  </div>
+  {% else %}<p class="meta">No comments yet. Start the conversation.</p>{% endfor %}
+  <form method="post" action="{{ url_for('social_post_comment', pid=post.id) }}" class="commentform">{{ csrf_field() }}
+    <label class="sr-only" for="commentbody">Comment</label>
+    <input id="commentbody" name="body" maxlength="2000" placeholder="Write a comment…" required>
+    <button class="btn inline">Send</button>
+  </form>
+</section>
+{% endblock %}

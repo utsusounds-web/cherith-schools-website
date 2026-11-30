@@ -273,6 +273,95 @@ class SocialCase(unittest.TestCase):
         after = sender.get(f"/student/chat/{general}/poll?after=0").get_json()["version"]
         self.assertNotEqual(before, after)
 
+    # ---------- social feed ----------
+    def make_post(self, browser, body, audience="school", group_id=None):
+        data = {"body": body, "audience": audience}
+        if group_id:
+            data["group_id"] = str(group_id)
+        browser.post("/social/post", data)
+        return self.scalar("SELECT id FROM social_posts WHERE body=? ORDER BY id DESC", (body,))
+
+    def feed(self, name, path="/student"):
+        return self.pupil(name).get(path).data.decode()
+
+    def test_school_and_class_feed_audiences(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Ada Obi", self.class_b, "B-100")
+        author = self.pupil("Ngozi Eze")
+        self.make_post(author, "School picnic on Friday")
+        self.make_post(author, "SS1 test tomorrow", audience="class")
+        page_a = self.feed("Ngozi Eze")
+        self.assertIn("School picnic on Friday", page_a)
+        self.assertIn("SS1 test tomorrow", page_a)
+        page_b = self.feed("Ada Obi")
+        self.assertIn("School picnic on Friday", page_b)
+        self.assertNotIn("SS1 test tomorrow", page_b)
+
+    def test_hidden_posts_disappear_and_pinned_posts_lead(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        author = self.pupil("Ngozi Eze")
+        self.make_post(author, "Older news")
+        second = self.make_post(author, "Pinned announcement")
+        self.make_post(author, "Hidden note")
+        self.execute("UPDATE social_posts SET pinned=1 WHERE id=?", (second,))
+        self.execute("UPDATE social_posts SET hidden=1 WHERE body='Hidden note'")
+        page = self.feed("Ngozi Eze")
+        self.assertNotIn("Hidden note", page)
+        self.assertLess(page.index("Pinned announcement"), page.index("Older news"))
+
+    def test_group_posts_stay_inside_the_group(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Ada Obi", self.class_b, "B-100")
+        author_account = self.account_id("Ngozi Eze")
+        self.execute("""INSERT INTO social_groups(name, created_by_kind, created_by_id)
+                        VALUES('Science club', 'account', ?)""", (author_account,))
+        gid = self.scalar("SELECT id FROM social_groups WHERE name='Science club'")
+        self.execute("INSERT INTO social_group_members(group_id,member_kind,member_id) VALUES(?, 'account', ?)",
+                     (gid, author_account))
+        self.make_post(self.pupil("Ngozi Eze"), "Club meeting at noon", audience="group", group_id=gid)
+        self.assertIn("Club meeting at noon", self.feed("Ngozi Eze", f"/student/group/{gid}"))
+        self.assertEqual(self.pupil("Ada Obi").get(f"/student/group/{gid}").status_code, 404)
+        self.assertNotIn("Club meeting at noon", self.feed("Ada Obi"))
+
+    def test_post_reactions_notify_the_author_and_toggle(self):
+        author = self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Ada Obi", self.class_a, "A-101")
+        post = self.make_post(self.pupil("Ngozi Eze"), "Great match today")
+        reader = self.pupil("Ada Obi")
+        first = reader.post(f"/social/post/{post}/react", {"reaction": "love"}).get_json()
+        self.assertEqual(first["counts"], {"love": 1})
+        self.assertEqual(first["mine"], "love")
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM social_notifications WHERE kind='post_reaction' "
+                                     "AND member_id=?", (author,)), 1)
+        second = reader.post(f"/social/post/{post}/react", {"reaction": "love"}).get_json()
+        self.assertEqual(second["counts"], {})
+
+    def test_comments_appear_on_the_post_page(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Ada Obi", self.class_a, "A-101")
+        post = self.make_post(self.pupil("Ngozi Eze"), "Trip photos")
+        self.pupil("Ada Obi").post(f"/social/post/{post}/comment", {"body": "Lovely day"})
+        page = self.pupil("Ngozi Eze").get(f"/student/post/{post}").data.decode()
+        self.assertIn("Trip photos", page)
+        self.assertIn("Lovely day", page)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM social_comments WHERE post_id=?", (post,)), 1)
+
+    def test_sharing_creates_a_linked_post(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Ada Obi", self.class_a, "A-101")
+        original = self.make_post(self.pupil("Ngozi Eze"), "Debate club wins")
+        self.pupil("Ada Obi").post(f"/social/post/{original}/share", {"body": "So proud"})
+        self.assertEqual(self.scalar("SELECT shared_post FROM social_posts WHERE body='So proud'"), original)
+
+    def test_reports_reach_the_staff_desk(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Ada Obi", self.class_a, "A-101")
+        post = self.make_post(self.pupil("Ngozi Eze"), "Unkind words")
+        self.pupil("Ada Obi").post(f"/social/post/{post}/report", {"reason": "It is unkind"})
+        page = self.owner.get("/admin/social").data.decode()
+        self.assertIn("Unkind words", page)
+        self.assertIn("It is unkind", page)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,39 @@
+{% extends "student/layout.html" %}
+{% block bodyclass %}studbody hubbody{% endblock %}
+{% block student %}
+<nav class="hubtabs" aria-label="Social hub">
+  <a class="t-home {{ 'on' if request.path == '/student' }}" href="{{ url_for('student_home') }}">Home</a>
+  <a class="t-people {{ 'on' if request.path.startswith('/student/people') or request.path.startswith('/student/group') }}" href="{{ url_for('student_people') }}">Classmates</a>
+  <a class="t-chat {{ 'on' if request.path.startswith('/student/chat') }}" href="{{ url_for('student_chat') }}">Chat{% if unread|default(0) %}<span class="badge">{{ unread }}</span>{% endif %}</a>
+  <a class="t-profile {{ 'on' if request.path.startswith('/student/profile') }}" href="{{ url_for('student_profile') }}">Profile</a>
+  <a class="t-settings {{ 'on' if request.path.startswith('/student/settings') }}" href="{{ url_for('student_settings') }}">Settings</a>
+</nav>
+<div class="hublayout">
+  <aside class="hubrail hupleft">
+    <a class="hubme" href="{{ url_for('student_profile') }}">
+      <span class="avatar big">{{ acc.display_name[:1]|upper }}</span>
+      <span><strong>{{ acc.display_name }}</strong><small>{{ acc.class_name }} · {{ label }}</small></span></a>
+    <nav class="hubmenu" aria-label="Hub shortcuts">
+      <a href="{{ url_for('student_home') }}">News feed</a>
+      <a href="{{ url_for('student_chat') }}">Messages</a>
+      <a href="{{ url_for('student_people') }}">Classmates</a>
+      <a href="{{ url_for('student_timetable') }}">Timetable</a>
+      <a href="{{ url_for('student_resources') }}">Resources</a>
+      <a href="{{ url_for('student_announcements') }}">Announcements</a>
+      <a href="{{ url_for('student_settings') }}">Privacy settings</a>
+    </nav>
+  </aside>
+  <div class="hubmain">{% block hubmain %}{% endblock %}</div>
+  <aside class="hubrail hubright">
+    {% if online|default([]) %}
+    <section class="card hubcard"><h3>Online now</h3>
+      <p class="meta">{{ online|length - 1 if online|length > 1 else online|length }} classmate{{ '' if online|length == 2 else 's' }} active</p></section>
+    {% endif %}
+    <section class="card hubcard"><h3>Announcements</h3>
+      {% for n in news|default([]) %}<p class="hubnews"><a href="{{ url_for('student_announcements') }}"><strong>{{ n.title }}</strong></a><br><span class="meta">{{ n.summary }}</span></p>{% else %}<p class="meta">No announcements yet.</p>{% endfor %}
+    </section>
+    <section class="card hubcard"><h3>Your school</h3>
+      <p class="meta">Be kind. Posts are visible to the audience you choose, and the staff can see reported posts.</p></section>
+  </aside>
+</div>
+{% endblock %}

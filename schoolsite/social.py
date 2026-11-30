@@ -6,7 +6,7 @@ import time
 
 from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 
-from . import db, presence, security
+from . import db, presence, security, settings
 
 DEFAULTS = {"online": 1, "last_seen": 1, "receipts": 1, "typing": 1, "chat": "school", "call": "school"}
 ALLOWED = {
@@ -137,6 +137,102 @@ def notify(member_kind, member_id, kind, text, url=""):
                   VALUES(?,?,?,?,?)""", (member_kind, member_id, kind, text[:240], url[:240]))
 
 
+# ---------------------------------------------------------------- feed
+FEED_PAGE = 12
+_POST_SELECT = """SELECT p.*,
+    CASE p.author_kind WHEN 'staff' THEN a.username ELSE ca.display_name END AS author_name,
+    (SELECT COUNT(*) FROM social_comments c WHERE c.post_id=p.id AND c.hidden=0) AS comment_count
+    FROM social_posts p
+    LEFT JOIN admins a ON p.author_kind='staff' AND a.id=p.author_id
+    LEFT JOIN comm_accounts ca ON p.author_kind='account' AND ca.id=p.author_id"""
+
+
+def reaction_summary(post_id, viewer):
+    counts = {r["reaction"]: r["n"] for r in db.query(
+        "SELECT reaction, COUNT(*) AS n FROM social_post_reactions WHERE post_id=? GROUP BY reaction",
+        (post_id,))}
+    mine = db.one("""SELECT reaction FROM social_post_reactions
+                     WHERE post_id=? AND member_kind=? AND member_id=?""",
+                  (post_id, viewer["kind"], viewer["id"]))
+    return {"counts": counts, "mine": mine["reaction"] if mine else ""}
+
+
+def toggle_post_reaction(post_id, viewer, reaction):
+    row = db.one("""SELECT reaction FROM social_post_reactions
+                    WHERE post_id=? AND member_kind=? AND member_id=?""",
+                 (post_id, viewer["kind"], viewer["id"]))
+    if row and row["reaction"] == reaction:
+        db.execute("""DELETE FROM social_post_reactions
+                      WHERE post_id=? AND member_kind=? AND member_id=?""",
+                   (post_id, viewer["kind"], viewer["id"]))
+    elif row:
+        db.execute("""UPDATE social_post_reactions SET reaction=?
+                      WHERE post_id=? AND member_kind=? AND member_id=?""",
+                   (reaction, post_id, viewer["kind"], viewer["id"]))
+    else:
+        db.execute("""INSERT INTO social_post_reactions(post_id,member_kind,member_id,reaction)
+                      VALUES(?,?,?,?)""", (post_id, viewer["kind"], viewer["id"], reaction))
+    summary = reaction_summary(post_id, viewer)
+    return summary["counts"], summary["mine"]
+
+
+def _decorate_post(row, viewer):
+    post = dict(row)
+    post["reactions"] = reaction_summary(row["id"], viewer)
+    post["shared"] = None
+    if row["shared_post"]:
+        shared = db.one(_POST_SELECT + " WHERE p.id=?", (row["shared_post"],))
+        if shared:
+            post["shared"] = {"author_name": shared["author_name"],
+                              "body": (shared["body"] or "")[:280]}
+    return post
+
+
+def feed_posts(viewer, offset=0, group=None, author=None, limit=FEED_PAGE):
+    where = ["p.hidden=0"]
+    args = []
+    if group is not None:
+        where.append("p.group_id=?")
+        args.append(group)
+    else:
+        where.append("p.group_id IS NULL")
+        if viewer.get("role") == "student" and viewer.get("class_id"):
+            where.append("(p.audience='school' OR p.audience=?)")
+            args.append(f"class:{viewer['class_id']}")
+        else:
+            where.append("p.audience='school'")
+    if author:
+        where.append("p.author_kind=? AND p.author_id=?")
+        args.extend([author["kind"], author["id"]])
+    rows = db.query(_POST_SELECT + " WHERE " + " AND ".join(where) +
+                    " ORDER BY p.pinned DESC, p.created DESC, p.id DESC LIMIT ? OFFSET ?",
+                    tuple(args) + (limit, offset))
+    return [_decorate_post(row, viewer) for row in rows]
+
+
+def post_card(viewer, post_id):
+    row = db.one(_POST_SELECT + " WHERE p.id=? AND p.hidden=0", (post_id,))
+    return _decorate_post(row, viewer) if row else None
+
+
+def comment_rows(post_id):
+    return db.query("""SELECT c.*,
+        CASE c.author_kind WHEN 'staff' THEN a.username ELSE ca.display_name END AS author_name
+        FROM social_comments c
+        LEFT JOIN admins a ON c.author_kind='staff' AND a.id=c.author_id
+        LEFT JOIN comm_accounts ca ON c.author_kind='account' AND ca.id=c.author_id
+        WHERE c.post_id=? AND c.hidden=0 ORDER BY c.id""", (post_id,))
+
+
+def group_row(gid):
+    return db.one("SELECT * FROM social_groups WHERE id=?", (gid,))
+
+
+def group_member(gid, kind, mid):
+    return db.one("""SELECT * FROM social_group_members
+                     WHERE group_id=? AND member_kind=? AND member_id=?""", (gid, kind, mid))
+
+
 def _back():
     from urllib.parse import urlparse
     ref = request.referrer or ""
@@ -237,6 +333,144 @@ def register(app):
                            WHERE thread_id=? AND deleted=0 AND body LIKE ? ORDER BY id DESC LIMIT 40""",
                         (tid, f"%{q}%"))
         return jsonify({"results": [dict(r) for r in rows]})
+
+    # ------------------------------------------------------------ hub feed
+    def hub_pupil():
+        from . import student
+        acc = student.student_portal(required=False)
+        if not acc:
+            abort(401)
+        return acc
+
+    def viewer_of(acc):
+        return {"kind": "account", "id": acc["id"], "role": acc["role"],
+                "class_id": acc["class_id"], "name": acc["display_name"]}
+
+    def require_approved(acc):
+        if not acc["approved"]:
+            flash("Your form teacher has not approved your account yet, so that is locked.", "error")
+            return False
+        return True
+
+    def visible_post(pid):
+        post = db.one("SELECT * FROM social_posts WHERE id=? AND hidden=0", (pid,))
+        if not post:
+            abort(404)
+        return post
+
+    @app.route("/social/post", methods=["POST"])
+    def social_post_create():
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        body = request.form.get("body", "").replace("\r", "").strip()[:4000]
+        audience = request.form.get("audience", "school")
+        group_id = request.form.get("group_id", type=int)
+        if audience == "group":
+            if not group_id or not group_member(group_id, "account", acc["id"]):
+                abort(403)
+        elif audience == "class":
+            audience = f"class:{acc['class_id']}"
+            group_id = None
+        else:
+            audience = "school"
+            group_id = None
+        if not body:
+            flash("Write something first.", "error")
+            return _back()
+        db.execute("""INSERT INTO social_posts(author_kind,author_id,body,audience,group_id)
+                      VALUES(?,?,?,?,?)""", ("account", acc["id"], body, audience, group_id))
+        return _back()
+
+    @app.route("/social/post/<int:pid>/react", methods=["POST"])
+    def social_post_react(pid):
+        acc = hub_pupil()
+        if not require_approved(acc):
+            abort(403)
+        from . import comm
+        reaction = (request.form.get("reaction") or "").strip()
+        if reaction not in comm.REACTIONS:
+            abort(400)
+        post = visible_post(pid)
+        counts, mine = toggle_post_reaction(pid, viewer_of(acc), reaction)
+        if mine and not (post["author_kind"] == "account" and post["author_id"] == acc["id"]):
+            notify(post["author_kind"], post["author_id"], "post_reaction",
+                   f"{acc['display_name']} reacted to your post", f"/student/post/{pid}")
+        return jsonify({"counts": counts, "mine": mine})
+
+    @app.route("/social/post/<int:pid>/comment", methods=["POST"])
+    def social_post_comment(pid):
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        body = request.form.get("body", "").replace("\r", "").strip()[:2000]
+        post = visible_post(pid)
+        if body:
+            db.execute("""INSERT INTO social_comments(post_id,author_kind,author_id,body)
+                          VALUES(?,?,?,?)""", (pid, "account", acc["id"], body))
+            if not (post["author_kind"] == "account" and post["author_id"] == acc["id"]):
+                notify(post["author_kind"], post["author_id"], "comment",
+                       f"{acc['display_name']} commented on your post", f"/student/post/{pid}")
+        return redirect(url_for("student_post_page", pid=pid))
+
+    @app.route("/social/post/<int:pid>/share", methods=["POST"])
+    def social_post_share(pid):
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        body = request.form.get("body", "").replace("\r", "").strip()[:1000]
+        post = visible_post(pid)
+        db.execute("""INSERT INTO social_posts(author_kind,author_id,body,audience,shared_post)
+                      VALUES(?,?,?,?,?)""", ("account", acc["id"], body, "school", pid))
+        if not (post["author_kind"] == "account" and post["author_id"] == acc["id"]):
+            notify(post["author_kind"], post["author_id"], "share",
+                   f"{acc['display_name']} shared your post", f"/student/post/{pid}")
+        return _back()
+
+    @app.route("/social/post/<int:pid>/report", methods=["POST"])
+    def social_post_report(pid):
+        acc = hub_pupil()
+        visible_post(pid)
+        reason = request.form.get("reason", "").replace("\r", "").strip()[:300]
+        db.execute("""INSERT INTO social_reports(kind,target_id,reporter_kind,reporter_id,reason)
+                      VALUES('post',?,?,?,?)""", (pid, "account", acc["id"], reason))
+        flash("Thank you. The staff will look at this post.", "success")
+        return _back()
+
+    @app.route("/student/post/<int:pid>")
+    def student_post_page(pid):
+        acc = hub_pupil()
+        viewer = viewer_of(acc)
+        post = post_card(viewer, pid)
+        if not post:
+            abort(404)
+        return render_template("student/post.html", post=post, comments=comment_rows(pid),
+                               viewer=viewer, acc=acc,
+                               label=settings.all()["student_portal_label"])
+
+    @app.route("/student/group/<int:gid>")
+    def student_group_page(gid):
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        group = group_row(gid)
+        if not group or group["closed"] or not group_member(gid, "account", acc["id"]):
+            abort(404)
+        viewer = viewer_of(acc)
+        return render_template("student/group.html", group=group,
+                               posts=feed_posts(viewer, group=gid), viewer=viewer, acc=acc,
+                               label=settings.all()["student_portal_label"])
+
+    @app.route("/admin/social")
+    @security.admin_required
+    def social_admin():
+        reports = db.query("""SELECT r.*, p.body AS post_body, p.hidden AS post_hidden,
+            CASE p.author_kind WHEN 'staff' THEN a.username ELSE ca.display_name END AS author_name
+            FROM social_reports r LEFT JOIN social_posts p ON p.id=r.target_id
+            LEFT JOIN admins a ON p.author_kind='staff' AND a.id=p.author_id
+            LEFT JOIN comm_accounts ca ON p.author_kind='account' AND ca.id=p.author_id
+            WHERE r.handled=0 ORDER BY r.id DESC LIMIT 100""")
+        return render_template("admin/social.html", reports=reports)
 
     @app.route("/admin/privacy", methods=["GET", "POST"])
     @security.admin_required

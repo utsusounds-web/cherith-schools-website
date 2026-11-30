@@ -1,0 +1,21 @@
+{% extends "student/hub.html" %}
+{% block title %}{{ group.name }} · {{ site.name }}{% endblock %}
+{% block hubmain %}
+<section class="card grouphead">
+  <span class="avatar big groupav">{{ group.name[:1]|upper }}</span>
+  <div><h2>{{ group.name }}</h2>
+    <p class="meta">{{ group.description or 'A school group.' }}</p>
+    <p class="meta">{{ 'Closed group' if group.closed else 'Group' }}</p></div>
+</section>
+<form method="post" action="{{ url_for('social_post_create') }}" class="card composerpost">{{ csrf_field() }}
+  <input type="hidden" name="audience" value="group">
+  <input type="hidden" name="group_id" value="{{ group.id }}">
+  <div class="postwho"><span class="avatar">{{ acc.display_name[:1]|upper }}</span><strong>Post to {{ group.name }}</strong></div>
+  <label class="sr-only" for="groupbody">Write a post</label>
+  <textarea id="groupbody" name="body" rows="3" maxlength="4000" placeholder="Share something with the group…"></textarea>
+  <div class="postbar"><button class="btn inline">Post</button></div>
+</form>
+{% for p in posts %}{% include "student/_post.html" %}{% else %}
+<div class="card emptyfeed"><strong>No group posts yet.</strong><p class="meta">Start the conversation.</p></div>
+{% endfor %}
+{% endblock %}
