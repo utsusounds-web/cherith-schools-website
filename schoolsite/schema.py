@@ -152,7 +152,7 @@ CREATE INDEX IF NOT EXISTS comm_attendance_session ON comm_attendance(session_id
 CREATE INDEX IF NOT EXISTS comm_calls_callee ON comm_calls(callee_kind, callee_id, status);
 CREATE INDEX IF NOT EXISTS comm_media_library ON comm_media(archived, visibility, class_id, created);
 CREATE INDEX IF NOT EXISTS comm_accounts_student ON comm_accounts(student_id, role);
-CREATE INDEX IF NOT EXISTS comm_accounts_login ON comm_accounts(login_name);
+-- comm_accounts_login is created by the v10 upgrade, after login_name is added to older databases.
 
 -- SS3 magazine (schema v7) ---------------------------------------------------
 CREATE TABLE IF NOT EXISTS magazines(id INTEGER PRIMARY KEY, year INTEGER UNIQUE NOT NULL,

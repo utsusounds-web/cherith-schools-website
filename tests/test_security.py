@@ -157,6 +157,33 @@ class SecurityTests(unittest.TestCase):
         plain = self.app.test_client().get("/", base_url="http://school.example")
         self.assertIsNone(plain.headers.get("Strict-Transport-Security"))
 
+    def test_version_nine_database_without_login_name_upgrades_cleanly(self):
+        """The live database may sit at v9, where comm_accounts has no login_name/approved.
+        Booting must add those columns before anything (like an index) refers to them."""
+        c = sqlite3.connect(self.app.config["DB_PATH"])
+        with c:
+            c.execute("DROP INDEX IF EXISTS comm_accounts_login")
+            c.execute("ALTER TABLE comm_accounts DROP COLUMN login_name")
+            c.execute("ALTER TABLE comm_accounts DROP COLUMN approved")
+            c.execute("ALTER TABLE classes DROP COLUMN form_teacher_id")
+            c.execute("INSERT INTO classes(id, name, sort) VALUES(901, 'JSS1', 1)")
+            c.execute("INSERT INTO students(id, admission_no, name, class_id) VALUES(902, 'OLD-1', 'Ada Obi', 901)")
+            c.execute("INSERT INTO comm_accounts(id, username, password_hash, role, student_id, display_name, active, must_change) "
+                      "VALUES(903, 'ada902', 'x', 'student', 902, 'Ada Obi', 1, 0)")
+            c.execute("PRAGMA user_version=9")
+        c.close()
+        upgraded = create_app(self.temp.name)
+        with upgraded.app_context():
+            self.assertEqual(db.one("PRAGMA user_version")[0], 10)
+            columns = {r[1] for r in db.query("PRAGMA table_info(comm_accounts)")}
+            self.assertIn("login_name", columns)
+            self.assertIn("approved", columns)
+            self.assertIn("form_teacher_id", {r[1] for r in db.query("PRAGMA table_info(classes)")})
+            self.assertTrue(db.one("SELECT 1 FROM sqlite_master WHERE type='index' AND name='comm_accounts_login'"))
+            row = db.one("SELECT login_name, approved FROM comm_accounts WHERE id=903")
+            self.assertEqual(row[0], "ada obi")
+            self.assertEqual(row[1], 1)
+
     def test_database_upgrades_in_place_to_version_four(self):
         self.assertEqual(self.scalar("PRAGMA user_version"), 10)
         with self.app.app_context():
