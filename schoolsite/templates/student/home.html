@@ -1,0 +1,10 @@
+{% extends "student/layout.html" %}
+{% block title %}Home · {{ site.name }}{% endblock %}
+{% block student %}
+<section class="studhero pending">
+  <span class="eyebrow">Waiting for approval</span>
+  <h1>Welcome, {{ acc.display_name }}</h1>
+  <p class="meta">{{ acc.class_name }} · Admission {{ acc.admission_no }}</p>
+  <p>Your form teacher will approve your account. Until then, announcements and your timetable are open.</p>
+</section>
+{% endblock %}

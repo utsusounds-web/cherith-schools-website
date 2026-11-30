@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Create your account · {{ site.name }}{% endblock %}
+{% block bodyclass %}authbody{% endblock %}
+{% block body %}
+<div class="authwrap">
+  <a class="authbrand" href="{{ url_for('home') }}">
+    {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+    <span>{{ site.name }}<small>{{ label }}</small></span></a>
+  <section class="authcard">
+    <h1>Create your account</h1>
+    <p class="meta">Use your full name as it is written in school, your class and your date of birth.</p>
+    {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post">{{ csrf_field() }}
+      <label>Full name<input name="name" value="{{ values.name }}" maxlength="120" required autocomplete="name"></label>
+      <label>Class<select name="class_id" required>
+        <option value="">Choose…</option>
+        {% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if values.class_id == c.id|string }}>{{ c.name }}</option>{% endfor %}
+      </select></label>
+      <label>Date of birth<input type="date" name="date_of_birth" value="{{ values.date_of_birth }}" required></label>
+      <label>Password<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+      <label>Repeat password<input type="password" name="confirm" minlength="8" required autocomplete="new-password"></label>
+      <button class="btn">Create account</button>
+    </form>
+    <p class="meta">Your form teacher checks the account. Until it is approved, only announcements and your timetable open.</p>
+    <p class="meta">Already have an account? Sign in from the school website’s Student portal link.</p>
+  </section>
+</div>
+{% endblock %}

@@ -53,3 +53,37 @@ class StudentPortalCase(unittest.TestCase):
             "SELECT COUNT(*) FROM pragma_table_info('classes') WHERE name='form_teacher_id'"), 1)
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM comm_threads WHERE kind='general'"), 1)
         self.assertEqual(self.scalar("SELECT title FROM comm_threads WHERE kind='general'"), "School common room")
+
+    def signup(self, name, class_id, dob="2010-05-06", password="pupilpass123"):
+        browser = Browser(self.app, "/student/signup")
+        response = browser.post("/student/signup", {"name": name, "class_id": str(class_id),
+                                                    "date_of_birth": dob, "password": password,
+                                                    "confirm": password})
+        return browser, response
+
+    def account_id(self, name):
+        return self.scalar("SELECT id FROM comm_accounts WHERE display_name=? ORDER BY id DESC", (name,))
+
+    def test_signup_creates_a_pending_account_matched_by_name_class_and_dob(self):
+        self.make_student(self.class_a, "A-100", "Ngozi Eze")
+        browser, response = self.signup("Ngozi  Eze", self.class_a)
+        page = response.data.decode()
+        self.assertIn("form teacher", page)
+        row = self.scalar("SELECT approved || ':' || active || ':' || login_name FROM comm_accounts "
+                          "WHERE display_name='Ngozi Eze'")
+        self.assertEqual(row, "0:1:ngozi eze")
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM comm_members WHERE member_kind='account' "
+                                     "AND member_id=?", (self.account_id("Ngozi Eze"),)), 1)
+
+    def test_signup_refuses_a_wrong_date_of_birth(self):
+        self.make_student(self.class_a, "A-100", "Ngozi Eze")
+        _browser, response = self.signup("Ngozi Eze", self.class_a, dob="2011-01-01")
+        self.assertIn("could not find your record", response.data.decode())
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM comm_accounts"), 0)
+
+    def test_signup_refuses_a_second_account_for_the_same_pupil(self):
+        self.make_student(self.class_a, "A-100", "Ngozi Eze")
+        self.signup("Ngozi Eze", self.class_a)
+        _browser, response = self.signup("Ngozi Eze", self.class_a)
+        self.assertIn("already have an account", response.data.decode())
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM comm_accounts"), 1)
