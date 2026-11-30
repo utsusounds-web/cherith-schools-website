@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from schoolsite import create_app, db, presence, security
+from schoolsite import create_app, db, presence, security, social
 from tests.test_site import Browser
 
 
@@ -361,6 +361,41 @@ class SocialCase(unittest.TestCase):
         page = self.owner.get("/admin/social").data.decode()
         self.assertIn("Unkind words", page)
         self.assertIn("It is unkind", page)
+
+
+    # ---------- people, profiles and alerts ----------
+    def test_people_search_narrows_the_directory(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        chidi = self.approved_pupil("Chidi Okafor", self.class_b, "B-200")
+        page = self.pupil("Ngozi Eze").get("/student/people?q=okafor").data.decode()
+        self.assertIn("Chidi Okafor", page)
+        self.assertNotIn("Ngozi Eze", page)
+        self.assertEqual(self.pupil("Ngozi Eze").get(f"/student/u/{chidi}").status_code, 200)
+
+    def test_profile_shows_class_and_only_visible_presence(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        ada = self.approved_pupil("Ada Obi", self.class_a, "A-101")
+        presence.touch(f"account:{ada}")
+        page = self.pupil("Ngozi Eze").get(f"/student/u/{ada}").data.decode()
+        self.assertIn("SS1", page)
+        self.assertIn("Online now", page)
+        chidi = self.approved_pupil("Chidi Okafor", self.class_b, "B-200")
+        presence.touch(f"account:{chidi}")
+        self.assertNotIn("Online now", self.pupil("Ngozi Eze").get(f"/student/u/{chidi}").data.decode())
+
+    def test_alerts_list_marks_seen_and_prunes_old_rows(self):
+        account = self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        with self.app.app_context():
+            social.notify("account", account, "mention", "You were mentioned in the common room")
+            db.execute("""INSERT INTO social_notifications(member_kind,member_id,kind,text,created)
+                          VALUES('account',?,'old','Ancient news','2020-01-01 00:00:00')""", (account,))
+        browser = self.pupil("Ngozi Eze")
+        page = browser.get("/student/alerts").data.decode()
+        self.assertIn("You were mentioned", page)
+        self.assertNotIn("Ancient news", page)
+        self.assertEqual(self.scalar("""SELECT COUNT(*) FROM social_notifications
+            WHERE member_kind='account' AND member_id=? AND seen=0""", (account,)), 0)
+        self.assertEqual(browser.get("/social/status").get_json()["alerts"], 0)
 
 
 if __name__ == "__main__":

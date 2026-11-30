@@ -1,0 +1,17 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Notifications · {{ site.name }}{% endblock %}
+{% block admin %}
+<div class="pagehead"><h1>Notifications</h1><p class="meta">Mentions and reactions from the last 30 days.</p></div>
+<section class="card">
+  {% if rows %}
+  <div class="alertlist">
+    {% for n in rows %}{% set href = n.url if n.url and n.url.startswith('/') else url_for('admin_home') %}
+    <a class="alertrow{{ ' fresh' if not n.seen }}" href="{{ href }}">
+      <span class="alertdot" aria-hidden="true"></span>
+      <span><strong>{{ n.text }}</strong><small>{{ n.created|comm_dt }}</small></span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}<p class="meta">No notifications right now.</p>{% endif %}
+</section>
+{% endblock %}

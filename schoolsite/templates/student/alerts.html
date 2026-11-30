@@ -1,0 +1,15 @@
+{% extends "student/layout.html" %}
+{% block title %}Alerts · {{ site.name }}{% endblock %}
+{% block student %}
+<div class="studpagehead"><h1>Alerts</h1><p class="meta">Mentions, reactions and replies from the last 30 days</p></div>
+{% if rows %}
+<div class="alertlist">
+  {% for n in rows %}{% set href = n.url if n.url and n.url.startswith('/') else url_for('student_home') %}
+  <a class="alertrow{{ ' fresh' if not n.seen }}" href="{{ href }}">
+    <span class="alertdot" aria-hidden="true"></span>
+    <span><strong>{{ n.text }}</strong><small>{{ n.created|comm_dt }}</small></span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}<p class="empty">No alerts yet. When someone mentions you or reacts to your posts, it appears here.</p>{% endif %}
+{% endblock %}

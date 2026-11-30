@@ -13,6 +13,7 @@
       <a href="{{ url_for('student_resources') }}" class="{{ 'on' if request.path.startswith('/student/resources') }}">Resources</a>
       <a href="{{ url_for('student_chat') }}" class="{{ 'on' if request.path.startswith('/student/chat') }}">Chat</a>
       <a href="{{ url_for('student_people') }}" class="{{ 'on' if request.path.startswith('/student/people') }}">People</a>
+      <a href="{{ url_for('student_alerts') }}" class="{{ 'on' if request.path.startswith('/student/alerts') }}">Alerts{% if alert_count|default(0) %}<span class="badge">{{ alert_count }}</span>{% endif %}</a>
       <a href="{{ url_for('student_profile') }}" class="{{ 'on' if request.path.startswith('/student/profile') }}">Profile</a>
       <a href="{{ url_for('student_settings') }}" class="{{ 'on' if request.path.startswith('/student/settings') }}">Settings</a>
     </nav>

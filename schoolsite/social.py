@@ -110,6 +110,15 @@ def online_for(member):
     return sorted(visible)
 
 
+def person_online(viewer, target):
+    """Whether this viewer may see the target pupil's live presence dot."""
+    if viewer.get("role") != "student" or viewer.get("class_id") != target["class_id"]:
+        return False
+    if not prefs("account", target["id"])["online"]:
+        return False
+    return presence.is_online(f"account:{target['id']}")
+
+
 def can_message(viewer, target_kind, target):
     """Whether the signed-in pupil may start a conversation with this person."""
     if viewer["role"] != "student":
@@ -135,6 +144,24 @@ def alert_count(member):
 def notify(member_kind, member_id, kind, text, url=""):
     db.execute("""INSERT INTO social_notifications(member_kind,member_id,kind,text,url)
                   VALUES(?,?,?,?,?)""", (member_kind, member_id, kind, text[:240], url[:240]))
+
+
+def notifications(member, limit=50):
+    return db.query("""SELECT * FROM social_notifications
+                       WHERE member_kind=? AND member_id=?
+                       ORDER BY seen, id DESC LIMIT ?""",
+                    (member["kind"], member["id"], limit))
+
+
+def mark_seen(member):
+    db.execute("""UPDATE social_notifications SET seen=1
+                  WHERE member_kind=? AND member_id=? AND seen=0""",
+               (member["kind"], member["id"]))
+
+
+def prune_notifications(days=30):
+    db.execute("DELETE FROM social_notifications WHERE created < datetime('now', ?)",
+               (f"-{int(days)} days",))
 
 
 # ---------------------------------------------------------------- feed
@@ -471,6 +498,16 @@ def register(app):
             LEFT JOIN comm_accounts ca ON p.author_kind='account' AND ca.id=p.author_id
             WHERE r.handled=0 ORDER BY r.id DESC LIMIT 100""")
         return render_template("admin/social.html", reports=reports)
+
+    @app.route("/admin/alerts")
+    @security.admin_required
+    def staff_alerts():
+        me = security.current_admin()
+        member = {"kind": "staff", "id": me["id"]}
+        prune_notifications()
+        rows = notifications(member)
+        mark_seen(member)
+        return render_template("admin/alerts.html", rows=rows)
 
     @app.route("/admin/privacy", methods=["GET", "POST"])
     @security.admin_required

@@ -1,0 +1,19 @@
+{% extends "student/layout.html" %}
+{% block title %}{{ person.display_name }} · {{ site.name }}{% endblock %}
+{% block student %}
+<p class="crumb"><a href="{{ url_for('student_people') }}" class="backlink">← Classmates</a></p>
+<section class="card profilecard">
+  <div class="profilehead">
+    <span class="avatar big profileav">{{ person.display_name[:1]|upper }}</span>
+    <div><h1>{{ person.display_name }}</h1>
+      <p class="meta">{{ person.class_name }} · Pupil{% if online %} · <span class="presence on">Online now</span>{% elif show_last_seen and person.last_seen %} · Last seen {{ person.last_seen|comm_dt }}{% endif %}</p></div>
+  </div>
+  <div class="profileacts">
+    {% if messageable %}
+    <form method="post" action="{{ url_for('student_chat_start') }}">{{ csrf_field() }}
+      <input type="hidden" name="to" value="{{ person.id }}"><button class="btn inline">Message</button></form>
+    {% else %}<p class="meta">This pupil chats with classmates only.</p>{% endif %}
+  </div>
+</section>
+<p class="meta">Presence follows each pupil's privacy setting. Nothing else is shared here.</p>
+{% endblock %}

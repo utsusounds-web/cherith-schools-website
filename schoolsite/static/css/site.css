@@ -1032,3 +1032,27 @@ a.tile:hover{transform:translateY(-2px);box-shadow:0 18px 32px -26px rgba(16,35,
 .btn.outline { background: #fff; color: var(--primary); border: 1px solid var(--line); }
 @media (max-width: 1050px) { .hublayout { grid-template-columns: minmax(0, 1fr) 270px; } .hupleft { display: none; } }
 @media (max-width: 820px) { .hublayout { grid-template-columns: 1fr; } .hubright { display: none; } .hubrail { position: static; } .hubbody .studnav { display: none; } }
+/* Profiles, people search and alerts */
+.hubtabs .t-alerts { --tab: #e0761d; }
+.hubtabs .t-settings { --tab: #5b6472; }
+.peoplesearch { display: flex; gap: 8px; margin: 0 0 16px; max-width: 460px; }
+.peoplesearch input { flex: 1; }
+.personlink { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; min-width: 0; }
+.personcard .personlink { flex: 1; }
+.profilecard { margin-bottom: 12px; }
+.profilehead { display: flex; gap: 16px; align-items: center; }
+.profilehead h1 { font-family: var(--font-head); margin: 0 0 4px; }
+.profileav { width: 72px; height: 72px; border-radius: 22px; font: 700 1.8rem var(--font-head); background: linear-gradient(135deg, #1877f2, #0e9f76); color: #fff; }
+.profileacts { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.profileacts form { margin: 0; }
+.presence { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: .8rem; color: var(--muted); }
+.presence.on { color: #157347; }
+.presence.on::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px #dcfce7; }
+.alertlist { display: grid; }
+.alertrow { display: flex; gap: 12px; align-items: flex-start; padding: 13px 4px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+.alertrow:last-child { border-bottom: 0; }
+.alertrow strong { font-weight: 600; font-size: .95rem; }
+.alertrow small { display: block; color: var(--muted); font-size: .78rem; margin-top: 2px; }
+.alertdot { flex: 0 0 auto; width: 9px; height: 9px; margin-top: 8px; border-radius: 50%; background: transparent; }
+.alertrow.fresh .alertdot { background: var(--accent); }
+.alertrow.fresh strong { color: var(--primary-deep); }

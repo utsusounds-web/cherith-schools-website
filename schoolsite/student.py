@@ -288,6 +288,7 @@ def register(app):
         if acc["must_change"] and request.endpoint != "student_password":
             return redirect(url_for("student_password"))
         values = {"acc": acc, "label": settings.all()["student_portal_label"]}
+        values.setdefault("alert_count", social.alert_count({"kind": "account", "id": acc["id"]}))
         values.update(extra)
         return render_template(name, **values)
 
@@ -363,12 +364,20 @@ def register(app):
         rows = [r for r in comm.thread_rows_for("account", acc["id"]) if r["kind"] == "direct"]
         return comm.thread_cards(rows, "account", acc["id"])
 
-    def peers(acc):
-        return db.query("""SELECT ca.id, ca.display_name, c.name AS class_name
-                           FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
-                           JOIN classes c ON c.id=s.class_id
-                           WHERE ca.role='student' AND ca.approved=1 AND ca.active=1 AND s.active=1
-                           AND ca.id<>? ORDER BY c.sort, c.name, ca.display_name""", (acc["id"],))
+    def peers(acc, q=""):
+        sql = """SELECT ca.id, ca.display_name, c.name AS class_name
+                 FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
+                 JOIN classes c ON c.id=s.class_id
+                 WHERE ca.role='student' AND ca.approved=1 AND ca.active=1 AND s.active=1
+                 AND ca.id<>?"""
+        args = [acc["id"]]
+        if q:
+            esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            sql += " AND ca.display_name LIKE ? ESCAPE '\\'"
+            args.append(f"%{esc}%")
+        sql += " ORDER BY (s.class_id=?) DESC, c.sort, c.name, ca.display_name"
+        args.append(acc["class_id"])
+        return db.query(sql, tuple(args))
 
     @app.route("/student/chat")
     def student_chat():
@@ -383,7 +392,40 @@ def register(app):
         acc = student_portal()
         if not approved(acc):
             return redirect(url_for("student_home"))
-        return portal_page("student/people.html", people=peers(acc))
+        q = (request.args.get("q") or "").strip()[:60]
+        return portal_page("student/people.html", people=peers(acc, q), q=q)
+
+    @app.route("/student/u/<int:aid>")
+    def student_person(aid):
+        acc = student_portal()
+        if not approved(acc):
+            return redirect(url_for("student_home"))
+        if aid == acc["id"]:
+            return redirect(url_for("student_profile"))
+        person = db.one("""SELECT ca.id, ca.display_name, ca.last_seen, s.class_id, c.name AS class_name
+                           FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
+                           JOIN classes c ON c.id=s.class_id
+                           WHERE ca.id=? AND ca.role='student' AND ca.active=1
+                           AND ca.approved=1 AND s.active=1""", (aid,))
+        if not person:
+            abort(404)
+        viewer = social.member_now()
+        target = {"id": person["id"], "role": "student", "class_id": person["class_id"]}
+        return portal_page("student/person.html", person=person,
+                           online=social.person_online(viewer, person),
+                           show_last_seen=bool(social.prefs("account", person["id"])["last_seen"]),
+                           messageable=social.can_message(viewer, "account", target))
+
+    @app.route("/student/alerts")
+    def student_alerts():
+        acc = student_portal()
+        if not approved(acc):
+            return redirect(url_for("student_home"))
+        member = {"kind": "account", "id": acc["id"]}
+        social.prune_notifications()
+        rows = social.notifications(member)
+        social.mark_seen(member)
+        return portal_page("student/alerts.html", rows=rows, unread=chat_unread(acc["id"]))
 
     @app.route("/student/chat/start", methods=["POST"])
     def student_chat_start():

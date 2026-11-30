@@ -1,15 +1,21 @@
 {% extends "student/layout.html" %}
 {% block title %}People · {{ site.name }}{% endblock %}
 {% block student %}
-<div class="studpagehead"><h1>Pupils</h1><p class="meta">Approved pupils across the school</p></div>
+<div class="studpagehead"><h1>Classmates</h1><p class="meta">Approved pupils across the school</p></div>
+<form method="get" action="{{ url_for('student_people') }}" class="peoplesearch" role="search">
+  <label class="sr-only" for="peopleq">Search pupils</label>
+  <input id="peopleq" type="search" name="q" value="{{ q|default('') }}" placeholder="Search by name">
+  <button class="btn inline">Search</button>
+</form>
 {% if people %}
 <div class="peoplegrid">{% for p in people %}
-  <div class="personcard"><span class="avatar">{{ p.display_name[:1]|upper }}</span>
-    <span><strong>{{ p.display_name }}</strong><small>{{ p.class_name }}</small></span>
+  <div class="personcard"><a class="personlink" href="{{ url_for('student_person', aid=p.id) }}"><span class="avatar">{{ p.display_name[:1]|upper }}</span>
+    <span><strong>{{ p.display_name }}</strong><small>{{ p.class_name }}</small></span></a>
     <form method="post" action="{{ url_for('student_chat_start') }}">{{ csrf_field() }}
       <input type="hidden" name="to" value="{{ p.id }}"><button class="btn small inline">Chat</button></form>
   </div>{% endfor %}
 </div>
+{% elif q|default('') %}<p class="empty">No pupil matches “{{ q }}”.</p>
 {% else %}<p class="empty">No other approved pupils yet.</p>{% endif %}
 <p class="meta">Only approved pupils appear here. Staff are not part of pupil chats.</p>
 {% endblock %}

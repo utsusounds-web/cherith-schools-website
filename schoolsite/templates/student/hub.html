@@ -5,6 +5,7 @@
   <a class="t-home {{ 'on' if request.path == '/student' }}" href="{{ url_for('student_home') }}">Home</a>
   <a class="t-people {{ 'on' if request.path.startswith('/student/people') or request.path.startswith('/student/group') }}" href="{{ url_for('student_people') }}">Classmates</a>
   <a class="t-chat {{ 'on' if request.path.startswith('/student/chat') }}" href="{{ url_for('student_chat') }}">Chat{% if unread|default(0) %}<span class="badge">{{ unread }}</span>{% endif %}</a>
+  <a class="t-alerts {{ 'on' if request.path.startswith('/student/alerts') }}" href="{{ url_for('student_alerts') }}">Alerts{% if alert_count|default(0) %}<span class="badge">{{ alert_count }}</span>{% endif %}</a>
   <a class="t-profile {{ 'on' if request.path.startswith('/student/profile') }}" href="{{ url_for('student_profile') }}">Profile</a>
   <a class="t-settings {{ 'on' if request.path.startswith('/student/settings') }}" href="{{ url_for('student_settings') }}">Settings</a>
 </nav>

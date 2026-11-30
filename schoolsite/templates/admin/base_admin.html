@@ -99,6 +99,7 @@
       <a href="{{ url_for('comm_live') }}" class="{{ 'on' if path.startswith('/admin/comm/live') }}">Live events</a>
       <a href="{{ url_for('comm_media_page') }}" class="{{ 'on' if path.startswith('/admin/comm/media') }}">Media library</a>
       <a href="{{ url_for('comm_history') }}" class="{{ 'on' if path.startswith('/admin/comm/history') }}">Communication history</a>
+      <a href="{{ url_for('social_admin') }}" class="{{ 'on' if path == '/admin/social' }}">Social moderation</a>
       {% if can('owner') %}<a href="{{ url_for('comm_settings') }}" class="{{ 'on' if path.startswith('/admin/comm/settings') }}">Media settings</a>{% endif %}
     {% endcall %}
     {% endif %}
@@ -114,6 +115,7 @@
       {% endif %}
       <p class="navsub">My account</p>
       <a href="{{ url_for('admin_security') }}" class="{{ 'on' if path == '/admin/security' }}">My security</a>
+      <a href="{{ url_for('staff_alerts') }}" class="{{ 'on' if path == '/admin/alerts' }}">Notifications</a>
       <a href="{{ url_for('admin_privacy') }}" class="{{ 'on' if path == '/admin/privacy' }}">Privacy</a>
       <a href="{{ url_for('admin_password') }}" class="{{ 'on' if path == '/admin/password' }}">My password</a>
       <a href="{{ url_for('home') }}" target="_blank" rel="noopener">View website</a>
