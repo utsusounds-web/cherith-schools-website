@@ -47,7 +47,7 @@ class BranchCase(unittest.TestCase):
         self.assertIn('href="/branches"', home)
         self.assertIn(">Branches<", home)
         self.assertIn("Our branches", home)
-        self.assertEqual(self.scalar("PRAGMA user_version"), 9)
+        self.assertEqual(self.scalar("PRAGMA user_version"), 10)
 
     def test_a_hidden_branch_never_reaches_the_website(self):
         self.branch("Hidden Campus", published="")

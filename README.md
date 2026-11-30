@@ -289,3 +289,13 @@ ZIP as sensitive as the live database and keep it off shared drives.
 
 Student records are staff-only: teachers can reach only the classes and subjects assigned to them, report pages are never cached
 or indexed, and changes to pupils, scores, comments and publishing are written to the activity log.
+
+## Student portal
+
+Pupils create their own accounts at `/student/signup` with their full school name, class and date of birth. The account stays locked to announcements and the timetable until the form teacher approves it.
+
+1. Under **School records → Set up → Classes and subjects**, give every class a form teacher.
+2. New sign-ups appear under **School records → Pupil sign-ups**. A form teacher sees only their own classes; the owner sees every class.
+3. Approved pupils sign in at `/student/login` with their full name and password. If two pupils share a name, they also choose their class.
+
+Approved pupils get announcements, their weekly timetable, class resources from the media library, a school-wide common room and private pupil chats. Private chats are visible only to the two pupils; staff are never added. Rename the portal under **Site settings → Communication & Media → Student portal name**.

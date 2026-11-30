@@ -158,12 +158,12 @@ class SecurityTests(unittest.TestCase):
         self.assertIsNone(plain.headers.get("Strict-Transport-Security"))
 
     def test_database_upgrades_in_place_to_version_four(self):
-        self.assertEqual(self.scalar("PRAGMA user_version"), 9)
+        self.assertEqual(self.scalar("PRAGMA user_version"), 10)
         with self.app.app_context():
             db.execute("UPDATE admins SET totp_enabled=1, totp_secret='ABC'")
         upgraded = create_app(self.temp.name)
         with upgraded.app_context():
-            self.assertEqual(db.one("PRAGMA user_version")[0], 9)
+            self.assertEqual(db.one("PRAGMA user_version")[0], 10)
             self.assertEqual(db.one("SELECT totp_enabled FROM admins")[0], 1)
             self.assertEqual(db.one("SELECT totp_secret FROM admins")[0], "ABC")
 
