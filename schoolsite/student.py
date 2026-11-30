@@ -138,6 +138,73 @@ def register(app):
         return render_template("student/signup.html", error=error, values=values, classes=classes,
                                label=label)
 
+    @app.route("/student/login", methods=["GET", "POST"])
+    def student_login():
+        label = settings.all()["student_portal_label"]
+        nxt = (request.values.get("next") or "").strip()
+        if not (nxt.startswith("/") and not nxt.startswith("//")):
+            nxt = ""
+        if student_portal(required=False):
+            return redirect(nxt or url_for("student_home"))
+        error, name, choices = "", "", []
+        if request.method == "POST":
+            name = request.form.get("name", "").strip()[:120]
+            chosen = request.form.get("class_id", "")
+            key, ip_key = "student:" + norm_name(name), "student-ip:" + (request.remote_addr or "")
+            if security.throttled(key, 6, 300) or security.throttled(ip_key, 20, 300):
+                error = "Too many attempts. Please wait five minutes."
+            else:
+                rows = login_rows(name)
+                if len(rows) > 1 and not chosen:
+                    choices = rows
+                    error = "Two pupils share this name. Choose your class and sign in again."
+                else:
+                    if chosen:
+                        rows = [r for r in rows if str(r["class_id"]) == chosen]
+                    hit = None
+                    for row in rows:
+                        if security.check_pw(row["password_hash"], request.form.get("password", "")):
+                            hit = row
+                            break
+                    if hit:
+                        session.clear()
+                        session["student_portal"] = {"id": hit["id"], "at": time.time()}
+                        session.permanent = True
+                        db.execute("UPDATE comm_accounts SET last_login=? WHERE id=?",
+                                   (comm.now_iso(), hit["id"]))
+                        if hit["approved"]:
+                            join_general(hit["id"])
+                        if hit["must_change"]:
+                            session["student_next"] = nxt
+                            return redirect(url_for("student_password"))
+                        return redirect(nxt or url_for("student_home"))
+                    security.record(key)
+                    security.record(ip_key)
+                    error = "That name and password do not match an account."
+        return render_template("student/login.html", error=error, name=name, choices=choices,
+                               label=label)
+
+    @app.route("/student/password", methods=["GET", "POST"])
+    def student_password():
+        acc = student_portal()
+        error = ""
+        if request.method == "POST":
+            new = request.form.get("password", "")
+            confirm = request.form.get("confirm", "")
+            if len(new) < 8 or len(new) > 128:
+                error = "Use at least 8 characters."
+            elif new != confirm:
+                error = "The two passwords do not match."
+            else:
+                db.execute("UPDATE comm_accounts SET password_hash=?, must_change=0 WHERE id=?",
+                           (security.hash_pw(new), acc["id"]))
+                flash("Your password has been changed.", "success")
+                nxt = session.pop("student_next", "")
+                return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//")
+                                else url_for("student_home"))
+        return render_template("student/password.html", acc=acc, error=error,
+                               label=settings.all()["student_portal_label"])
+
     @app.route("/student")
     def student_home():
         acc = student_portal()

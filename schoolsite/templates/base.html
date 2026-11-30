@@ -34,7 +34,7 @@
     {% if tb_place %}<span class="tb-place">{{ tb_place }}</span>{% endif %}
   </span>
   <span class="tb-right">
-    <span class="tb-portals"><a href="{{ url_for('family_login') }}">Parent portal</a><a href="{{ url_for('results_check') }}">Student portal</a></span>
+    <span class="tb-portals"><a href="{{ url_for('family_login') }}">Parent portal</a><a href="{{ url_for('student_login') }}">{{ s.student_portal_label or 'Student portal' }}</a></span>
     {% if site.social %}<span class="sp">{% for label, url in site.social %}<a href="{{ url }}" rel="noopener" aria-label="{{ label }}">
       {% if label == 'Facebook' %}<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M14 9h3V6h-3c-2.2 0-4 1.8-4 4v2H7v3h3v7h3v-7h3l1-3h-4v-2c0-.6.4-1 1-1Z"/></svg>
       {% elif label == 'Instagram' %}<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3.4"/><circle cx="17" cy="7" r=".8" fill="currentColor" stroke="none"/></svg>
@@ -83,6 +83,7 @@
       {% if site.whatsapp_url %}<p><a class="chip" href="{{ site.whatsapp_url }}">Chat on WhatsApp</a></p>{% endif %}
       {% for label, url in site.social %}<p><a href="{{ url }}" rel="noopener">{{ label }}</a></p>{% endfor %}
       <p><a href="{{ url_for('family_login') }}">Family portal</a></p>
+      <p><a href="{{ url_for('student_login') }}">{{ s.student_portal_label or 'Student portal' }}</a></p>
       {% if s.portal_url %}<p><a href="{{ s.portal_url }}">{{ s.portal_label or 'Results portal' }}</a></p>{% endif %}</div>
   </div>
   <p class="legal">© {{ now_year }} {{ site.name }}. All rights reserved. · <a href="{{ url_for('results_check') }}">Check results</a>{% if s.privacy_url %} · <a href="{{ s.privacy_url }}">Privacy policy</a>{% endif %} · <a href="{{ url_for('admin_login') }}">Staff login</a></p>

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Sign in · {{ site.name }}{% endblock %}
+{% block bodyclass %}authbody{% endblock %}
+{% block body %}
+<div class="authwrap">
+  <a class="authbrand" href="{{ url_for('home') }}">
+    {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+    <span>{{ site.name }}<small>{{ label }}</small></span></a>
+  <section class="authcard">
+    <h1>Sign in</h1>
+    <p class="meta">Use your full name as it is written in school and your password.</p>
+    {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post">{{ csrf_field() }}
+      <label>Full name<input name="name" value="{{ name }}" maxlength="120" required autocomplete="username"></label>
+      <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+      {% if choices %}
+      <label>Your class<select name="class_id" required>
+        <option value="">Choose…</option>
+        {% for c in choices %}<option value="{{ c.class_id }}">{{ c.class_name }}</option>{% endfor %}
+      </select></label>
+      {% endif %}
+      <button class="btn">Sign in</button>
+    </form>
+    <p class="meta">No account yet? <a href="{{ url_for('student_signup') }}">Create one</a>. Your form teacher approves it.</p>
+    <p class="meta"><a href="{{ url_for('family_login') }}">Parent portal</a> · <a href="{{ url_for('admin_login') }}">Staff sign in</a></p>
+  </section>
+</div>
+{% endblock %}

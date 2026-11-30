@@ -87,3 +87,46 @@ class StudentPortalCase(unittest.TestCase):
         _browser, response = self.signup("Ngozi Eze", self.class_a)
         self.assertIn("already have an account", response.data.decode())
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM comm_accounts"), 1)
+
+    def pupil(self, name, password="pupilpass123", class_id=None):
+        browser = Browser(self.app, "/student/login")
+        data = {"name": name, "password": password}
+        if class_id:
+            data["class_id"] = str(class_id)
+        browser.post("/student/login", data)
+        return browser
+
+    def test_pending_pupil_can_sign_in_with_their_full_name(self):
+        self.make_student(self.class_a, "A-100", "Ado Biya")
+        self.signup("Ado Biya", self.class_a)
+        page = self.pupil("  ado   biya  ").get("/student").data.decode()
+        self.assertIn("Ado Biya", page)
+        self.assertIn("form teacher", page)
+
+    def test_wrong_password_is_refused(self):
+        self.make_student(self.class_a, "A-100", "Ado Biya")
+        self.signup("Ado Biya", self.class_a)
+        browser = Browser(self.app, "/student/login")
+        page = browser.post("/student/login", {"name": "Ado Biya", "password": "nottherightpass"}).data.decode()
+        self.assertIn("do not match", page)
+
+    def test_two_pupils_with_the_same_name_choose_their_class(self):
+        self.make_student(self.class_a, "A-100", "Ada Obi")
+        self.make_student(self.class_b, "B-100", "Ada Obi")
+        self.signup("Ada Obi", self.class_a)
+        self.signup("Ada Obi", self.class_b)
+        browser = Browser(self.app, "/student/login")
+        first = browser.post("/student/login", {"name": "Ada Obi", "password": "pupilpass123"}).data.decode()
+        self.assertIn("share this name", first)
+        self.assertIn('name="class_id"', first)
+        browser.post("/student/login", {"name": "Ada Obi", "password": "pupilpass123",
+                                        "class_id": str(self.class_b)})
+        page = browser.get("/student").data.decode()
+        self.assertIn("SS2", page)
+
+    def test_sign_out_returns_to_the_login_page(self):
+        self.make_student(self.class_a, "A-100", "Ado Biya")
+        browser, _ = self.signup("Ado Biya", self.class_a)
+        browser.post("/student/logout", {})
+        page = browser.get("/student").data.decode()
+        self.assertIn("Sign in", page)
