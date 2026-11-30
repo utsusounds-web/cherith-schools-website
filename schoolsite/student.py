@@ -242,7 +242,7 @@ def register(app):
         return portal_page(
             "student/home.html",
             news=latest_news(3), lessons=today_lessons(acc["class_id"]),
-            unread=comm.unread_total("account", acc["id"]), peers=peer_count(acc["id"]))
+            unread=chat_unread(acc["id"]), peers=peer_count(acc["id"]))
 
     def approved(acc):
         if not acc["approved"]:
@@ -268,6 +268,13 @@ def register(app):
                          JOIN students s ON s.id=ca.student_id
                          WHERE ca.role='student' AND ca.approved=1 AND ca.active=1
                          AND s.active=1 AND ca.id<>?""", (account_id,))["n"]
+
+    def chat_unread(account_id):
+        total = 0
+        for t in comm.thread_rows_for("account", account_id):
+            if t["kind"] in ("general", "direct"):
+                total += comm.unread_for_thread(t["id"], "account", account_id)
+        return total
 
     def portal_page(name, **extra):
         acc = student_portal()
