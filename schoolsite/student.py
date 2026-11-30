@@ -236,8 +236,64 @@ def register(app):
     @app.route("/student")
     def student_home():
         acc = student_portal()
-        return render_template("student/home.html", acc=acc,
-                               label=settings.all()["student_portal_label"])
+        if acc["must_change"]:
+            return redirect(url_for("student_password"))
+        return portal_page(
+            "student/home.html",
+            news=latest_news(3), lessons=today_lessons(acc["class_id"]),
+            unread=comm.unread_total("account", acc["id"]), peers=peer_count(acc["id"]))
+
+    def approved(acc):
+        if not acc["approved"]:
+            flash("Your form teacher has not approved your account yet, so that page is locked.", "error")
+            return False
+        return True
+
+    def latest_news(limit):
+        return db.query("""SELECT id, title, summary, body, image, is_event, event_date, created
+                           FROM news WHERE published=1 ORDER BY created DESC, id DESC LIMIT ?""", (limit,))
+
+    def today_lessons(class_id):
+        weekday = datetime.date.today().weekday()
+        if weekday > 4:
+            return []
+        return db.query("""SELECT t.period, s.name AS subject, s.code
+                           FROM timetable t JOIN subjects s ON s.id=t.subject_id
+                           WHERE t.class_id=? AND t.day=? ORDER BY t.period""",
+                        (class_id, DAYS[weekday]))
+
+    def peer_count(account_id):
+        return db.one("""SELECT COUNT(*) AS n FROM comm_accounts ca
+                         JOIN students s ON s.id=ca.student_id
+                         WHERE ca.role='student' AND ca.approved=1 AND ca.active=1
+                         AND s.active=1 AND ca.id<>?""", (account_id,))["n"]
+
+    def portal_page(name, **extra):
+        acc = student_portal()
+        if acc["must_change"] and request.endpoint != "student_password":
+            return redirect(url_for("student_password"))
+        values = {"acc": acc, "label": settings.all()["student_portal_label"]}
+        values.update(extra)
+        return render_template(name, **values)
+
+    @app.route("/student/announcements")
+    def student_announcements():
+        return portal_page("student/announcements.html", news=latest_news(30))
+
+    @app.route("/student/timetable")
+    def student_timetable():
+        acc = student_portal()
+        rows = db.query("""SELECT t.day, t.period, s.name AS subject, s.code
+                           FROM timetable t JOIN subjects s ON s.id=t.subject_id
+                           WHERE t.class_id=? ORDER BY t.period""", (acc["class_id"],))
+        by_day = {day: [] for day in DAYS}
+        for row in rows:
+            by_day.setdefault(row["day"], []).append(row)
+        return portal_page("student/timetable.html", by_day=by_day, days=DAYS)
+
+    @app.route("/student/profile")
+    def student_profile():
+        return portal_page("student/profile.html")
 
     @app.route("/admin/records/signups")
     @security.admin_required

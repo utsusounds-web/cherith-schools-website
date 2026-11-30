@@ -176,3 +176,45 @@ class StudentPortalCase(unittest.TestCase):
     def test_classes_form_has_a_form_teacher_field(self):
         page = self.owner.get("/admin/records/classes/new").data.decode()
         self.assertIn('name="form_teacher_id"', page)
+
+    def make_subject(self, name, code, sort):
+        self.owner.post("/admin/records/subjects/new", {"name": name, "code": code, "sort": sort})
+        return self.scalar("SELECT id FROM subjects WHERE name=?", (name,))
+
+    def test_pending_pupil_only_sees_announcements_and_timetable(self):
+        self.make_student(self.class_a, "A-100", "Ngozi Eze")
+        browser, _ = self.signup("Ngozi Eze", self.class_a)
+        page = browser.get("/student/timetable").data.decode()
+        self.assertIn("SS1", page)
+        home = browser.get("/student").data.decode()
+        self.assertIn("Waiting for approval", home)
+        self.assertIn("form teacher", home)
+        self.assertNotIn("other pupils are approved", home)
+
+    def test_approved_pupil_sees_news_timetable_and_profile(self):
+        self.make_student(self.class_a, "A-100", "Ngozi Eze")
+        self.signup("Ngozi Eze", self.class_a)
+        self.approve(self.account_id("Ngozi Eze"))
+        self.execute("INSERT INTO news(title,summary,body,published,created) VALUES(?,?,?,1,?)",
+                     ("Sports day", "Friday on the field", "Come in house colours.", "2026-11-20 09:00:00"))
+        subject = self.make_subject("Mathematics", "MTH", "1")
+        self.execute("INSERT INTO timetable(class_id,day,period,subject_id) VALUES(?,?,?,?)",
+                     (self.class_a, "Monday", 1, subject))
+        browser = self.pupil("Ngozi Eze")
+        home = browser.get("/student").data.decode()
+        self.assertIn("Ngozi Eze", home)
+        self.assertIn("SS1", home)
+        news = browser.get("/student/announcements").data.decode()
+        self.assertIn("Sports day", news)
+        week = browser.get("/student/timetable").data.decode()
+        self.assertIn("Mathematics", week)
+        profile = browser.get("/student/profile").data.decode()
+        self.assertIn("A-100", profile)
+
+    def test_must_change_password_still_forces_the_password_page(self):
+        self.make_student(self.class_a, "A-100", "Ngozi Eze")
+        self.signup("Ngozi Eze", self.class_a)
+        self.execute("UPDATE comm_accounts SET must_change=1 WHERE display_name='Ngozi Eze'")
+        browser = self.pupil("Ngozi Eze")
+        page = browser.get("/student/profile").data.decode()
+        self.assertIn("Choose a new password", page)

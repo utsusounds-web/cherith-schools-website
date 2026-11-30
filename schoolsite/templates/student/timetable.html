@@ -1,0 +1,12 @@
+{% extends "student/layout.html" %}
+{% block title %}Timetable · {{ site.name }}{% endblock %}
+{% block student %}
+<div class="studpagehead"><h1>Your timetable</h1><p class="meta">{{ acc.class_name }}</p></div>
+<div class="weekgrid">
+  {% for day in days %}<section class="daycol"><h3>{{ day }}</h3>
+    {% if by_day[day] %}<ol>{% for l in by_day[day] %}
+      <li><strong>{{ l.subject }}</strong>{% if l.code %} <small>{{ l.code }}</small>{% endif %}<br><small>Period {{ l.period }}</small></li>{% endfor %}
+    </ol>{% else %}<p class="empty">No lessons.</p>{% endif %}
+  </section>{% endfor %}
+</div>
+{% endblock %}

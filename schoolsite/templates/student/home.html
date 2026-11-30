@@ -1,10 +1,40 @@
 {% extends "student/layout.html" %}
 {% block title %}Home · {{ site.name }}{% endblock %}
 {% block student %}
+{% if not acc.approved %}
 <section class="studhero pending">
   <span class="eyebrow">Waiting for approval</span>
   <h1>Welcome, {{ acc.display_name }}</h1>
   <p class="meta">{{ acc.class_name }} · Admission {{ acc.admission_no }}</p>
   <p>Your form teacher will approve your account. Until then, announcements and your timetable are open.</p>
+  <p class="meta"><a href="{{ url_for('student_announcements') }}">Read announcements</a> · <a href="{{ url_for('student_timetable') }}">See your timetable</a></p>
 </section>
+{% else %}
+<section class="studhero">
+  <span class="eyebrow">{{ acc.class_name }}</span>
+  <h1>Good day, {{ acc.display_name }}</h1>
+  <p class="meta">{{ peers }} other pupils are approved · {{ unread }} unread messages</p>
+</section>
+<div class="stat-tiles">
+  <a class="tile" href="{{ url_for('student_announcements') }}"><strong>{{ news|length }}</strong><span>Latest announcements</span></a>
+  <a class="tile" href="{{ url_for('student_timetable') }}"><strong>{{ lessons|length }}</strong><span>Lessons today</span></a>
+  <a class="tile" href="{{ url_for('student_profile') }}"><strong>{{ acc.class_name }}</strong><span>Your class</span></a>
+</div>
+{% endif %}
+<div class="studgrid">
+  <section class="card">
+    <div class="cardhead"><h2>Announcements</h2><a href="{{ url_for('student_announcements') }}">See all</a></div>
+    {% if news %}<div class="minilist">{% for n in news %}
+      <div class="minirow"><span class="minimain"><strong>{{ n.title }}</strong><small>{{ n.summary or (n.body or '')[:110] }}</small></span></div>{% endfor %}
+    </div>{% else %}<p class="empty">No announcements yet.</p>{% endif %}
+  </section>
+  <section class="card">
+    <div class="cardhead"><h2>Today</h2><a href="{{ url_for('student_timetable') }}">Full timetable</a></div>
+    {% if lessons %}<div class="minilist">{% for l in lessons %}
+      <div class="minirow"><span class="datebox">{{ l.period }}<small>period</small></span>
+        <span class="minimain"><strong>{{ l.subject }}</strong><small>{{ l.code or '' }}</small></span></div>{% endfor %}
+    </div>{% else %}<p class="empty">No lessons listed for today.</p>{% endif %}
+  </section>
+</div>
+{% if not acc.approved %}<p class="meta">Pupils cannot message each other until a form teacher approves the account.</p>{% endif %}
 {% endblock %}

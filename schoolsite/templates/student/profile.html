@@ -1,0 +1,15 @@
+{% extends "student/layout.html" %}
+{% block title %}Profile · {{ site.name }}{% endblock %}
+{% block student %}
+<div class="studpagehead"><h1>Your profile</h1><a class="btn inline outline" href="{{ url_for('student_password') }}">Change password</a></div>
+<section class="card">
+  <p><strong>{{ acc.display_name }}</strong><br><span class="meta">{{ acc.class_name }} · Admission {{ acc.admission_no }}</span></p>
+  <p>Date of birth: {{ acc.date_of_birth or 'Ask the school office' }}</p>
+  <p>Account status: {{ 'Approved' if acc.approved else 'Waiting for your form teacher' }}</p>
+  <p class="meta">Your name must match the school record. Ask the school office to correct a misspelling; do not create a second account.</p>
+</section>
+<section class="card">
+  <h2>Privacy</h2>
+  <p>Private chats are visible only to the two pupils in them. The common room is visible to every approved pupil. Staff are never added to pupil chats.</p>
+</section>
+{% endblock %}

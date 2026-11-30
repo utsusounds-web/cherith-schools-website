@@ -1,0 +1,14 @@
+{% extends "student/layout.html" %}
+{% block title %}Announcements · {{ site.name }}{% endblock %}
+{% block student %}
+<div class="studpagehead"><h1>Announcements</h1><p class="meta">{{ acc.class_name }}</p></div>
+{% for n in news %}
+<article class="card">
+  {% if n.image %}<img src="{{ url_for('uploads', path=n.image) }}" alt="" style="max-width:100%;border-radius:12px">{% endif %}
+  <h2>{{ n.title }}</h2>
+  <p class="meta">{{ n.created|comm_dt }}{% if n.is_event and n.event_date %} · {{ n.event_date }}{% endif %}</p>
+  {% if n.summary %}<p><strong>{{ n.summary }}</strong></p>{% endif %}
+  {% if n.body %}<p>{{ n.body }}</p>{% endif %}
+</article>
+{% else %}<p class="empty">No announcements yet.</p>{% endfor %}
+{% endblock %}
