@@ -1,0 +1,14 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Privacy · {{ site.name }}{% endblock %}
+{% block admin %}
+<div class="adminhead"><div><span class="eyebrow">My account</span><h1>Privacy and presence</h1>
+  <p class="meta">Choose what other staff members can see while you work.</p></div></div>
+<form method="post" class="card privacycard">
+  {{ csrf_field() }}
+  <h2>Who can see you</h2>
+  <label class="switchrow"><input type="checkbox" name="online" {{ 'checked' if prefs.online }}><span><strong>Show when I am online</strong><small>Other staff see a green dot beside your name.</small></span></label>
+  <label class="switchrow"><input type="checkbox" name="typing" {{ 'checked' if prefs.typing }}><span><strong>Show when I am typing</strong><small>Colleagues in a chat see "typing…" while you write.</small></span></label>
+  <label class="switchrow"><input type="checkbox" name="receipts" {{ 'checked' if prefs.receipts }}><span><strong>Send read receipts</strong><small>Colleagues can see when you have read a message.</small></span></label>
+  <button class="btn" type="submit">Save settings</button>
+</form>
+{% endblock %}

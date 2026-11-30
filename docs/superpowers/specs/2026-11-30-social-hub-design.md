@@ -10,13 +10,21 @@ A Facebook-standard social space for the school that a small SQLite host can run
 without strain: feed, profiles, people directory, groups, notifications, messenger
 with presence and typing, privacy controls, alumni, and staff moderation.
 
-## Non-goals (hosting budget is a hard constraint)
+## Non-goals by default, built behind owner switches
 
-- No photo or video uploads in the feed. A post may link an item that already exists
-  in the Media Library; nothing is copied.
-- No stories, voice notes, video messages, GIF search, sticker packs, live streams,
-  ads, tracking pixels, algorithmic ranking, websockets, or background workers.
-- No per-keystroke network traffic: typing and presence ride existing polls.
+Heavy features exist in the code but ship switched off. The owner turns each one on
+from Site settings when the server has room. With everything off, the hosting budget
+below holds exactly.
+
+- Feed photos, feed video, stories, voice notes in chat and GIF lookup are all gated
+  by `social_*` settings (default off). Each has its own size or duration cap and
+  storage lives in the existing uploads folder with the Media Library pipeline.
+- Stories expire and their files are deleted by the same request-time cleaner pattern
+  used for communication history.
+- GIF lookup needs a provider key in `data/school.env`; without it the feature shows
+  a "not configured" note and stores nothing.
+- Still never: tracking pixels, ads, algorithmic ranking, websockets, background
+  workers.
 
 ## People and roles
 
@@ -50,6 +58,9 @@ Facebook-standard three-column layout on desktop, bottom tab bar on phones.
 ### Feed
 - Text posts up to 2,000 characters, audience `school` or `class` (pupils in one class).
 - Optional single Media Library link. Optional share of an earlier post (quote card).
+- When the owner enables `social_feed_photos` or `social_feed_videos`, the composer also
+  accepts one upload, capped by size, stored through the Media Library pipeline. While
+  off, the composer offers only the library link.
 - Reactions: like, love, care, haha, wow, sad, angry; one per person per post; counts and
   a "who reacted" hover list.
 - Comments inline (first two) with a permalink for the full thread.
@@ -84,6 +95,9 @@ Facebook-standard three-column layout on desktop, bottom tab bar on phones.
   unsend own message; pin one message per thread (staff/creator); @mentions with member
   suggestions and an alert; search inside a conversation; mute a conversation.
 - Group chats for pupils and alumni (max 50 members), leave, creator add/remove/rename.
+- Gated extras, each behind its own owner switch: voice notes (duration and size caps),
+  story-style photo/video posts that expire, and GIF lookup through a provider key in
+  `data/school.env`. Off by default; nothing is stored while off.
 - Pupil↔pupil, pupil↔staff, family↔staff behave as today; alumni↔pupil needs the pupil
   to accept the first message (build phase 2).
 
@@ -121,6 +135,7 @@ comm_reactions(id, message_id, member_kind, member_id, reaction, created,
                UNIQUE(message_id, member_kind, member_id))
 comm_mentions(id, message_id, member_kind, member_id, seen=0, created,
               UNIQUE(message_id, member_kind, member_id))
+social_stories(id, author_kind, author_id, media_id, caption, created, expires)
 ```
 
 New columns on existing tables (ALTERs in the v11 migration, and in the CREATE TABLE
@@ -134,8 +149,14 @@ definitions for fresh installs):
 
 Indexes: `social_posts(hidden, group_id, created)`, `social_comments(post_id, id)`,
 `social_notifications(member_kind, member_id, seen, id)`, `comm_reactions(message_id)`,
-`comm_mentions(member_kind, member_id, seen)`. Index creation lives in `schema.py`
-only for the new tables; no index may reference an altered column before the migration.
+`comm_mentions(member_kind, member_id, seen)`, `social_stories(expires)`. Index creation
+lives in `schema.py` only for the new tables; no index may reference an altered column
+before the migration.
+
+Owner switches (Site settings, group "School social", all default off):
+`social_feed_photos`, `social_feed_videos`, `social_feed_max_mb`, `social_stories`,
+`social_story_hours`, `social_voice_notes`, `social_voice_seconds`, `social_gifs`,
+`social_gif_provider`. Provider API keys stay in `data/school.env`.
 
 Schema v12 (alumni phase): `students.alumni_year TEXT`,
 `comm_members.accepted INTEGER NOT NULL DEFAULT 1`.
@@ -239,4 +260,6 @@ thread HTML and replaces the message list, so edits, unsends and reactions appea
 5. Groups.
 6. Admin moderation desk and staff privacy.
 7. Alumni (schema v12) and the request gate.
-8. Visual polish pass, docs, full suite, live restart.
+8. Gated heavy features: feed photo/video upload, stories with expiry, voice notes, GIF
+   lookup, each with its owner switch and caps.
+9. Visual polish pass, docs, full suite, live restart.

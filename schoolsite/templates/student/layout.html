@@ -14,6 +14,7 @@
       <a href="{{ url_for('student_chat') }}" class="{{ 'on' if request.path.startswith('/student/chat') }}">Chat</a>
       <a href="{{ url_for('student_people') }}" class="{{ 'on' if request.path.startswith('/student/people') }}">People</a>
       <a href="{{ url_for('student_profile') }}" class="{{ 'on' if request.path.startswith('/student/profile') }}">Profile</a>
+      <a href="{{ url_for('student_settings') }}" class="{{ 'on' if request.path.startswith('/student/settings') }}">Settings</a>
     </nav>
     <form method="post" action="{{ url_for('student_logout') }}">{{ csrf_field() }}<button class="link">Sign out</button></form>
   </header>

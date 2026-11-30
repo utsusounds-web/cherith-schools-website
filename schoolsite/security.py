@@ -40,7 +40,8 @@ def allowed_endpoint():
     if can("owner"):
         return True
     ep = request.endpoint or ""
-    if ep in ("admin_home", "admin_password", "admin_security", "admin_guide") or ep.startswith("admin_security_"):
+    if ep in ("admin_home", "admin_password", "admin_security", "admin_privacy",
+              "admin_guide") or ep.startswith("admin_security_"):
         return True
     if ep == "settings_group":
         group = request.view_args.get("group")

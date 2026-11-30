@@ -7,7 +7,7 @@ from pathlib import Path
 from flask import (abort, flash, jsonify, redirect, render_template, request, send_file,
                    session, url_for)
 
-from . import comm, comm_media, db, security, settings
+from . import comm, comm_media, db, security, settings, social
 
 SESSION_HOURS = comm.FAMILY_HOURS
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
@@ -303,6 +303,15 @@ def register(app):
     def student_profile():
         return portal_page("student/profile.html")
 
+    @app.route("/student/settings", methods=["GET", "POST"])
+    def student_settings():
+        acc = student_portal()
+        if request.method == "POST":
+            social.save_prefs("account", acc["id"], request.form, "student")
+            flash("Your privacy choices are saved.", "success")
+            return redirect(url_for("student_settings"))
+        return portal_page("student/settings.html", prefs=social.prefs("account", acc["id"]))
+
     @app.route("/student/resources")
     def student_resources():
         acc = student_portal()
@@ -376,8 +385,13 @@ def register(app):
             flash("Your form teacher has not approved your account yet, so that page is locked.", "error")
             return redirect(url_for("student_home"))
         target = request.form.get("to", type=int)
-        if not target or target == acc["id"] or not approved_peer(target):
+        target_row = approved_peer(target) if target else None
+        if not target or target == acc["id"] or not target_row:
             flash("Choose an approved pupil from the list.", "error")
+            return redirect(url_for("student_chat"))
+        member = social.member_now()
+        if not social.can_message(member, "account", target_row):
+            flash("This pupil chats with classmates only, so you cannot start a private chat.", "error")
             return redirect(url_for("student_chat"))
         found = comm.find_direct("account", acc["id"], "account", target)
         tid = found["id"] if found else comm.create_thread(

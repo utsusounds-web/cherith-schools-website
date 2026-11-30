@@ -28,7 +28,8 @@
 
 **Interfaces produced:** tables `social_groups`, `social_group_members`, `social_posts`,
 `social_post_reactions`, `social_comments`, `social_notifications`, `social_reports`,
-`comm_reactions`, `comm_mentions`; columns listed in the spec; `PRAGMA user_version=11`.
+`social_stories`, `comm_reactions`, `comm_mentions`; columns listed in the spec;
+`PRAGMA user_version=11`.
 
 - [ ] Write the failing test `test_v10_database_upgrades_to_v11` in `tests/test_security.py`:
   create the app, then with raw sqlite3 drop the v11 tables, drop the new columns
@@ -158,7 +159,26 @@ spec. Reaction POST returns `{counts: {...}, mine: 'like'}`.
 - [ ] Implement schema v12 + migration test, join/approval queue, slim hub and request gate.
 - [ ] Commit: `feat: alumni accounts with pupil-approved chats`.
 
-### Task 10: Polish, docs, full suite, live restart
+### Task 11: Gated heavy features
+
+**Files:** `schoolsite/settings.py` (group "social" and DEFS), `schoolsite/social.py`,
+`schoolsite/comm.py`, `schoolsite/alumni.py` where relevant, templates and `comm.js`,
+`tests/test_social.py`.
+
+**Interfaces:** settings keys `social_feed_photos`, `social_feed_videos`,
+`social_feed_max_mb`, `social_stories`, `social_story_hours`, `social_voice_notes`,
+`social_voice_seconds`, `social_gifs`, `social_gif_provider` (all off/0 by default);
+helper `media_allowed(kind)`; story cleaner `expire_stories()` called from hub pages.
+
+- [ ] Tests: with switches off, upload fields are rejected and nothing is stored; with
+  `social_feed_photos` on, a small image attaches to a post; stories expire after the
+  configured hours and files are deleted; voice note rejects when off and enforces the
+  duration/size cap when on; GIF lookup without a provider key explains and stores nothing.
+- [ ] Implement: composer upload field and story bar, chat voice recorder, GIF link/insert,
+  owner settings group with plain-language help, README notes on storage growth.
+- [ ] Commit: `feat: optional feed media, stories, voice notes and GIFs`.
+
+### Task 12: Polish, docs, full suite, live restart
 
 - [ ] Visual pass on all hub pages at 1280px and 390px widths; check contrast and tab hues.
 - [ ] README: social hub section, single-process presence note, moderation, alumni.

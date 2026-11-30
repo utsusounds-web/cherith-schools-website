@@ -15,7 +15,7 @@ from pathlib import Path
 from flask import (abort, current_app, flash, jsonify, redirect, render_template, request,
                    send_file, session, url_for)
 
-from . import comm_media, db, forms, providers, security, settings
+from . import comm_media, db, forms, providers, security, settings, social
 
 STAFF_ROLES = ("owner", "admissions", "teacher")
 CALL_RING_SECONDS = 120
@@ -1571,6 +1571,15 @@ def register(app):
                 nxt = session.pop("family_next", "")
                 return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("family_home"))
         return render_template("family/password.html", acc=acc, error=error)
+
+    @app.route("/family/settings", methods=["GET", "POST"])
+    def family_settings():
+        acc = portal_account()
+        if request.method == "POST":
+            social.save_prefs("account", acc["id"], request.form, "parent")
+            flash("Your choices are saved.", "success")
+            return redirect(url_for("family_settings"))
+        return render_template("family/settings.html", acc=acc, prefs=social.prefs("account", acc["id"]))
 
     @app.route("/family")
     def family_home():

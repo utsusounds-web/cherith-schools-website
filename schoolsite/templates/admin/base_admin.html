@@ -114,6 +114,7 @@
       {% endif %}
       <p class="navsub">My account</p>
       <a href="{{ url_for('admin_security') }}" class="{{ 'on' if path == '/admin/security' }}">My security</a>
+      <a href="{{ url_for('admin_privacy') }}" class="{{ 'on' if path == '/admin/privacy' }}">Privacy</a>
       <a href="{{ url_for('admin_password') }}" class="{{ 'on' if path == '/admin/password' }}">My password</a>
       <a href="{{ url_for('home') }}" target="_blank" rel="noopener">View website</a>
       <form method="post" action="{{ url_for('admin_logout') }}">{{ csrf_field() }}<button class="navbtn">Log out</button></form>

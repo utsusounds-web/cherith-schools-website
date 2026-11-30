@@ -7,6 +7,7 @@
 <meta property="og:description" content="{{ s.meta_description or s.motto }}">
 {% if site.logo_url %}<meta property="og:image" content="{{ request.url_root.rstrip('/') }}{{ site.logo_url }}">{% endif %}
 <meta name="theme-color" content="{{ s.color_primary }}">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 {% if site.logo_url %}<link rel="icon" href="{{ site.logo_url }}">{% endif %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
 <noscript><style>.loader{display:none!important}</style></noscript>
