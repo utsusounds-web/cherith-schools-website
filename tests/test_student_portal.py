@@ -46,7 +46,7 @@ class StudentPortalCase(unittest.TestCase):
         return self.scalar("SELECT id FROM students WHERE admission_no=?", (admission_no,))
 
     def test_schema_v10_has_identity_columns_and_general_room(self):
-        self.assertEqual(self.scalar("PRAGMA user_version"), 11)
+        self.assertEqual(self.scalar("PRAGMA user_version"), 12)
         self.assertEqual(self.scalar(
             "SELECT COUNT(*) FROM pragma_table_info('comm_accounts') WHERE name IN ('login_name','approved')"), 2)
         self.assertEqual(self.scalar(

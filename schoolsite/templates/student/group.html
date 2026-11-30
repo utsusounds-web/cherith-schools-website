@@ -5,8 +5,19 @@
   <span class="avatar big groupav">{{ group.name[:1]|upper }}</span>
   <div><h2>{{ group.name }}</h2>
     <p class="meta">{{ group.description or 'A school group.' }}</p>
-    <p class="meta">{{ 'Closed group' if group.closed else 'Group' }}</p></div>
+    <p class="meta">{{ members|length }} member{{ '' if members|length == 1 else 's' }} · {% for m in members %}{{ m.display_name or 'Pupil' }}{% if m.role == 'owner' %} (owner){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p></div>
 </section>
+<div class="groupacts">
+  <form method="post" action="{{ url_for('student_group_chat', gid=group.id) }}">{{ csrf_field() }}<button class="btn inline">Open group chat</button></form>
+  {% if membership.role == 'owner' %}
+  <form method="post" action="{{ url_for('student_group_rename', gid=group.id) }}" class="inlinerename">{{ csrf_field() }}
+    <label class="sr-only" for="newname">New group name</label>
+    <input id="newname" name="name" maxlength="60" minlength="3" placeholder="Rename group">
+    <button class="btn inline outline">Rename</button></form>
+  {% else %}
+  <form method="post" action="{{ url_for('student_group_leave', gid=group.id) }}">{{ csrf_field() }}<button class="btn inline outline">Leave group</button></form>
+  {% endif %}
+</div>
 <form method="post" action="{{ url_for('social_post_create') }}" class="card composerpost">{{ csrf_field() }}
   <input type="hidden" name="audience" value="group">
   <input type="hidden" name="group_id" value="{{ group.id }}">

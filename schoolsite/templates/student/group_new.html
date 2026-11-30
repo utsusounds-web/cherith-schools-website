@@ -1,0 +1,15 @@
+{% extends "student/hub.html" %}
+{% block title %}New group · {{ site.name }}{% endblock %}
+{% block hubmain %}
+<p class="crumb"><a href="{{ url_for('student_groups') }}" class="backlink">← Groups</a></p>
+<section class="card">
+  <h2>Start a group</h2>
+  {% if error %}<div class="msg error" role="status">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ url_for('student_group_new') }}" class="stack">{{ csrf_field() }}
+    <label>Group name<input name="name" maxlength="60" minlength="3" required placeholder="e.g. Debate club"></label>
+    <label>What is it for?<textarea name="description" rows="3" maxlength="300" placeholder="A short line classmates will see"></textarea></label>
+    <button class="btn inline">Create group</button>
+  </form>
+  <p class="meta">You become the owner: you can rename the group, and the group chat follows the membership automatically.</p>
+</section>
+{% endblock %}

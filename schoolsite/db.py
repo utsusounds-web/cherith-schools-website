@@ -175,6 +175,12 @@ def init(schema):
                         if name not in present:
                             c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
                 c.execute("PRAGMA user_version=11")
+        if version < 12:
+            with c:
+                present = {row[1] for row in c.execute("PRAGMA table_info(social_groups)")}
+                if "thread_id" not in present:
+                    c.execute("ALTER TABLE social_groups ADD COLUMN thread_id INTEGER REFERENCES comm_threads(id) ON DELETE SET NULL")
+                c.execute("PRAGMA user_version=12")
         c.commit()
     finally:
         c.close()

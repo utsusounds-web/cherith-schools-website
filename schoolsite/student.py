@@ -345,7 +345,7 @@ def register(app):
 
     def chat_thread(acc, tid):
         thread = comm.thread_access(tid, "account", acc["id"])
-        if not thread or thread["kind"] not in ("general", "direct"):
+        if not thread or thread["kind"] not in ("general", "direct", "group"):
             return None
         members = comm.thread_members(tid)
         if any(m["member_kind"] != "account" for m in members):
@@ -362,6 +362,10 @@ def register(app):
 
     def direct_cards(acc):
         rows = [r for r in comm.thread_rows_for("account", acc["id"]) if r["kind"] == "direct"]
+        return comm.thread_cards(rows, "account", acc["id"])
+
+    def group_cards(acc):
+        rows = [r for r in comm.thread_rows_for("account", acc["id"]) if r["kind"] == "group"]
         return comm.thread_cards(rows, "account", acc["id"])
 
     def peers(acc, q=""):
@@ -385,7 +389,7 @@ def register(app):
         if not approved(acc):
             return redirect(url_for("student_home"))
         return portal_page("student/chat.html", general=general_thread(), cards=direct_cards(acc),
-                           people=peers(acc)[:20])
+                           groups=group_cards(acc), people=peers(acc)[:20])
 
     @app.route("/student/people")
     def student_people():

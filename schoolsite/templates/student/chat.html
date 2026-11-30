@@ -7,11 +7,16 @@
     <h2>Your conversations</h2>
     {% if general %}<a class="chatrow" href="{{ url_for('student_thread', tid=general.id) }}">
       <span class="avatar">#</span><span><strong>School common room</strong><small>Every approved pupil</small></span></a>{% endif %}
+    {% for c in groups|default([]) %}<a class="chatrow" href="{{ url_for('student_thread', tid=c.row.id) }}">
+      <span class="avatar groupav-sm">{{ c.label[:1]|upper }}</span><span><strong>{{ c.label }}</strong>
+        <small>Group · {{ c.last.sender }}: {{ c.last.text }}</small></span>
+      {% if c.unread %}<span class="badge">{{ c.unread }}</span>{% endif %}</a>{% endfor %}
     {% for c in cards %}<a class="chatrow" href="{{ url_for('student_thread', tid=c.row.id) }}">
       <span class="avatar">{{ c.label[:1]|upper }}</span><span><strong>{{ c.label }}</strong>
         <small>{{ c.last.sender }}: {{ c.last.text }}</small></span>
       {% if c.unread %}<span class="badge">{{ c.unread }}</span>{% endif %}</a>{% endfor %}
-    {% if not cards %}<p class="empty">No private chats yet. Start one from People.</p>{% endif %}
+    {% if not cards and not groups|default([]) %}<p class="empty">No private chats yet. Start one from People.</p>{% endif %}
+    <p class="meta"><a href="{{ url_for('student_groups') }}">Browse groups →</a></p>
   </section>
   <section class="card">
     <h2>Start a chat</h2>

@@ -398,5 +398,68 @@ class SocialCase(unittest.TestCase):
         self.assertEqual(browser.get("/social/status").get_json()["alerts"], 0)
 
 
+    # ---------- groups ----------
+    def make_group(self, name="Debate club"):
+        self.pupil("Ngozi Eze").post("/student/groups/new",
+                                     {"name": name, "description": "We argue well"})
+        return self.scalar("SELECT id FROM social_groups WHERE name=?", (name,))
+
+    def test_pupil_creates_joins_and_leaves_a_group(self):
+        owner = self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Ada Obi", self.class_a, "A-101")
+        gid = self.make_group()
+        self.assertEqual(self.scalar("""SELECT role FROM social_group_members
+            WHERE group_id=? AND member_id=?""", (gid, owner)), "owner")
+        self.assertIn("Debate club", self.pupil("Ada Obi").get("/student/groups").data.decode())
+        self.pupil("Ada Obi").post(f"/student/group/{gid}/join", {})
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM social_group_members WHERE group_id=?", (gid,)), 2)
+        page = self.pupil("Ada Obi").get(f"/student/group/{gid}").data.decode()
+        self.assertIn("2 members", page)
+        self.pupil("Ada Obi").post(f"/student/group/{gid}/leave", {})
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM social_group_members WHERE group_id=?", (gid,)), 1)
+
+    def test_only_the_group_owner_renames(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Ada Obi", self.class_a, "A-101")
+        gid = self.make_group()
+        self.pupil("Ada Obi").post(f"/student/group/{gid}/join", {})
+        self.assertEqual(self.pupil("Ada Obi").post(f"/student/group/{gid}/rename",
+                                                    {"name": "Hijack"}).status_code, 403)
+        self.pupil("Ngozi Eze").post(f"/student/group/{gid}/rename", {"name": "Debate society"})
+        self.assertEqual(self.scalar("SELECT name FROM social_groups WHERE id=?", (gid,)), "Debate society")
+
+    def test_group_chat_thread_follows_membership(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        ada = self.approved_pupil("Ada Obi", self.class_a, "A-101")
+        gid = self.make_group()
+        opened = self.pupil("Ngozi Eze").post(f"/student/group/{gid}/chat", {}, follow=False)
+        self.assertEqual(opened.status_code, 302)
+        self.assertIn("/student/chat/", opened.headers["Location"])
+        tid = self.scalar("SELECT thread_id FROM social_groups WHERE id=?", (gid,))
+        self.assertIsNotNone(tid)
+        self.assertEqual(self.scalar("SELECT kind FROM comm_threads WHERE id=?", (tid,)), "group")
+        self.pupil("Ada Obi").post(f"/student/group/{gid}/join", {})
+        self.assertEqual(self.scalar("""SELECT COUNT(*) FROM comm_members
+            WHERE thread_id=? AND member_kind='account' AND member_id=?""", (tid, ada)), 1)
+        self.assertEqual(self.pupil("Ada Obi").get(f"/student/chat/{tid}").status_code, 200)
+        self.pupil("Ada Obi").post(f"/student/group/{gid}/leave", {})
+        self.assertEqual(self.scalar("""SELECT COUNT(*) FROM comm_members
+            WHERE thread_id=? AND member_kind='account' AND member_id=?""", (tid, ada)), 0)
+
+    def test_group_member_cap_is_enforced(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Ada Obi", self.class_a, "A-101")
+        self.approved_pupil("Chidi Okafor", self.class_a, "A-102")
+        gid = self.make_group()
+        original = social.GROUP_CAP
+        social.GROUP_CAP = 2
+        try:
+            self.pupil("Ada Obi").post(f"/student/group/{gid}/join", {})
+            self.pupil("Chidi Okafor").post(f"/student/group/{gid}/join", {})
+        finally:
+            social.GROUP_CAP = original
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM social_group_members WHERE group_id=?", (gid,)), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

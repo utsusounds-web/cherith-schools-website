@@ -1,0 +1,21 @@
+{% extends "student/hub.html" %}
+{% block title %}Groups · {{ site.name }}{% endblock %}
+{% block hubmain %}
+<div class="studpagehead"><h2>Groups</h2><a class="btn inline" href="{{ url_for('student_group_new') }}">New group</a></div>
+<section class="card hubcard">
+  <h3>Your groups</h3>
+  {% for g in mine %}
+  <a class="grouplink" href="{{ url_for('student_group_page', gid=g.id) }}">
+    <span class="avatar groupav-sm">{{ g.name[:1]|upper }}</span>
+    <span><strong>{{ g.name }}</strong><small>{{ g.members }} member{{ '' if g.members == 1 else 's' }}{% if g.description %} · {{ g.description[:80] }}{% endif %}</small></span></a>
+  {% else %}<p class="meta">You have not joined a group yet. Create one, or join one from the list below.</p>{% endfor %}
+</section>
+<section class="card hubcard">
+  <h3>Open to join</h3>
+  {% for g in discover %}
+  <div class="grouplink"><span class="avatar groupav-sm">{{ g.name[:1]|upper }}</span>
+    <span><strong>{{ g.name }}</strong><small>{{ g.members }} member{{ '' if g.members == 1 else 's' }}{% if g.description %} · {{ g.description[:80] }}{% endif %}</small></span>
+    <form method="post" action="{{ url_for('student_group_join', gid=g.id) }}">{{ csrf_field() }}<button class="btn small inline">Join</button></form></div>
+  {% else %}<p class="meta">No open groups yet. Start the first one for your class club.</p>{% endfor %}
+</section>
+{% endblock %}

@@ -166,6 +166,7 @@ def prune_notifications(days=30):
 
 # ---------------------------------------------------------------- feed
 FEED_PAGE = 12
+GROUP_CAP = 250
 _POST_SELECT = """SELECT p.*,
     CASE p.author_kind WHEN 'staff' THEN a.username ELSE ca.display_name END AS author_name,
     (SELECT COUNT(*) FROM social_comments c WHERE c.post_id=p.id AND c.hidden=0) AS comment_count
@@ -255,9 +256,33 @@ def group_row(gid):
     return db.one("SELECT * FROM social_groups WHERE id=?", (gid,))
 
 
+def group_members(gid):
+    return db.query("""SELECT gm.*, ca.display_name FROM social_group_members gm
+                       LEFT JOIN comm_accounts ca ON gm.member_kind='account' AND ca.id=gm.member_id
+                       WHERE gm.group_id=? ORDER BY (gm.role='owner') DESC, ca.display_name""", (gid,))
+
+
 def group_member(gid, kind, mid):
     return db.one("""SELECT * FROM social_group_members
                      WHERE group_id=? AND member_kind=? AND member_id=?""", (gid, kind, mid))
+
+
+def sync_group_thread(gid):
+    """Keep the linked group chat in step with the group's pupils."""
+    group = group_row(gid)
+    if not group or not group["thread_id"]:
+        return
+    tid = group["thread_id"]
+    active = {r["member_id"] for r in db.query(
+        "SELECT member_id FROM social_group_members WHERE group_id=? AND member_kind='account'", (gid,))}
+    present = {r["member_id"] for r in db.query(
+        "SELECT member_id FROM comm_members WHERE thread_id=? AND member_kind='account'", (tid,))}
+    for mid in active - present:
+        db.execute("""INSERT OR IGNORE INTO comm_members(thread_id,member_kind,member_id,can_post)
+                      VALUES(?,?,?,1)""", (tid, "account", mid))
+    for mid in present - active:
+        db.execute("DELETE FROM comm_members WHERE thread_id=? AND member_kind='account' AND member_id=?",
+                   (tid, mid))
 
 
 def _back():
@@ -475,18 +500,139 @@ def register(app):
                                viewer=viewer, acc=acc,
                                label=settings.all()["student_portal_label"])
 
-    @app.route("/student/group/<int:gid>")
-    def student_group_page(gid):
+    @app.route("/student/groups")
+    def student_groups():
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        label = settings.all()["student_portal_label"]
+        mine = db.query("""SELECT g.*,
+            (SELECT COUNT(*) FROM social_group_members m WHERE m.group_id=g.id) AS members
+            FROM social_groups g JOIN social_group_members gm
+              ON gm.group_id=g.id AND gm.member_kind='account' AND gm.member_id=?
+            WHERE g.closed=0 ORDER BY g.created DESC""", (acc["id"],))
+        discover = db.query("""SELECT g.*,
+            (SELECT COUNT(*) FROM social_group_members m WHERE m.group_id=g.id) AS members
+            FROM social_groups g WHERE g.closed=0
+            AND NOT EXISTS (SELECT 1 FROM social_group_members m
+                            WHERE m.group_id=g.id AND m.member_kind='account' AND m.member_id=?)
+            ORDER BY g.created DESC LIMIT 30""", (acc["id"],))
+        return render_template("student/groups.html", mine=mine, discover=discover,
+                               acc=acc, label=label,
+                               alert_count=alert_count({"kind": "account", "id": acc["id"]}))
+
+    @app.route("/student/groups/new", methods=["GET", "POST"])
+    def student_group_new():
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        error = None
+        if request.method == "POST":
+            name = " ".join((request.form.get("name") or "").split())[:60]
+            description = (request.form.get("description") or "").strip()[:300]
+            if len(name) < 3:
+                error = "Give the group a name of at least 3 letters."
+            else:
+                gid = db.execute("""INSERT INTO social_groups(name,description,created_by_kind,created_by_id)
+                                    VALUES(?,?,?,?)""", (name, description, "account", acc["id"]))
+                db.execute("""INSERT INTO social_group_members(group_id,member_kind,member_id,role)
+                              VALUES(?,?,?,'owner')""", (gid, "account", acc["id"]))
+                flash(f"{name} is ready. Invite classmates from the groups page.", "success")
+                return redirect(url_for("student_group_page", gid=gid))
+        return render_template("student/group_new.html", acc=acc, error=error,
+                               label=settings.all()["student_portal_label"],
+                               alert_count=alert_count({"kind": "account", "id": acc["id"]}))
+
+    @app.route("/student/group/<int:gid>/join", methods=["POST"])
+    def student_group_join(gid):
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        group = group_row(gid)
+        if not group or group["closed"]:
+            abort(404)
+        if group_member(gid, "account", acc["id"]):
+            return redirect(url_for("student_group_page", gid=gid))
+        count = db.one("SELECT COUNT(*) AS n FROM social_group_members WHERE group_id=?", (gid,))["n"]
+        if count >= GROUP_CAP:
+            flash("This group is full. Ask the owner to start another.", "error")
+            return _back()
+        db.execute("""INSERT INTO social_group_members(group_id,member_kind,member_id)
+                      VALUES(?,?,?)""", (gid, "account", acc["id"]))
+        sync_group_thread(gid)
+        flash(f"You joined {group['name']}.", "success")
+        return redirect(url_for("student_group_page", gid=gid))
+
+    @app.route("/student/group/<int:gid>/leave", methods=["POST"])
+    def student_group_leave(gid):
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        membership = group_member(gid, "account", acc["id"])
+        if not membership:
+            return redirect(url_for("student_groups"))
+        if membership["role"] == "owner":
+            flash("You own this group, so it cannot be left. Ask a staff member to close it.", "error")
+            return redirect(url_for("student_group_page", gid=gid))
+        db.execute("""DELETE FROM social_group_members
+                      WHERE group_id=? AND member_kind='account' AND member_id=?""", (gid, acc["id"]))
+        sync_group_thread(gid)
+        flash("You left the group.", "success")
+        return redirect(url_for("student_groups"))
+
+    @app.route("/student/group/<int:gid>/rename", methods=["POST"])
+    def student_group_rename(gid):
+        acc = hub_pupil()
+        if not require_approved(acc):
+            abort(403)
+        membership = group_member(gid, "account", acc["id"])
+        if not membership or membership["role"] != "owner":
+            abort(403)
+        name = " ".join((request.form.get("name") or "").split())[:60]
+        if len(name) < 3:
+            flash("Group names need at least 3 letters.", "error")
+            return _back()
+        db.execute("UPDATE social_groups SET name=? WHERE id=?", (name, gid))
+        group = group_row(gid)
+        if group["thread_id"]:
+            db.execute("UPDATE comm_threads SET title=? WHERE id=?", (name, group["thread_id"]))
+        flash("Group renamed.", "success")
+        return _back()
+
+    @app.route("/student/group/<int:gid>/chat", methods=["POST"])
+    def student_group_chat(gid):
         acc = hub_pupil()
         if not require_approved(acc):
             return redirect(url_for("student_home"))
         group = group_row(gid)
         if not group or group["closed"] or not group_member(gid, "account", acc["id"]):
             abort(404)
+        from . import comm
+        tid = group["thread_id"]
+        if not tid:
+            members = [("account", m["member_id"], 1) for m in group_members(gid)]
+            tid = comm.create_thread("group", group["name"], None, members, "account", acc["id"])
+            db.execute("UPDATE social_groups SET thread_id=? WHERE id=?", (tid, gid))
+        else:
+            sync_group_thread(gid)
+        return redirect(url_for("student_thread", tid=tid))
+
+    @app.route("/student/group/<int:gid>")
+    def student_group_page(gid):
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        group = group_row(gid)
+        membership = group_member(gid, "account", acc["id"]) if group else None
+        if not group or group["closed"] or not membership:
+            abort(404)
+        members = group_members(gid)
         viewer = viewer_of(acc)
         return render_template("student/group.html", group=group,
                                posts=feed_posts(viewer, group=gid), viewer=viewer, acc=acc,
-                               label=settings.all()["student_portal_label"])
+                               membership=membership, members=members,
+                               label=settings.all()["student_portal_label"],
+                               alert_count=alert_count({"kind": "account", "id": acc["id"]}))
 
     @app.route("/admin/social")
     @security.admin_required
