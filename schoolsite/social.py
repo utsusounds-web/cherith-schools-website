@@ -137,7 +137,107 @@ def notify(member_kind, member_id, kind, text, url=""):
                   VALUES(?,?,?,?,?)""", (member_kind, member_id, kind, text[:240], url[:240]))
 
 
+def _back():
+    from urllib.parse import urlparse
+    ref = request.referrer or ""
+    parsed = urlparse(ref)
+    root = request.url_root.rstrip("/")
+    if parsed.scheme in ("http", "https") and f"{parsed.scheme}://{parsed.netloc}" == root:
+        return redirect(ref)
+    return redirect(url_for("home"))
+
+
 def register(app):
+    def thread_member(tid):
+        member = member_now()
+        if not member:
+            abort(401)
+        from . import comm
+        thread = comm.thread_access(tid, member["kind"], member["id"])
+        if not thread:
+            abort(403)
+        return member, thread, comm
+
+    @app.route("/chat/<int:tid>/react", methods=["POST"])
+    def chat_react(tid):
+        member, _thread, comm = thread_member(tid)
+        message_id = request.form.get("message_id", type=int)
+        reaction = (request.form.get("reaction") or "").strip()
+        if reaction not in comm.REACTIONS:
+            abort(400)
+        row = db.one("SELECT * FROM comm_messages WHERE id=? AND thread_id=? AND deleted=0",
+                     (message_id, tid))
+        if not row:
+            abort(404)
+        counts, mine = comm.toggle_reaction(message_id, member["kind"], member["id"], reaction)
+        if mine and not (row["sender_kind"] == member["kind"] and row["sender_id"] == member["id"]):
+            notify(row["sender_kind"], row["sender_id"], "reaction",
+                   f"{member['name']} reacted to your message")
+        return jsonify({"counts": counts, "mine": mine})
+
+    @app.route("/chat/<int:tid>/edit", methods=["POST"])
+    def chat_edit(tid):
+        member, _thread, comm = thread_member(tid)
+        message_id = request.form.get("message_id", type=int)
+        row = db.one("SELECT * FROM comm_messages WHERE id=? AND thread_id=? AND deleted=0",
+                     (message_id, tid))
+        if not row or row["sender_kind"] != member["kind"] or row["sender_id"] != member["id"]:
+            abort(403)
+        body = request.form.get("body", "").replace("\r", "").strip()[:4000]
+        if not body:
+            abort(400)
+        db.execute("UPDATE comm_messages SET body=?, edited=? WHERE id=?",
+                   (body, datetime.datetime.now().isoformat(" ", "seconds"), message_id))
+        return _back()
+
+    @app.route("/chat/<int:tid>/unsend", methods=["POST"])
+    def chat_unsend(tid):
+        member, thread, comm = thread_member(tid)
+        message_id = request.form.get("message_id", type=int)
+        row = db.one("SELECT * FROM comm_messages WHERE id=? AND thread_id=?", (message_id, tid))
+        if not row:
+            abort(404)
+        if member["kind"] != "staff" and not (
+                row["sender_kind"] == member["kind"] and row["sender_id"] == member["id"]):
+            abort(403)
+        db.execute("UPDATE comm_messages SET deleted=1, body='' WHERE id=?", (message_id,))
+        if thread["pinned_msg"] == message_id:
+            db.execute("UPDATE comm_threads SET pinned_msg=NULL WHERE id=?", (tid,))
+        return _back()
+
+    @app.route("/chat/<int:tid>/pin", methods=["POST"])
+    def chat_pin(tid):
+        member, thread, comm = thread_member(tid)
+        if member["kind"] != "staff" and thread["kind"] != "direct":
+            abort(403)
+        message_id = request.form.get("message_id", type=int)
+        row = db.one("SELECT id FROM comm_messages WHERE id=? AND thread_id=? AND deleted=0",
+                     (message_id, tid))
+        if not row:
+            abort(404)
+        db.execute("UPDATE comm_threads SET pinned_msg=? WHERE id=?",
+                   (None if thread["pinned_msg"] == message_id else message_id, tid))
+        return _back()
+
+    @app.route("/chat/<int:tid>/mute", methods=["POST"])
+    def chat_mute(tid):
+        member, _thread, comm = thread_member(tid)
+        on = 1 if request.form.get("on") == "1" else 0
+        db.execute("UPDATE comm_members SET muted=? WHERE thread_id=? AND member_kind=? AND member_id=?",
+                   (on, tid, member["kind"], member["id"]))
+        return _back()
+
+    @app.route("/chat/<int:tid>/search")
+    def chat_search(tid):
+        member, _thread, comm = thread_member(tid)
+        q = (request.args.get("q") or "").strip()[:80]
+        if len(q) < 2:
+            return jsonify({"results": []})
+        rows = db.query("""SELECT id, sender_name, body, created FROM comm_messages
+                           WHERE thread_id=? AND deleted=0 AND body LIKE ? ORDER BY id DESC LIMIT 40""",
+                        (tid, f"%{q}%"))
+        return jsonify({"results": [dict(r) for r in rows]})
+
     @app.route("/admin/privacy", methods=["GET", "POST"])
     @security.admin_required
     def admin_privacy():

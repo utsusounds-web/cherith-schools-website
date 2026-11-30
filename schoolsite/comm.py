@@ -180,7 +180,7 @@ def display_options(options):
 
 
 def thread_rows_for(kind, mid):
-    return db.query("""SELECT t.*, m.can_post FROM comm_threads t JOIN comm_members m ON m.thread_id=t.id
+    return db.query("""SELECT t.*, m.can_post, m.muted FROM comm_threads t JOIN comm_members m ON m.thread_id=t.id
                        WHERE m.member_kind=? AND m.member_id=? AND t.archived=0
                        ORDER BY t.last_at DESC, t.id DESC LIMIT 100""", (kind, mid))
 
@@ -209,7 +209,7 @@ def thread_label(thread, members=None, me_kind=None, me_id=None):
 
 
 def thread_access(tid, kind, mid):
-    row = db.one("""SELECT t.*, m.can_post FROM comm_threads t JOIN comm_members m ON m.thread_id=t.id
+    row = db.one("""SELECT t.*, m.can_post, m.muted FROM comm_threads t JOIN comm_members m ON m.thread_id=t.id
                     WHERE t.id=? AND m.member_kind=? AND m.member_id=?""", (tid, kind, mid))
     return row
 
@@ -239,7 +239,7 @@ def unread_total(kind, mid):
     row = db.one("""SELECT COUNT(*) AS n FROM comm_messages m
                     JOIN comm_members mm ON mm.thread_id=m.thread_id AND mm.member_kind=? AND mm.member_id=?
                     LEFT JOIN comm_reads r ON r.thread_id=m.thread_id AND r.member_kind=? AND r.member_id=?
-                    WHERE m.deleted=0 AND m.id>COALESCE(r.last_id,0)
+                    WHERE m.deleted=0 AND m.id>COALESCE(r.last_id,0) AND mm.muted=0
                     AND NOT (m.sender_kind=? AND m.sender_id=?)""", (kind, mid, kind, mid, kind, mid))
     return row["n"] if row else 0
 
@@ -324,12 +324,119 @@ def save_attachment(file, *, title, class_id, visibility, uploader_kind, uploade
     return mid
 
 
-def insert_message(tid, sender_kind, sender_id, sender_name, body, media_id=None):
-    mid = db.execute("""INSERT INTO comm_messages(thread_id,sender_kind,sender_id,sender_name,body,media_id,created)
-                        VALUES(?,?,?,?,?,?,?)""", (tid, sender_kind, sender_id, sender_name, body, media_id, now_iso()))
+def insert_message(tid, sender_kind, sender_id, sender_name, body, media_id=None, reply_to=None):
+    mid = db.execute("""INSERT INTO comm_messages(thread_id,sender_kind,sender_id,sender_name,body,media_id,reply_to,created)
+                        VALUES(?,?,?,?,?,?,?,?)""",
+                     (tid, sender_kind, sender_id, sender_name, body, media_id, reply_to, now_iso()))
     db.execute("UPDATE comm_threads SET last_at=? WHERE id=?", (now_iso(), tid))
     mark_read(tid, sender_kind, sender_id)
+    notify_mentions(tid, mid, sender_kind, sender_id, sender_name, body)
     return mid
+
+
+REACTIONS = ("like", "love", "haha", "wow", "sad", "angry")
+
+
+def valid_reply(tid, message_id):
+    if not message_id:
+        return None
+    row = db.one("SELECT id FROM comm_messages WHERE id=? AND thread_id=? AND deleted=0", (message_id, tid))
+    return message_id if row else None
+
+
+def seen_max(tid, kind, mid):
+    """Highest message id that every other member who shares read receipts has seen."""
+    ids = []
+    for m in thread_members(tid):
+        if m["member_kind"] == kind and m["member_id"] == mid:
+            continue
+        if not social.prefs(m["member_kind"], m["member_id"])["receipts"]:
+            continue
+        ids.append(last_read(tid, m["member_kind"], m["member_id"]))
+    return min(ids) if ids else 0
+
+
+def thread_version(tid):
+    row = db.one("""SELECT
+        (SELECT COALESCE(MAX(id),0) FROM comm_messages WHERE thread_id=?) AS m,
+        (SELECT COUNT(*) FROM comm_reactions r JOIN comm_messages x ON x.id=r.message_id
+         WHERE x.thread_id=?) AS r,
+        (SELECT COUNT(*) FROM comm_messages WHERE thread_id=? AND (edited IS NOT NULL OR deleted=1)) AS e""",
+                 (tid, tid, tid))
+    return f"{row['m']}:{row['r']}:{row['e']}"
+
+
+def message_cards(tid, kind, mid):
+    rows = db.query("""SELECT m.*, md.kind AS media_kind, md.title AS media_title, md.size AS media_size,
+                       rm.sender_name AS reply_name, rm.body AS reply_body
+                       FROM comm_messages m LEFT JOIN comm_media md ON md.id=m.media_id
+                       LEFT JOIN comm_messages rm ON rm.id=m.reply_to
+                       WHERE m.thread_id=? AND m.deleted=0 ORDER BY m.id""", (tid,))
+    counts, mine = {}, {}
+    for r in db.query("""SELECT r.message_id, r.reaction, r.member_kind, r.member_id
+                         FROM comm_reactions r JOIN comm_messages m ON m.id=r.message_id
+                         WHERE m.thread_id=?""", (tid,)):
+        bucket = counts.setdefault(r["message_id"], {})
+        bucket[r["reaction"]] = bucket.get(r["reaction"], 0) + 1
+        if r["member_kind"] == kind and r["member_id"] == mid:
+            mine[r["message_id"]] = r["reaction"]
+    seen_at = seen_max(tid, kind, mid)
+    thread = thread_access(tid, kind, mid)
+    out = []
+    for row in rows:
+        d = dict(row)
+        d["reactions"] = [{"reaction": k, "count": v} for k, v in (counts.get(row["id"]) or {}).items()]
+        d["mine"] = mine.get(row["id"], "")
+        d["seen"] = seen_at >= row["id"]
+        d["pinned"] = bool(thread and thread["pinned_msg"] == row["id"])
+        d["reply"] = ({"name": row["reply_name"], "body": (row["reply_body"] or "")[:120]}
+                      if row["reply_to"] else None)
+        out.append(d)
+    return out
+
+
+def toggle_reaction(message_id, kind, mid, reaction):
+    row = db.one("SELECT reaction FROM comm_reactions WHERE message_id=? AND member_kind=? AND member_id=?",
+                 (message_id, kind, mid))
+    if row and row["reaction"] == reaction:
+        db.execute("DELETE FROM comm_reactions WHERE message_id=? AND member_kind=? AND member_id=?",
+                   (message_id, kind, mid))
+        mine = ""
+    elif row:
+        db.execute("UPDATE comm_reactions SET reaction=? WHERE message_id=? AND member_kind=? AND member_id=?",
+                   (reaction, message_id, kind, mid))
+        mine = reaction
+    else:
+        db.execute("INSERT INTO comm_reactions(message_id,member_kind,member_id,reaction) VALUES(?,?,?,?)",
+                   (message_id, kind, mid, reaction))
+        mine = reaction
+    counts = {r["reaction"]: r["n"] for r in db.query(
+        "SELECT reaction, COUNT(*) AS n FROM comm_reactions WHERE message_id=? GROUP BY reaction",
+        (message_id,))}
+    return counts, mine
+
+
+def typing_names_for(tid, kind, mid):
+    from . import presence
+    keys = {f"{m['member_kind']}:{m['member_id']}" for m in thread_members(tid)
+            if not (m["member_kind"] == kind and m["member_id"] == mid)}
+    return presence.typing_names(tid, keys)
+
+
+def notify_mentions(tid, message_id, sender_kind, sender_id, sender_name, body):
+    if not body or "@" not in body:
+        return
+    lowered = body.lower()
+    for m in thread_members(tid):
+        if m["member_kind"] == sender_kind and m["member_id"] == sender_id:
+            continue
+        name = (m["name"] or "").strip()
+        if not name or ("@" + name.lower()) not in lowered:
+            continue
+        db.execute("INSERT OR IGNORE INTO comm_mentions(message_id,member_kind,member_id) VALUES(?,?,?)",
+                   (message_id, m["member_kind"], m["member_id"]))
+        social.notify(m["member_kind"], m["member_id"], "mention",
+                      f"{sender_name} mentioned you in a chat")
 
 
 def thread_visibility(thread, members):
@@ -807,16 +914,15 @@ def register(app):
                     flash(str(e), "error")
                     return redirect(url_for("comm_thread", tid=tid))
             if body or media_id:
-                insert_message(tid, kind, mid, me["username"], body, media_id)
+                insert_message(tid, kind, mid, me["username"], body, media_id,
+                               reply_to=valid_reply(tid, request.form.get("reply_to", type=int)))
                 security.audit("Sent a message", f"thread/{tid}")
             return redirect(url_for("comm_thread", tid=tid))
         mark_read(tid, kind, mid)
-        msgs = db.query("""SELECT m.*, md.kind AS media_kind, md.title AS media_title, md.filename AS media_file,
-                           md.thumb AS media_thumb, md.size AS media_size
-                           FROM comm_messages m LEFT JOIN comm_media md ON md.id=m.media_id
-                           WHERE m.thread_id=? AND m.deleted=0 ORDER BY m.id""", (tid,))
+        msgs = message_cards(tid, kind, mid)
         return render_template("admin/comm_thread.html", thread=thread, members=members,
-                               label=thread_label(thread, members, kind, mid), msgs=msgs, kind=kind, mid=mid)
+                               label=thread_label(thread, members, kind, mid), msgs=msgs, kind=kind, mid=mid,
+                               can_pin=True, pinned=next((m for m in msgs if m["pinned"]), None))
 
     @app.route("/admin/comm/messages/<int:tid>/archive", methods=["POST"])
     @security.admin_required
@@ -837,11 +943,18 @@ def register(app):
             return jsonify({"error": "forbidden"}), 403
         after = request.args.get("after", type=int) or 0
         rows = db.query("""SELECT m.id, m.sender_name, m.sender_kind, m.sender_id, m.body, m.created,
-                           md.kind AS media_kind, md.title AS media_title
+                           m.edited, md.kind AS media_kind, md.title AS media_title,
+                           rm.sender_name AS reply_name, rm.body AS reply_body
                            FROM comm_messages m LEFT JOIN comm_media md ON md.id=m.media_id
+                           LEFT JOIN comm_messages rm ON rm.id=m.reply_to
                            WHERE m.thread_id=? AND m.id>? AND m.deleted=0 ORDER BY m.id""", (tid, after))
         mark_read(tid, "staff", me["id"])
-        return jsonify({"messages": [dict(r) for r in rows], "unread": unread_total("staff", me["id"])})
+        return jsonify({"messages": [dict(r) for r in rows], "unread": unread_total("staff", me["id"]),
+                        "seen": seen_max(tid, "staff", me["id"]), "version": thread_version(tid),
+                        "typing": typing_names_for(tid, "staff", me["id"]),
+                        "cards": {str(c["id"]): {"reactions": c["reactions"], "mine": c["mine"],
+                                                 "seen": c["seen"]}
+                                  for c in message_cards(tid, "staff", me["id"])[-60:]}})
 
     @app.route("/admin/comm/ping")
     @security.admin_required
@@ -1645,14 +1758,15 @@ def register(app):
                     flash(str(e), "error")
                     return redirect(url_for("family_thread", tid=tid))
             if body or media_id:
-                insert_message(tid, "account", acc["id"], acc["display_name"], body, media_id)
+                insert_message(tid, "account", acc["id"], acc["display_name"], body, media_id,
+                               reply_to=valid_reply(tid, request.form.get("reply_to", type=int)))
             return redirect(url_for("family_thread", tid=tid))
         mark_read(tid, "account", acc["id"])
-        msgs = db.query("""SELECT m.*, md.kind AS media_kind, md.title AS media_title, md.thumb AS media_thumb
-                           FROM comm_messages m LEFT JOIN comm_media md ON md.id=m.media_id
-                           WHERE m.thread_id=? AND m.deleted=0 ORDER BY m.id""", (tid,))
+        msgs = message_cards(tid, "account", acc["id"])
         return render_template("family/thread.html", acc=acc, thread=thread, members=members, msgs=msgs,
-                               label=thread_label(thread, members, "account", acc["id"]))
+                               label=thread_label(thread, members, "account", acc["id"]),
+                               kind="account", mid=acc["id"], can_pin=False,
+                               pinned=next((m for m in msgs if m["pinned"]), None))
 
     @app.route("/family/messages/<int:tid>/poll")
     def family_thread_poll(tid):
@@ -1661,11 +1775,20 @@ def register(app):
             return jsonify({"error": "forbidden"}), 403
         after = request.args.get("after", type=int) or 0
         rows = db.query("""SELECT m.id, m.sender_name, m.sender_kind, m.sender_id, m.body, m.created,
-                           md.kind AS media_kind, md.title AS media_title
+                           m.edited, md.kind AS media_kind, md.title AS media_title,
+                           rm.sender_name AS reply_name, rm.body AS reply_body
                            FROM comm_messages m LEFT JOIN comm_media md ON md.id=m.media_id
+                           LEFT JOIN comm_messages rm ON rm.id=m.reply_to
                            WHERE m.thread_id=? AND m.id>? AND m.deleted=0 ORDER BY m.id""", (tid, after))
         mark_read(tid, "account", acc["id"])
-        return jsonify({"messages": [dict(r) for r in rows], "unread": unread_total("account", acc["id"])})
+        return jsonify({"messages": [dict(r) for r in rows],
+                        "seen": seen_max(tid, "account", acc["id"]),
+                        "version": thread_version(tid),
+                        "typing": typing_names_for(tid, "account", acc["id"]),
+                        "unread": unread_total("account", acc["id"]),
+                        "cards": {str(c["id"]): {"reactions": c["reactions"], "mine": c["mine"],
+                                                 "seen": c["seen"]}
+                                  for c in message_cards(tid, "account", acc["id"])[-60:]}})
 
     @app.route("/family/sessions")
     def family_sessions_page():

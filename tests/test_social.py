@@ -171,6 +171,108 @@ class SocialCase(unittest.TestCase):
         browser.post("/student/chat/start", {"to": str(near)})
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM comm_threads WHERE kind='direct'"), 1)
 
+    # ---------- messenger upgrades ----------
+    def general(self):
+        return self.scalar("SELECT id FROM comm_threads WHERE kind='general'")
+
+    def post_message(self, browser, tid, body):
+        browser.post(f"/student/chat/{tid}", {"body": body})
+        return self.scalar("SELECT id FROM comm_messages WHERE thread_id=? AND body=? ORDER BY id DESC",
+                           (tid, body))
+
+    def test_seen_advances_only_when_receipts_are_on(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Tunde Bello", self.class_a, "A-101")
+        general = self.general()
+        sender = self.pupil("Ngozi Eze")
+        msg = self.post_message(sender, general, "Assembly at ten")
+        reader = self.pupil("Tunde Bello")
+        reader.post("/student/settings", {"typing": "on"})
+        reader.get(f"/student/chat/{general}")
+        self.assertLess(sender.get(f"/student/chat/{general}/poll?after=0").get_json()["seen"], msg)
+        reader.post("/student/settings", {"typing": "on", "receipts": "on"})
+        reader.get(f"/student/chat/{general}")
+        self.assertGreaterEqual(sender.get(f"/student/chat/{general}/poll?after=0").get_json()["seen"], msg)
+
+    def test_reaction_toggles_and_notifies_the_author(self):
+        author = self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Tunde Bello", self.class_a, "A-101")
+        general = self.general()
+        msg = self.post_message(self.pupil("Ngozi Eze"), general, "Sports day")
+        reader = self.pupil("Tunde Bello")
+        first = reader.post(f"/chat/{general}/react", {"message_id": str(msg), "reaction": "like"}).get_json()
+        self.assertEqual(first["counts"], {"like": 1})
+        self.assertEqual(first["mine"], "like")
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM social_notifications WHERE member_kind='account' "
+                                     "AND member_id=? AND kind='reaction'", (author,)), 1)
+        second = reader.post(f"/chat/{general}/react", {"message_id": str(msg), "reaction": "like"}).get_json()
+        self.assertEqual(second["counts"], {})
+        self.assertEqual(second["mine"], "")
+
+    def test_only_the_author_can_edit_or_unsend(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Tunde Bello", self.class_a, "A-101")
+        general = self.general()
+        sender = self.pupil("Ngozi Eze")
+        msg = self.post_message(sender, general, "Teh quiz")
+        other = self.pupil("Tunde Bello")
+        self.assertEqual(other.post(f"/chat/{general}/edit",
+                                    {"message_id": str(msg), "body": "hacked"}).status_code, 403)
+        self.assertEqual(other.post(f"/chat/{general}/unsend", {"message_id": str(msg)}).status_code, 403)
+        sender.post(f"/chat/{general}/edit", {"message_id": str(msg), "body": "The quiz"})
+        self.assertEqual(self.scalar("SELECT body FROM comm_messages WHERE id=?", (msg,)), "The quiz")
+        self.assertIsNotNone(self.scalar("SELECT edited FROM comm_messages WHERE id=?", (msg,)))
+        sender.post(f"/chat/{general}/unsend", {"message_id": str(msg)})
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM comm_messages WHERE id=? AND deleted=1", (msg,)), 1)
+
+    def test_pinning_the_common_room_needs_staff(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        general = self.general()
+        sender = self.pupil("Ngozi Eze")
+        msg = self.post_message(sender, general, "Rules")
+        self.assertEqual(sender.post(f"/chat/{general}/pin", {"message_id": str(msg)}).status_code, 403)
+        staff = self.make_staff("teacher1", "teacher")
+        self.execute("INSERT INTO comm_members(thread_id,member_kind,member_id) VALUES(?, 'staff', ?)",
+                     (general, staff))
+        teacher = Browser(self.app)
+        teacher.post("/admin/login", {"username": "teacher1", "password": "securepass123"})
+        self.assertEqual(teacher.post(f"/chat/{general}/pin", {"message_id": str(msg)}).status_code, 200)
+        self.assertEqual(self.scalar("SELECT pinned_msg FROM comm_threads WHERE id=?", (general,)), msg)
+
+    def test_a_mention_notifies_the_pupil_and_raises_the_badge(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        mate = self.approved_pupil("Tunde Bello", self.class_a, "A-101")
+        general = self.general()
+        self.post_message(self.pupil("Ngozi Eze"), general, "Hello @Tunde Bello please bring your book")
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM comm_mentions WHERE member_kind='account' "
+                                     "AND member_id=?", (mate,)), 1)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM social_notifications WHERE member_kind='account' "
+                                     "AND member_id=? AND kind='mention'", (mate,)), 1)
+        self.assertGreaterEqual(self.pupil("Tunde Bello").get("/social/status").get_json()["alerts"], 1)
+
+    def test_muted_thread_does_not_count_towards_unread_badges(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Tunde Bello", self.class_a, "A-101")
+        general = self.general()
+        reader = self.pupil("Tunde Bello")
+        self.assertEqual(reader.post(f"/chat/{general}/mute", {"on": "1"}).status_code, 200)
+        self.post_message(self.pupil("Ngozi Eze"), general, "New notice")
+        self.assertEqual(reader.get("/social/status").get_json()["unread"], 0)
+        reader.post(f"/chat/{general}/mute", {"on": "0"})
+        self.assertEqual(reader.get("/social/status").get_json()["unread"], 1)
+
+    def test_version_changes_when_someone_reacts(self):
+        self.approved_pupil("Ngozi Eze", self.class_a, "A-100")
+        self.approved_pupil("Tunde Bello", self.class_a, "A-101")
+        general = self.general()
+        sender = self.pupil("Ngozi Eze")
+        msg = self.post_message(sender, general, "Hello")
+        before = sender.get(f"/student/chat/{general}/poll?after=0").get_json()["version"]
+        self.pupil("Tunde Bello").post(f"/chat/{general}/react",
+                                       {"message_id": str(msg), "reaction": "love"})
+        after = sender.get(f"/student/chat/{general}/poll?after=0").get_json()["version"]
+        self.assertNotEqual(before, after)
+
 
 if __name__ == "__main__":
     unittest.main()

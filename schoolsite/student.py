@@ -411,13 +411,16 @@ def register(app):
         if request.method == "POST":
             body = request.form.get("body", "").replace("\r", "").strip()[:4000]
             if body:
-                comm.insert_message(tid, "account", acc["id"], acc["display_name"], body)
+                reply_to = comm.valid_reply(tid, request.form.get("reply_to", type=int))
+                comm.insert_message(tid, "account", acc["id"], acc["display_name"], body, reply_to=reply_to)
             return redirect(url_for("student_thread", tid=tid))
-        msgs = db.query("SELECT * FROM comm_messages WHERE thread_id=? AND deleted=0 ORDER BY id", (tid,))
+        msgs = comm.message_cards(tid, "account", acc["id"])
         comm.mark_read(tid, "account", acc["id"])
         title = "School common room" if thread["kind"] == "general" else comm.thread_label(
             thread, comm.thread_members(tid), "account", acc["id"])
-        return portal_page("student/thread.html", thread=thread, msgs=msgs, title=title)
+        return portal_page("student/thread.html", thread=thread, msgs=msgs, title=title,
+                           kind="account", mid=acc["id"], can_pin=thread["kind"] == "direct",
+                           pinned=next((m for m in msgs if m["pinned"]), None))
 
     @app.route("/student/chat/<int:tid>/poll")
     def student_thread_poll(tid):
@@ -425,11 +428,20 @@ def register(app):
         if not acc["approved"] or not chat_thread(acc, tid):
             return jsonify({"error": "forbidden"}), 403
         after = request.args.get("after", type=int) or 0
-        rows = db.query("""SELECT id, sender_name, sender_kind, sender_id, body, created
-                           FROM comm_messages WHERE thread_id=? AND id>? AND deleted=0 ORDER BY id""",
+        rows = db.query("""SELECT m.id, m.sender_name, m.sender_kind, m.sender_id, m.body, m.created,
+                           m.edited, rm.sender_name AS reply_name, rm.body AS reply_body
+                           FROM comm_messages m LEFT JOIN comm_messages rm ON rm.id=m.reply_to
+                           WHERE m.thread_id=? AND m.id>? AND m.deleted=0 ORDER BY m.id""",
                         (tid, after))
         comm.mark_read(tid, "account", acc["id"])
-        return jsonify({"messages": [dict(r) for r in rows]})
+        return jsonify({"messages": [dict(r) for r in rows],
+                        "seen": comm.seen_max(tid, "account", acc["id"]),
+                        "version": comm.thread_version(tid),
+                        "typing": comm.typing_names_for(tid, "account", acc["id"]),
+                        "unread": comm.unread_total("account", acc["id"]),
+                        "cards": {str(c["id"]): {"reactions": c["reactions"], "mine": c["mine"],
+                                                 "seen": c["seen"]}
+                                  for c in comm.message_cards(tid, "account", acc["id"])[-60:]}})
 
     @app.route("/admin/records/signups")
     @security.admin_required

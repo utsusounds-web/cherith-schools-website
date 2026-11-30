@@ -1,0 +1,26 @@
+{% macro render_message(m, me_kind, me_id, can_pin) %}
+<div class="chatmsg {{ 'me' if m.sender_kind == me_kind and m.sender_id == me_id }}{% if m.pinned %} pinnedmsg{% endif %}" data-msg-id="{{ m.id }}">
+  <span class="avatar">{{ m.sender_name[:1]|upper }}</span>
+  <div class="bubble">
+    <span class="who">{{ m.sender_name }}{% if m.sender_kind == 'staff' %} · staff{% endif %}<time>{{ m.created|comm_dt }}</time>{% if m.edited %}<em class="edited">edited</em>{% endif %}</span>
+    {% if m.reply %}<blockquote class="replyquote"><strong>{{ m.reply.name }}</strong>{{ m.reply.body }}</blockquote>{% endif %}
+    {% if m.body %}<p>{{ m.body }}</p>{% endif %}
+    {% if m.media_id %}<a class="attachment" href="{{ url_for('media_file', mid=m.media_id) }}" target="_blank" rel="noopener"><span class="fileicon">{{ {'photo':'▧','video':'▶','audio':'♪','document':'▤'}.get(m.media_kind, '▤') }}</span><span>{{ m.media_title }}<small>open attachment</small></span></a>{% endif %}
+    <div class="reactions">{% for r in m.reactions %}<span class="pill{% if r.reaction == m.mine %} mine{% endif %}">{{ r.reaction|capitalize }} {{ r.count }}</span>{% endfor %}</div>
+    {% if m.sender_kind == me_kind and m.sender_id == me_id %}<span class="ticks{% if m.seen %} seen{% endif %}" title="{{ 'Seen' if m.seen else 'Sent' }}">{{ '✓✓' if m.seen else '✓' }}</span>{% endif %}
+  </div>
+  <div class="msgacts">
+    <button type="button" data-react="like" title="Like">Like</button>
+    <button type="button" data-react="love" title="Love">Love</button>
+    <button type="button" data-react="haha" title="Haha">Haha</button>
+    <button type="button" data-react="wow" title="Wow">Wow</button>
+    <button type="button" data-react="sad" title="Sad">Sad</button>
+    <button type="button" data-reply="{{ m.id }}" data-reply-name="{{ m.sender_name }}" title="Reply">Reply</button>
+    {% if m.sender_kind == me_kind and m.sender_id == me_id %}
+    <button type="button" data-edit="{{ m.id }}" title="Edit">Edit</button>
+    <button type="button" data-unsend="{{ m.id }}" title="Unsend">Unsend</button>
+    {% endif %}
+    {% if can_pin %}<button type="button" data-pin="{{ m.id }}" title="Pin">Pin</button>{% endif %}
+  </div>
+</div>
+{% endmacro %}

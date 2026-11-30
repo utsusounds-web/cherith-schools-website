@@ -1,6 +1,18 @@
 // Communication & Media Centre: composer, message polling, incoming-call
 // notices, call status and the optional LiveKit room.
 (function () {
+  function csrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") : "";
+  }
+  function paintReactions(node, list, mine) {
+    var box = node.querySelector(".reactions");
+    if (!box) return;
+    box.innerHTML = (list || []).map(function (r) {
+      return '<span class="pill' + (r.reaction === mine ? " mine" : "") + '">' +
+        r.reaction.charAt(0).toUpperCase() + r.reaction.slice(1) + " " + r.count + "</span>";
+    }).join("");
+  }
   // Compose: show only the pane for the chosen conversation type.
   document.querySelectorAll("[data-compose]").forEach(function (form) {
     var radios = form.querySelectorAll("[data-compose-kind]");
@@ -20,13 +32,14 @@
     apply();
   });
 
-  // Message polling: append new messages without reloading the page.
+  // Message polling: append new messages, typing row, reaction pills and seen ticks.
   (function () {
     var chat = document.querySelector("[data-thread][data-poll]");
     if (!chat) return;
     var log = chat.querySelector("#chatlog");
     var url = chat.getAttribute("data-poll");
     var me = chat.getAttribute("data-me") || "";
+    var typingRow = chat.querySelector("[data-typingrow]");
     function esc(value) {
       var d = document.createElement("div");
       d.textContent = value == null ? "" : String(value);
@@ -43,15 +56,34 @@
       var empty = log.querySelector(".empty");
       if (empty) empty.remove();
       var row = document.createElement("div");
-      row.className = "chatmsg" + (me === m.sender_kind + ":" + m.sender_id ? " me" : "");
+      var mineMsg = me === m.sender_kind + ":" + m.sender_id;
+      row.className = "chatmsg" + (mineMsg ? " me" : "");
       row.setAttribute("data-msg-id", m.id);
       var when = (m.created || "").replace("T", " ").slice(0, 16);
+      var reply = m.reply_name ? '<blockquote class="replyquote"><strong>' + esc(m.reply_name) +
+        "</strong>" + esc((m.reply_body || "").slice(0, 120)) + "</blockquote>" : "";
       var media = m.media_id ? '<span class="attachment"><span class="fileicon">▤</span><span>' +
         esc(m.media_title || "Attachment") + "<small>open from the message</small></span></span>" : "";
       row.innerHTML = '<span class="avatar">' + esc((m.sender_name || "?").slice(0, 1).toUpperCase()) + "</span>" +
         '<div class="bubble"><span class="who">' + esc(m.sender_name) + "<time>" + esc(when) + "</time></span>" +
-        (m.body ? "<p>" + esc(m.body).replace(/\n/g, "<br>") + "</p>" : "") + media + "</div>";
+        reply + (m.body ? "<p>" + esc(m.body).replace(/\n/g, "<br>") + "</p>" : "") + media +
+        '<div class="reactions"></div>' +
+        (mineMsg ? '<span class="ticks" title="Sent">✓</span>' : "") + "</div>";
       log.appendChild(row);
+    }
+    function applyCards(cards) {
+      if (!cards) return;
+      Object.keys(cards).forEach(function (id) {
+        var node = chat.querySelector('[data-msg-id="' + id + '"]');
+        if (!node) return;
+        paintReactions(node, cards[id].reactions, cards[id].mine);
+        var tick = node.querySelector(".ticks");
+        if (tick) {
+          tick.classList.toggle("seen", !!cards[id].seen);
+          tick.textContent = cards[id].seen ? "✓✓" : "✓";
+          tick.title = cards[id].seen ? "Seen" : "Sent";
+        }
+      });
     }
     var busy = false;
     function poll() {
@@ -61,9 +93,18 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           busy = false;
-          if (!data || !data.messages || !data.messages.length) return;
-          data.messages.forEach(append);
-          scroll();
+          if (!data) return;
+          applyCards(data.cards);
+          if (data.messages && data.messages.length) {
+            data.messages.forEach(append);
+            scroll();
+          }
+          if (typingRow) {
+            var names = data.typing || [];
+            typingRow.hidden = !names.length;
+            typingRow.textContent = names.length
+              ? names.join(", ") + (names.length === 1 ? " is typing…" : " are typing…") : "";
+          }
         })
         .catch(function () { busy = false; });
     }
@@ -288,5 +329,143 @@
         speaker.addEventListener("change", function () { setSink(speaker.value); });
       }
     });
+  })();
+
+  // Message actions: react, reply, edit, unsend and pin.
+  (function () {
+    var chat = document.querySelector("[data-thread][data-poll]");
+    if (!chat) return;
+    var tid = chat.getAttribute("data-tid");
+    if (!tid) return;
+    var csrf = csrfToken();
+    var replyInput = chat.querySelector('input[name="reply_to"]');
+    var replyBar = chat.querySelector(".replybar");
+    var area = chat.querySelector("textarea[name=body]");
+    function send(path, params) {
+      var body = new URLSearchParams();
+      body.set("csrf_token", csrf);
+      Object.keys(params).forEach(function (key) { body.set(key, params[key]); });
+      return fetch("/chat/" + tid + "/" + path, {
+        method: "POST", credentials: "same-origin",
+        headers: { "X-CSRFToken": csrf, "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString()
+      });
+    }
+    chat.addEventListener("click", function (event) {
+      var btn = event.target.closest("button");
+      if (!btn) return;
+      var node = btn.closest("[data-msg-id]");
+      if (btn.hasAttribute("data-react") && node) {
+        var msgId = node.getAttribute("data-msg-id");
+        send("react", { message_id: msgId, reaction: btn.getAttribute("data-react") })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (!data) return;
+            var list = Object.keys(data.counts).map(function (k) { return { reaction: k, count: data.counts[k] }; });
+            paintReactions(node, list, data.mine);
+          }).catch(function () {});
+      } else if (btn.hasAttribute("data-reply")) {
+        if (replyInput) replyInput.value = btn.getAttribute("data-reply");
+        if (replyBar) {
+          replyBar.querySelector("span").textContent = "Replying to " + btn.getAttribute("data-reply-name");
+          replyBar.hidden = false;
+        }
+        if (area) area.focus();
+      } else if (btn.hasAttribute("data-reply-clear")) {
+        if (replyInput) replyInput.value = "";
+        if (replyBar) replyBar.hidden = true;
+      } else if (btn.hasAttribute("data-edit")) {
+        var id = btn.getAttribute("data-edit");
+        var paragraph = node ? node.querySelector("p") : null;
+        var current = paragraph ? paragraph.textContent : "";
+        var updated = window.prompt("Edit your message", current);
+        if (updated && updated.trim() && updated.trim() !== current) {
+          send("edit", { message_id: id, body: updated.trim() })
+            .then(function (r) { if (r.ok) location.reload(); }).catch(function () {});
+        }
+      } else if (btn.hasAttribute("data-unsend")) {
+        if (!window.confirm("Remove this message for everyone?")) return;
+        send("unsend", { message_id: btn.getAttribute("data-unsend") })
+          .then(function (r) { if (r.ok) location.reload(); }).catch(function () {});
+      } else if (btn.hasAttribute("data-pin")) {
+        send("pin", { message_id: btn.getAttribute("data-pin") })
+          .then(function (r) { if (r.ok) location.reload(); }).catch(function () {});
+      }
+    });
+  })();
+
+  // Typing beacon: tells the server you are writing, if your settings allow it.
+  (function () {
+    var chat = document.querySelector("[data-thread][data-poll]");
+    if (!chat) return;
+    var endpoint = chat.getAttribute("data-typing");
+    var tid = chat.getAttribute("data-tid");
+    var area = chat.querySelector("textarea[name=body]");
+    if (!endpoint || !tid || !area) return;
+    var csrf = csrfToken();
+    var lastSent = 0;
+    area.addEventListener("input", function () {
+      var now = Date.now();
+      if (now - lastSent < 2500) return;
+      lastSent = now;
+      var body = new URLSearchParams();
+      body.set("thread_id", tid);
+      body.set("csrf_token", csrf);
+      fetch(endpoint, {
+        method: "POST", credentials: "same-origin",
+        headers: { "X-CSRFToken": csrf, "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString()
+      }).catch(function () {});
+    });
+  })();
+
+  // In-chat search: show matching messages under the chat header.
+  (function () {
+    var form = document.querySelector(".chatsearch");
+    var box = document.querySelector(".searchresults");
+    if (!form || !box) return;
+    var input = form.querySelector("input");
+    var timer;
+    input.addEventListener("input", function () {
+      clearTimeout(timer);
+      var query = input.value.trim();
+      if (query.length < 2) { box.hidden = true; box.innerHTML = ""; return; }
+      timer = setTimeout(function () {
+        fetch(form.getAttribute("data-search") + "?q=" + encodeURIComponent(query),
+              { credentials: "same-origin", headers: { Accept: "application/json" } })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            var results = (data && data.results) || [];
+            box.innerHTML = "";
+            if (!results.length) {
+              var none = document.createElement("p");
+              none.textContent = "No matches in this chat.";
+              box.appendChild(none);
+            }
+            results.forEach(function (m) {
+              var row = document.createElement("div");
+              var who = document.createElement("strong");
+              who.textContent = m.sender_name + " · " + (m.created || "").slice(0, 10);
+              var text = document.createElement("span");
+              text.textContent = m.body;
+              row.appendChild(who); row.appendChild(text);
+              box.appendChild(row);
+            });
+            box.hidden = false;
+          }).catch(function () {});
+      }, 250);
+    });
+  })();
+
+  // Presence heartbeat: keeps you "online" while any portal page is open.
+  (function () {
+    if (!document.querySelector(".studwrap, .familywrap, .adminbody")) return;
+    function beat() {
+      if (document.hidden) return;
+      fetch("/social/status", { credentials: "same-origin", headers: { Accept: "application/json" } })
+        .catch(function () {});
+    }
+    setTimeout(beat, 1200);
+    setInterval(beat, 60000);
   })();
 })();

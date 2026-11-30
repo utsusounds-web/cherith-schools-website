@@ -1,22 +1,26 @@
 {% extends "student/layout.html" %}
+{% from "comm/_message.html" import render_message %}
 {% block title %}{{ title }} · {{ site.name }}{% endblock %}
 {% block student %}
 <div class="chathead">
   <a class="backlink" href="{{ url_for('student_chat') }}">← Chats</a>
   <div class="chat-title"><span class="avatar big">{{ title[:1]|upper }}</span><div><h1>{{ title }}</h1>
     <p class="meta">{% if thread.kind == 'general' %}School common room · every approved pupil{% else %}Private chat · only you two can read it{% endif %}</p></div></div>
-</div>
-<section class="card chat" data-thread="{{ thread.id }}" data-poll="{{ url_for('student_thread_poll', tid=thread.id) }}" data-me="account:{{ acc.id }}">
-  <div class="chatlog" id="chatlog">
-    {% for m in msgs %}
-    <div class="chatmsg {{ 'me' if m.sender_kind == 'account' and m.sender_id == acc.id }}" data-msg-id="{{ m.id }}">
-      <span class="avatar">{{ m.sender_name[:1]|upper }}</span>
-      <div class="bubble"><span class="who">{{ m.sender_name }}<time>{{ m.created|comm_dt }}</time></span>
-        {% if m.body %}<p>{{ m.body }}</p>{% endif %}</div>
-    </div>
-    {% else %}<p class="empty">No messages yet. Say hello.</p>{% endfor %}
+  <div class="chat-tools">
+    <form class="chatsearch" data-search="{{ url_for('chat_search', tid=thread.id) }}" role="search">{{ csrf_field() }}<input type="search" name="q" placeholder="Search this chat" aria-label="Search this chat"></form>
+    <form method="post" action="{{ url_for('chat_mute', tid=thread.id) }}">{{ csrf_field() }}<input type="hidden" name="on" value="{{ '0' if thread.muted else '1' }}"><button class="link">{{ 'Unmute' if thread.muted else 'Mute' }}</button></form>
   </div>
+  <div class="searchresults" hidden></div>
+</div>
+<section class="card chat" data-thread="{{ thread.id }}" data-tid="{{ thread.id }}" data-poll="{{ url_for('student_thread_poll', tid=thread.id) }}" data-me="account:{{ acc.id }}" data-typing="{{ url_for('social_typing') }}">
+  {% if pinned %}<div class="pinned-banner"><strong>Pinned</strong><span>{{ pinned.sender_name }}: {{ pinned.body[:140] }}</span></div>{% endif %}
+  <div class="chatlog" id="chatlog">
+    {% for m in msgs %}{{ render_message(m, kind, mid, can_pin) }}{% else %}<p class="empty">No messages yet. Say hello.</p>{% endfor %}
+  </div>
+  <div class="typingrow" data-typingrow hidden></div>
   <form method="post" class="composer">{{ csrf_field() }}
+    <input type="hidden" name="reply_to" value="">
+    <div class="replybar" hidden><span></span><button type="button" data-reply-clear aria-label="Cancel reply">×</button></div>
     <label class="sr-only" for="msgbody">Message</label>
     <textarea id="msgbody" name="body" rows="2" maxlength="4000" placeholder="Write a message…"></textarea>
     <div class="composerbar"><button class="btn inline">Send</button></div>
