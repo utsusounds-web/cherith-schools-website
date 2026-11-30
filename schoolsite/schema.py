@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS branches(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT
   sort INTEGER DEFAULT 0, is_main INTEGER NOT NULL DEFAULT 0, published INTEGER NOT NULL DEFAULT 1,
   created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS classes(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, sort INTEGER DEFAULT 0,
-  branch_id INTEGER REFERENCES branches(id) ON DELETE SET NULL);
+  branch_id INTEGER REFERENCES branches(id) ON DELETE SET NULL,
+  form_teacher_id INTEGER REFERENCES admins(id) ON DELETE SET NULL);
 CREATE TABLE IF NOT EXISTS subjects(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, code TEXT, sort INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS students(id INTEGER PRIMARY KEY, admission_no TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
   gender TEXT, date_of_birth TEXT, class_id INTEGER NOT NULL REFERENCES classes(id),
@@ -103,6 +104,7 @@ CREATE TABLE IF NOT EXISTS comm_accounts(id INTEGER PRIMARY KEY,
   username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'parent',
   student_id INTEGER REFERENCES students(id) ON DELETE CASCADE, display_name TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1, must_change INTEGER NOT NULL DEFAULT 0,
+  login_name TEXT, approved INTEGER NOT NULL DEFAULT 0,
   created TEXT DEFAULT CURRENT_TIMESTAMP, last_login TEXT);
 CREATE TABLE IF NOT EXISTS comm_folders(id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'album',
   class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL, created_by TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -150,6 +152,7 @@ CREATE INDEX IF NOT EXISTS comm_attendance_session ON comm_attendance(session_id
 CREATE INDEX IF NOT EXISTS comm_calls_callee ON comm_calls(callee_kind, callee_id, status);
 CREATE INDEX IF NOT EXISTS comm_media_library ON comm_media(archived, visibility, class_id, created);
 CREATE INDEX IF NOT EXISTS comm_accounts_student ON comm_accounts(student_id, role);
+CREATE INDEX IF NOT EXISTS comm_accounts_login ON comm_accounts(login_name);
 
 -- SS3 magazine (schema v7) ---------------------------------------------------
 CREATE TABLE IF NOT EXISTS magazines(id INTEGER PRIMARY KEY, year INTEGER UNIQUE NOT NULL,

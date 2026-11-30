@@ -140,6 +140,26 @@ def init(schema):
                         if name not in present:
                             c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
                 c.execute("PRAGMA user_version=9")
+        if version < 10:
+            with c:
+                for table, columns in {
+                    "classes": {"form_teacher_id": "INTEGER REFERENCES admins(id) ON DELETE SET NULL"},
+                    "comm_accounts": {"login_name": "TEXT", "approved": "INTEGER NOT NULL DEFAULT 0"},
+                }.items():
+                    present = {row[1] for row in c.execute(f"PRAGMA table_info({table})")}
+                    for name, definition in columns.items():
+                        if name not in present:
+                            c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+                c.execute("CREATE INDEX IF NOT EXISTS comm_accounts_login ON comm_accounts(login_name)")
+                c.execute("UPDATE comm_accounts SET approved=1 WHERE role='student'")
+                c.execute("""UPDATE comm_accounts SET login_name=lower(trim((
+                                  SELECT name FROM students WHERE students.id=comm_accounts.student_id)))
+                             WHERE role='student' AND (login_name IS NULL OR login_name='')""")
+                c.execute("""INSERT INTO comm_threads(kind,title,created_by_kind,created_by_id,last_at)
+                             SELECT 'general','School common room','staff',0,?
+                             WHERE NOT EXISTS (SELECT 1 FROM comm_threads WHERE kind='general')""",
+                          (datetime.datetime.now().isoformat(" ", "seconds"),))
+                c.execute("PRAGMA user_version=10")
         c.commit()
     finally:
         c.close()

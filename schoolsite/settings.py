@@ -167,6 +167,7 @@ DEFS = [
     d("comm_access_note", "comm", "Communication rules shown to families", "textarea",
       "Messages and calls are for school work and school communication. Staff reply during school hours. Emergency or safeguarding concerns should be phoned to the school office."),
     d("comm_portal_label", "comm", "Family portal name", default="Family portal", maxlength=40),
+    d("student_portal_label", "comm", "Student portal name", default="Student portal", maxlength=40),
 ]
 BY_KEY = {x["name"]: x for x in DEFS}
 
