@@ -218,3 +218,36 @@ class StudentPortalCase(unittest.TestCase):
         browser = self.pupil("Ngozi Eze")
         page = browser.get("/student/profile").data.decode()
         self.assertIn("Choose a new password", page)
+
+    def add_media(self, title, visibility, class_id, filename="files/notes.txt"):
+        self.execute("""INSERT INTO comm_media(title,filename,mime,size,kind,visibility,class_id,
+                        uploaded_by_kind,uploaded_by_id,created)
+                        VALUES(?,?,?,?,?,?,?,'staff',1,?)""",
+                     (title, filename, "text/plain", 5, "document", visibility, class_id,
+                      "2026-01-01 08:00:00"))
+        return self.scalar("SELECT id FROM comm_media WHERE title=?", (title,))
+
+    def test_resources_show_class_and_family_files_only(self):
+        self.make_student(self.class_a, "A-100", "Ngozi Eze")
+        self.signup("Ngozi Eze", self.class_a)
+        self.approve(self.account_id("Ngozi Eze"))
+        own = self.add_media("SS1 notes", "class", self.class_a)
+        self.add_media("School calendar", "family", None)
+        foreign = self.add_media("SS2 notes", "class", self.class_b)
+        files = Path(self.data) / "media" / "files"
+        files.mkdir(parents=True, exist_ok=True)
+        (files / "notes.txt").write_text("hello")
+        browser = self.pupil("Ngozi Eze")
+        page = browser.get("/student/resources").data.decode()
+        self.assertIn("SS1 notes", page)
+        self.assertIn("School calendar", page)
+        self.assertNotIn("SS2 notes", page)
+        self.assertEqual(browser.get(f"/student/media/{own}").data, b"hello")
+        self.assertEqual(browser.get(f"/student/media/{foreign}").status_code, 404)
+
+    def test_pending_pupil_cannot_download_resources(self):
+        self.make_student(self.class_a, "A-100", "Ngozi Eze")
+        browser, _ = self.signup("Ngozi Eze", self.class_a)
+        media = self.add_media("SS1 notes", "class", self.class_a)
+        page = browser.get(f"/student/media/{media}").data.decode()
+        self.assertIn("not approved", page)

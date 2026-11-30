@@ -1,0 +1,17 @@
+{% extends "student/layout.html" %}
+{% block title %}Resources · {{ site.name }}{% endblock %}
+{% block student %}
+<div class="studpagehead"><h1>Resources</h1><p class="meta">{{ acc.class_name }} · shared by your teachers</p></div>
+{% if media %}
+<div class="resgrid">
+  {% for m in media %}
+  <a class="rescard" href="{{ url_for('student_media_file', mid=m.id) }}" target="_blank" rel="noopener">
+    <span class="fileicon">{{ {'photo':'▧','video':'▶','audio':'♪','document':'▤'}.get(m.kind, '▤') }}</span>
+    <span><strong>{{ m.title }}</strong><small>{{ m.kind|capitalize }}{% if m.class_name %} · {{ m.class_name }}{% endif %} · {{ m.created|comm_dt }}</small>
+      <small>{{ m.description or 'Open or download' }}</small></span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}<p class="empty">No resources have been shared with your class yet.</p>{% endif %}
+<p class="meta">Class resources open for pupils in your class. Whole-school files open for every family and pupil.</p>
+{% endblock %}

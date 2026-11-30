@@ -2,6 +2,7 @@
 import datetime
 import re
 import time
+from pathlib import Path
 
 from flask import (abort, flash, jsonify, redirect, render_template, request, send_file,
                    session, url_for)
@@ -294,6 +295,29 @@ def register(app):
     @app.route("/student/profile")
     def student_profile():
         return portal_page("student/profile.html")
+
+    @app.route("/student/resources")
+    def student_resources():
+        acc = student_portal()
+        if not approved(acc):
+            return redirect(url_for("student_home"))
+        return portal_page("student/resources.html", media=comm.visible_media("account", acc["id"], limit=80))
+
+    @app.route("/student/media/<int:mid>")
+    def student_media_file(mid):
+        acc = student_portal()
+        if not approved(acc):
+            flash("Your form teacher has not approved your account yet, so that page is locked.", "error")
+            return redirect(url_for("student_home"))
+        row = db.one("SELECT * FROM comm_media WHERE id=?", (mid,))
+        if not comm.media_visible(row, "account", acc["id"]):
+            abort(404)
+        target = comm_media.path(row["filename"])
+        if not target:
+            abort(404)
+        return send_file(target, mimetype=row["mime"] or None,
+                         as_attachment=request.args.get("download") == "1",
+                         download_name=row["title"] + Path(row["filename"]).suffix)
 
     @app.route("/admin/records/signups")
     @security.admin_required
