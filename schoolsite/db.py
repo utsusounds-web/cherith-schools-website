@@ -160,6 +160,21 @@ def init(schema):
                              WHERE NOT EXISTS (SELECT 1 FROM comm_threads WHERE kind='general')""",
                           (datetime.datetime.now().isoformat(" ", "seconds"),))
                 c.execute("PRAGMA user_version=10")
+        if version < 11:
+            with c:
+                for table, columns in {
+                    "comm_accounts": {"prefs": "TEXT", "last_seen": "TEXT", "bio": "TEXT", "status": "TEXT"},
+                    "admins": {"prefs": "TEXT"},
+                    "comm_members": {"muted": "INTEGER NOT NULL DEFAULT 0"},
+                    "comm_threads": {"pinned_msg": "INTEGER"},
+                    "comm_messages": {"edited": "TEXT",
+                                      "reply_to": "INTEGER REFERENCES comm_messages(id) ON DELETE SET NULL"},
+                }.items():
+                    present = {row[1] for row in c.execute(f"PRAGMA table_info({table})")}
+                    for name, definition in columns.items():
+                        if name not in present:
+                            c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+                c.execute("PRAGMA user_version=11")
         c.commit()
     finally:
         c.close()

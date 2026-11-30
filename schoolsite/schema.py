@@ -1,7 +1,7 @@
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP,
-  totp_secret TEXT, totp_enabled INTEGER NOT NULL DEFAULT 0, totp_last_counter INTEGER NOT NULL DEFAULT 0, recovery_hashes TEXT);
+  totp_secret TEXT, totp_enabled INTEGER NOT NULL DEFAULT 0, totp_last_counter INTEGER NOT NULL DEFAULT 0, recovery_hashes TEXT, prefs TEXT);
 CREATE TABLE IF NOT EXISTS menu_items(id INTEGER PRIMARY KEY, label TEXT NOT NULL, url TEXT NOT NULL, sort INTEGER DEFAULT 0, visible INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS pages(id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, body TEXT, published INTEGER DEFAULT 1, builtin INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS news(id INTEGER PRIMARY KEY, title TEXT NOT NULL, summary TEXT, body TEXT, image TEXT, is_event INTEGER DEFAULT 0,
@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS comm_accounts(id INTEGER PRIMARY KEY,
   student_id INTEGER REFERENCES students(id) ON DELETE CASCADE, display_name TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1, must_change INTEGER NOT NULL DEFAULT 0,
   login_name TEXT, approved INTEGER NOT NULL DEFAULT 0,
+  prefs TEXT, last_seen TEXT, bio TEXT, status TEXT,
   created TEXT DEFAULT CURRENT_TIMESTAMP, last_login TEXT);
 CREATE TABLE IF NOT EXISTS comm_folders(id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'album',
   class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL, created_by TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -117,13 +118,15 @@ CREATE TABLE IF NOT EXISTS comm_media(id INTEGER PRIMARY KEY, title TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS comm_threads(id INTEGER PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'direct',
   title TEXT, class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
   created_by_kind TEXT NOT NULL DEFAULT 'staff', created_by_id INTEGER, created TEXT DEFAULT CURRENT_TIMESTAMP,
-  last_at TEXT DEFAULT CURRENT_TIMESTAMP, archived INTEGER NOT NULL DEFAULT 0);
+  last_at TEXT DEFAULT CURRENT_TIMESTAMP, archived INTEGER NOT NULL DEFAULT 0, pinned_msg INTEGER);
 CREATE TABLE IF NOT EXISTS comm_members(thread_id INTEGER NOT NULL REFERENCES comm_threads(id) ON DELETE CASCADE,
   member_kind TEXT NOT NULL, member_id INTEGER NOT NULL, can_post INTEGER NOT NULL DEFAULT 1,
+  muted INTEGER NOT NULL DEFAULT 0,
   added TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(thread_id, member_kind, member_id));
 CREATE TABLE IF NOT EXISTS comm_messages(id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL REFERENCES comm_threads(id) ON DELETE CASCADE,
   sender_kind TEXT NOT NULL, sender_id INTEGER NOT NULL, sender_name TEXT NOT NULL,
   body TEXT NOT NULL DEFAULT '', media_id INTEGER REFERENCES comm_media(id) ON DELETE SET NULL,
+  reply_to INTEGER REFERENCES comm_messages(id) ON DELETE SET NULL, edited TEXT,
   created TEXT DEFAULT CURRENT_TIMESTAMP, deleted INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS comm_reads(thread_id INTEGER NOT NULL REFERENCES comm_threads(id) ON DELETE CASCADE,
   member_kind TEXT NOT NULL, member_id INTEGER NOT NULL, last_id INTEGER NOT NULL DEFAULT 0,
@@ -153,6 +156,51 @@ CREATE INDEX IF NOT EXISTS comm_calls_callee ON comm_calls(callee_kind, callee_i
 CREATE INDEX IF NOT EXISTS comm_media_library ON comm_media(archived, visibility, class_id, created);
 CREATE INDEX IF NOT EXISTS comm_accounts_student ON comm_accounts(student_id, role);
 -- comm_accounts_login is created by the v10 upgrade, after login_name is added to older databases.
+
+-- School social hub (schema v11) ---------------------------------------------
+CREATE TABLE IF NOT EXISTS social_groups(id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+  description TEXT, cover TEXT NOT NULL DEFAULT '', join_mode TEXT NOT NULL DEFAULT 'open',
+  created_by_kind TEXT NOT NULL, created_by_id INTEGER NOT NULL, closed INTEGER NOT NULL DEFAULT 0,
+  created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS social_group_members(group_id INTEGER NOT NULL REFERENCES social_groups(id) ON DELETE CASCADE,
+  member_kind TEXT NOT NULL, member_id INTEGER NOT NULL, role TEXT NOT NULL DEFAULT 'member',
+  joined TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(group_id, member_kind, member_id));
+CREATE TABLE IF NOT EXISTS social_posts(id INTEGER PRIMARY KEY, author_kind TEXT NOT NULL, author_id INTEGER NOT NULL,
+  body TEXT NOT NULL DEFAULT '', group_id INTEGER REFERENCES social_groups(id) ON DELETE CASCADE,
+  audience TEXT NOT NULL DEFAULT 'school', media_id INTEGER REFERENCES comm_media(id) ON DELETE SET NULL,
+  shared_post INTEGER REFERENCES social_posts(id) ON DELETE SET NULL,
+  pinned INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS social_posts_feed ON social_posts(hidden, group_id, created);
+CREATE TABLE IF NOT EXISTS social_post_reactions(post_id INTEGER NOT NULL REFERENCES social_posts(id) ON DELETE CASCADE,
+  member_kind TEXT NOT NULL, member_id INTEGER NOT NULL, reaction TEXT NOT NULL,
+  created TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(post_id, member_kind, member_id));
+CREATE TABLE IF NOT EXISTS social_comments(id INTEGER PRIMARY KEY,
+  post_id INTEGER NOT NULL REFERENCES social_posts(id) ON DELETE CASCADE,
+  author_kind TEXT NOT NULL, author_id INTEGER NOT NULL, body TEXT NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS social_comments_post ON social_comments(post_id, id);
+CREATE TABLE IF NOT EXISTS social_notifications(id INTEGER PRIMARY KEY,
+  member_kind TEXT NOT NULL, member_id INTEGER NOT NULL, kind TEXT NOT NULL,
+  text TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0,
+  created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS social_notifications_member ON social_notifications(member_kind, member_id, seen, id);
+CREATE TABLE IF NOT EXISTS social_reports(id INTEGER PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'post',
+  target_id INTEGER NOT NULL, reporter_kind TEXT NOT NULL, reporter_id INTEGER NOT NULL,
+  reason TEXT NOT NULL DEFAULT '', handled INTEGER NOT NULL DEFAULT 0, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS social_stories(id INTEGER PRIMARY KEY, author_kind TEXT NOT NULL, author_id INTEGER NOT NULL,
+  media_id INTEGER NOT NULL REFERENCES comm_media(id) ON DELETE CASCADE, caption TEXT NOT NULL DEFAULT '',
+  created TEXT DEFAULT CURRENT_TIMESTAMP, expires TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS social_stories_expiry ON social_stories(expires);
+CREATE TABLE IF NOT EXISTS comm_reactions(id INTEGER PRIMARY KEY,
+  message_id INTEGER NOT NULL REFERENCES comm_messages(id) ON DELETE CASCADE,
+  member_kind TEXT NOT NULL, member_id INTEGER NOT NULL, reaction TEXT NOT NULL,
+  created TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(message_id, member_kind, member_id));
+CREATE INDEX IF NOT EXISTS comm_reactions_msg ON comm_reactions(message_id);
+CREATE TABLE IF NOT EXISTS comm_mentions(id INTEGER PRIMARY KEY,
+  message_id INTEGER NOT NULL REFERENCES comm_messages(id) ON DELETE CASCADE,
+  member_kind TEXT NOT NULL, member_id INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0,
+  created TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(message_id, member_kind, member_id));
+CREATE INDEX IF NOT EXISTS comm_mentions_member ON comm_mentions(member_kind, member_id, seen);
 
 -- SS3 magazine (schema v7) ---------------------------------------------------
 CREATE TABLE IF NOT EXISTS magazines(id INTEGER PRIMARY KEY, year INTEGER UNIQUE NOT NULL,

@@ -9,6 +9,15 @@ from tests.test_site import Browser
 
 RECOVERY = re.compile(r"<li>([a-z2-9]{5}-[a-z2-9]{5})</li>")
 
+V11_TABLES = ("social_groups", "social_group_members", "social_posts", "social_post_reactions",
+              "social_comments", "social_notifications", "social_reports", "social_stories",
+              "comm_reactions", "comm_mentions")
+
+
+def drop_column(c, table, column):
+    if column in {r[1] for r in c.execute(f"PRAGMA table_info({table})")}:
+        c.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+
 
 class SecurityTests(unittest.TestCase):
     def setUp(self):
@@ -174,7 +183,7 @@ class SecurityTests(unittest.TestCase):
         c.close()
         upgraded = create_app(self.temp.name)
         with upgraded.app_context():
-            self.assertEqual(db.one("PRAGMA user_version")[0], 10)
+            self.assertEqual(db.one("PRAGMA user_version")[0], 11)
             columns = {r[1] for r in db.query("PRAGMA table_info(comm_accounts)")}
             self.assertIn("login_name", columns)
             self.assertIn("approved", columns)
@@ -184,13 +193,46 @@ class SecurityTests(unittest.TestCase):
             self.assertEqual(row[0], "ada obi")
             self.assertEqual(row[1], 1)
 
+    def test_v10_database_upgrades_to_v11(self):
+        c = sqlite3.connect(self.app.config["DB_PATH"])
+        with c:
+            for table in reversed(V11_TABLES):
+                c.execute(f"DROP TABLE IF EXISTS {table}")
+            for table, columns in {
+                "comm_accounts": ("prefs", "last_seen", "bio", "status"),
+                "admins": ("prefs",),
+                "comm_members": ("muted",),
+                "comm_threads": ("pinned_msg",),
+                "comm_messages": ("edited", "reply_to"),
+            }.items():
+                for column in columns:
+                    drop_column(c, table, column)
+            c.execute("PRAGMA user_version=10")
+        c.close()
+        upgraded = create_app(self.temp.name)
+        with upgraded.app_context():
+            self.assertEqual(db.one("PRAGMA user_version")[0], 11)
+            tables = {r["name"] for r in db.query("SELECT name FROM sqlite_master WHERE type='table'")}
+            for name in V11_TABLES:
+                self.assertIn(name, tables)
+            for table, columns in {
+                "comm_accounts": ("prefs", "last_seen", "bio", "status"),
+                "admins": ("prefs",),
+                "comm_members": ("muted",),
+                "comm_threads": ("pinned_msg",),
+                "comm_messages": ("edited", "reply_to"),
+            }.items():
+                present = {r[1] for r in db.query(f"PRAGMA table_info({table})")}
+                for column in columns:
+                    self.assertIn(column, present, f"{table}.{column}")
+
     def test_database_upgrades_in_place_to_version_four(self):
-        self.assertEqual(self.scalar("PRAGMA user_version"), 10)
+        self.assertEqual(self.scalar("PRAGMA user_version"), 11)
         with self.app.app_context():
             db.execute("UPDATE admins SET totp_enabled=1, totp_secret='ABC'")
         upgraded = create_app(self.temp.name)
         with upgraded.app_context():
-            self.assertEqual(db.one("PRAGMA user_version")[0], 10)
+            self.assertEqual(db.one("PRAGMA user_version")[0], 11)
             self.assertEqual(db.one("SELECT totp_enabled FROM admins")[0], 1)
             self.assertEqual(db.one("SELECT totp_secret FROM admins")[0], "ABC")
 
