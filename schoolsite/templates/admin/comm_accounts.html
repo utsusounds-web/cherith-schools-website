@@ -2,7 +2,7 @@
 {% block title %}Family portal accounts · {{ site.name }}{% endblock %}
 {% block admin %}
 <h1>Family portal accounts</h1>
-<p class="lead">Parent and pupil accounts for messages, meetings, virtual classes and approved media. Temporary passwords are shown once, then stored only as a hash.</p>
+<p class="lead">Parent and pupil accounts for messages, meetings, virtual classes and approved media. Temporary passwords are shown once, then stored only as a hash. Each pupil can have one parent account and one pupil account; parents sign in with the username shown below.</p>
 {% if can('owner') %}
 <p class="meta">Parents can also <a href="{{ url_for('family_join') }}" target="_blank" rel="noopener">request their own family account</a> when
   <em>Let parents create their own family account</em> is on. Approve or block those requests under
@@ -50,10 +50,14 @@
     {% for a in rows %}<tr>
       <td><code>{{ a.username }}</code></td>
       <td>{{ a.display_name }}</td>
-      <td>{{ a.role|capitalize }}</td>
+      <td>{{ a.role|capitalize }}{% if a.same_role > 1 %} <span class="pill ended" title="Another {{ a.role }} account exists for this pupil.">Duplicate</span>{% endif %}</td>
       <td>{{ a.child }}{% if a.admission_no %} <span class="meta">({{ a.admission_no }})</span>{% endif %}</td>
       <td>{{ a.class_name }}</td>
-      <td><span class="pill {{ 'live' if a.active else 'ended' }}">{{ 'Active' if a.active else 'Off' }}</span></td>
+      <td>
+        {% if not a.active and a.role == 'parent' and not a.approved %}<span class="pill waiting">Waiting</span>
+        {% elif a.active %}<span class="pill live">Active</span>
+        {% else %}<span class="pill ended">Off</span>{% endif %}
+      </td>
       <td>{{ a.last_login|comm_dt if a.last_login else 'Never' }}</td>
       <td class="actions">
         <form method="post" action="{{ url_for('comm_account_reset', aid=a.id) }}" data-confirm="Reset this password? The family will need the new temporary password.">{{ csrf_field() }}<button class="link">Reset password</button></form>
@@ -64,5 +68,6 @@
   {% else %}<p class="empty">No family accounts yet. Create one above, or import pupils and create accounts for everyone.</p>{% endif %}
 </section>
 
-<p class="meta">Accounts follow the pupil record. If a pupil is removed, the portal account stops working. Message history is kept for the school’s records.</p>
+<p class="meta">Accounts follow the pupil record. If a pupil is removed, the portal account stops working. Message history is kept for the school’s records.
+  If two rows show the same account type for one pupil, keep the account the family uses and switch the other off; then reset the password on the one you keep.</p>
 {% endblock %}

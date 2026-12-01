@@ -90,6 +90,21 @@
   </ol>
   <p class="stepscta"><a class="btn accent" href="{{ url_for('admissions') }}">Begin Admission</a></p>
 </div></section>
+<section class="section chatband"><div class="wrap">
+  <div class="chatinvite">
+    <div class="chatcopy">
+      <span class="eyebrow">Family &amp; pupil chat</span>
+      <h2>Visit the {{ s.comm_chat_name }} chat</h2>
+      <p>Parents, teachers, pupils and alumni keep in touch on {{ s.comm_chat_name }} — class messages, quick questions
+        and school updates, all in one place.</p>
+    </div>
+    <div class="chatactions">
+      <a class="btn accent" href="{{ url_for('family_login') }}">Visit {{ s.comm_chat_name }}</a>
+      <a class="btn ghost" href="{{ url_for('student_login') }}">{{ s.student_portal_label or 'Pupil portal' }}</a>
+      <span class="meta">Sign in with the username the school gave you.</span>
+    </div>
+  </div>
+</div></section>
 {% if banners %}
 <section class="section schoollife" data-schoollife aria-label="School life">
   <div class="wrap">

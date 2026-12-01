@@ -63,6 +63,17 @@ class PremiumCase(unittest.TestCase):
         self.admin.post("/admin/menu/new", {"label": "Our blog", "url": "https://blog.example.com", "sort": "99", "visible": "1"})
         self.assertIn("Our blog", self.home())          # the menu is still the admin's own list
 
+    def test_home_invites_families_into_the_chat(self):
+        band = self.home().split('class="chatinvite"', 1)[-1]
+        self.assertIn("Visit Brooke", band)
+        self.assertIn('href="/family/login"', band)
+        self.assertIn('href="/student/login"', band)
+        c = sqlite3.connect(Path(self.dir, "site.db"))
+        c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('comm_chat_name',?)", ("Village Talk",))
+        c.commit()
+        c.close()
+        self.assertIn("Visit Village Talk", self.home())
+
     # ---------- hero banner ----------
     def test_a_flag_banner_becomes_the_photo_hero(self):
         self.admin.upload("/admin/banners/new", {

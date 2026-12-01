@@ -9,13 +9,13 @@
     <p class="lead">Messages, meetings, virtual classes and school media for your family.</p>
     {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
     <form method="post">{{ csrf_field() }}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-      <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required value="{{ username }}" autofocus></div>
+      <div class="field"><label for="username">Username or your child’s admission number</label><input id="username" name="username" autocomplete="username" required value="{{ username }}" placeholder="e.g. p.a-100 or A-100" autofocus></div>
       <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
       <button class="btn">Sign in</button>
     </form>
     {% if join_open %}<p class="meta">New here? <a href="{{ url_for('family_join') }}">Create a family account</a>.</p>{% endif %}
-    <p class="meta">Your username and temporary password are given to you by the school office. If you have lost them, contact the office.
-      {% if not join_open %}Accounts are created by the school office, never by the public.{% endif %}</p>
+    <p class="meta">Your username and temporary password come from the school office. You can type the username, or your child’s admission number.</p>
+    <p class="meta">Waiting for approval, or forgotten your password? <a href="{{ url_for('contact') }}">Contact the school office</a> and we will sort it out.</p>
     <p class="meta">Just visiting the school? <a href="{{ url_for('contact') }}">Contact the school</a> — no account needed.</p>
     <p class="meta">Checking exam results? <a href="{{ url_for('results_check') }}">Use the results page</a> instead.</p>
     <p class="meta"><a href="{{ url_for('home') }}">← Back to the school website</a></p>

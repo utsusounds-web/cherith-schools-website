@@ -151,8 +151,11 @@ Each area checks the signed-in role before it loads.
 - **Family portal** — owners create parent and student accounts under *Media settings → Family portal accounts*.
   Temporary passwords are shown once and must be changed at first sign-in. With *Let parents create their own
   family account* on (the default), a parent can request an account from `/family/join` using their child's admission
-  number and date of birth; the owner approves it under **Family accounts**. Parents of former pupils keep access once
-  the child is marked alumni. Visitors who are not part of the school use the public `/contact` page instead — no
+  number and date of birth; the owner approves it under **Family accounts**. Parents sign in with their username or simply
+  their child's admission number; waiting, switched-off and left-school accounts get a clear message instead of a generic
+  error. One parent and one pupil account are allowed per child, and the office screens flag any duplicate. The home
+  page shows a “Visit the chat” band with links to the family and pupil sign-ins; its name follows the chat setting. Parents of
+  former pupils keep access once the child is marked alumni. Visitors who are not part of the school use the public `/contact` page instead — no
   account is needed. The portal has Brooke, sessions, calls, media, history and the recording/privacy notice.
 - **Media settings** — provider, room rules, upload limits and types, history retention, the recording policy text and
   the family portal label. API keys are never stored in the database or rendered into a page.
@@ -308,7 +311,8 @@ main-campus address in the top bar, campuses on admission forms and the branch l
 the school feed with reactions, comments and shares, people search and profiles, pupil alerts, groups with linked
 group chats, moderation actions and staff presence, alumni marking, joining and approval, pupil-approved alumni chat
 requests, owner-gated photo posts and expiring stories, and parent self-signup with owner approval, parent-to-parent
-and parent-to-pupil Brooke chats, pupil acceptance, and the visitor contact page.
+and parent-to-pupil Brooke chats, pupil acceptance, the visitor contact page, and the duplicate-account guards with
+admission-number sign-in and clearer waiting or blocked messages.
 
 ## Security
 Passwords are hashed; all forms carry CSRF tokens; uploaded images are re-encoded and documents/videos limited by type and checked

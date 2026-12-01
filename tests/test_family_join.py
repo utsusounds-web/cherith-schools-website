@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from schoolsite import create_app, db, presence, security
+from schoolsite import comm, create_app, db, presence, security
 from tests.test_site import Browser
 
 
@@ -102,7 +102,7 @@ class FamilyJoinCase(unittest.TestCase):
         username = self.scalar("SELECT username FROM comm_accounts WHERE id=?", (account,))
         try_login = Browser(self.app, "/family/login")
         denied = try_login.post("/family/login", {"username": username, "password": "parentpass123"})
-        self.assertIn("do not match", denied.data.decode().lower())
+        self.assertIn("waiting for the school office", denied.data.decode().lower())
         admin_page = self.owner.get("/admin/family").data.decode()
         self.assertIn("Mrs Ada Obi", admin_page)
         self.owner.post(f"/admin/family/{account}/approve", {})
@@ -133,6 +133,78 @@ class FamilyJoinCase(unittest.TestCase):
         second = self.request_account(parent="Mr Ben Obi")
         self.assertIn("already exists", second.data.decode().lower())
         self.assertIsNone(self.account_id("Mr Ben Obi"))
+
+    def test_join_confirmation_gives_the_parent_their_username(self):
+        self.make_student(self.class_a, "A-100", "Ada Obi")
+        page = self.request_account().data.decode()
+        self.assertIn("p.a-100", page)
+        self.assertIn("keep this username", page.lower())
+
+    def test_the_office_cannot_create_a_second_account_for_the_same_pupil(self):
+        student = self.make_student(self.class_a, "A-100", "Ada Obi")
+        self.owner.post("/admin/comm/settings/accounts/create",
+                        {"student_id": str(student), "role": "parent"})
+        self.assertIsNotNone(self.account_id("Mrs Ada"))
+        page = self.owner.post("/admin/comm/settings/accounts/create",
+                               {"student_id": str(student), "role": "parent"}).data.decode()
+        self.assertIn("already has a parent account", page)
+        self.assertEqual(self.scalar(
+            "SELECT COUNT(*) FROM comm_accounts WHERE student_id=? AND role='parent'", (student,)), 1)
+
+    def test_parent_can_sign_in_with_the_childs_admission_number(self):
+        self.make_student(self.class_a, "A-100", "Ada Obi")
+        self.request_account()
+        account = self.account_id("Mrs Ada Obi")
+        self.owner.post(f"/admin/family/{account}/approve", {})
+        browser = Browser(self.app, "/family/login")
+        browser.post("/family/login", {"username": "a-100", "password": "parentpass123"})
+        self.assertIn("Ada Obi", browser.get("/family").data.decode())
+
+    def test_admission_number_sign_in_matches_the_right_duplicate(self):
+        student = self.make_student(self.class_a, "A-100", "Ada Obi")
+        self.request_account()
+        account = self.account_id("Mrs Ada Obi")
+        self.owner.post(f"/admin/family/{account}/approve", {})
+        self.execute("""INSERT INTO comm_accounts(username,password_hash,role,student_id,display_name,
+                        active,approved,must_change) VALUES(?,?,?,?,?,1,1,0)""",
+                     ("p.a-100-2", security.hash_pw("otherpass123"), "parent", student, "Mrs Ada Obi"))
+        browser = Browser(self.app, "/family/login")
+        browser.post("/family/login", {"username": "A-100", "password": "otherpass123"})
+        self.assertIn("Ada Obi", browser.get("/family").data.decode())
+
+    def test_blocked_parent_is_told_the_account_was_switched_off(self):
+        self.make_student(self.class_a, "A-100", "Ada Obi")
+        self.request_account()
+        account = self.account_id("Mrs Ada Obi")
+        self.owner.post(f"/admin/family/{account}/approve", {})
+        self.owner.post(f"/admin/family/{account}/reject", {})
+        username = self.scalar("SELECT username FROM comm_accounts WHERE id=?", (account,))
+        page = Browser(self.app, "/family/login").post(
+            "/family/login", {"username": username, "password": "parentpass123"}).data.decode()
+        self.assertIn("switched off", page)
+
+    def test_blocking_an_office_created_parent_keeps_the_account(self):
+        student = self.make_student(self.class_a, "A-100", "Ada Obi")
+        with self.app.test_request_context("/admin"):
+            credentials = comm.provision_account(
+                db.one("SELECT * FROM students WHERE id=?", (student,)), "parent")[0]
+        account = self.scalar("SELECT id FROM comm_accounts WHERE username=?", (credentials["username"],))
+        self.owner.post(f"/admin/family/{account}/reject", {})
+        self.assertIsNotNone(self.scalar("SELECT password_hash FROM comm_accounts WHERE id=?", (account,)))
+        page = Browser(self.app, "/family/login").post(
+            "/family/login", {"username": credentials["username"],
+                              "password": credentials["password"]}).data.decode()
+        self.assertIn("switched off", page)
+
+    def test_admin_accounts_page_flags_duplicate_accounts(self):
+        student = self.make_student(self.class_a, "A-100", "Ada Obi")
+        self.owner.post("/admin/comm/settings/accounts/create",
+                        {"student_id": str(student), "role": "parent"})
+        self.execute("""INSERT INTO comm_accounts(username,password_hash,role,student_id,display_name,
+                        active,approved,must_change) VALUES(?,?,?,?,?,1,0,1)""",
+                     ("p.a-100-2", security.hash_pw("otherpass123"), "parent", student, "Mrs Ada"))
+        page = self.owner.get("/admin/comm/settings/accounts").data.decode()
+        self.assertIn("Duplicate", page)
 
     def test_alumni_parent_can_sign_in_after_their_child_leaves(self):
         student = self.make_student(self.class_a, "OLD-1", "Chidi Obi")

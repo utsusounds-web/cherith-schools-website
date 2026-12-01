@@ -10,22 +10,33 @@ def register(app):
             abort(403)
         return me
 
+    def pending_count():
+        me = security.current_admin()
+        if not me or me["role"] != "owner":
+            return 0
+        return db.one("SELECT COUNT(*) FROM comm_accounts WHERE role='parent' AND active=0 AND approved=0")[0]
+
+    app.jinja_env.globals["family_pending"] = pending_count
+
     @app.route("/admin/family")
     @security.admin_required
     def admin_family():
         owner()
-        waiting = db.query("""SELECT ca.id, ca.display_name, ca.username, ca.created,
-                                     s.name AS child, s.admission_no, c.name AS class_name
+        duplicates = """(SELECT COUNT(*) FROM comm_accounts d
+                         WHERE d.student_id=ca.student_id AND d.role=ca.role) AS same_role"""
+        waiting = db.query(f"""SELECT ca.id, ca.display_name, ca.username, ca.created, {duplicates},
+                                      s.name AS child, s.admission_no, c.name AS class_name
+                               FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
+                               LEFT JOIN classes c ON c.id=s.class_id
+                               WHERE ca.role='parent' AND ca.active=0 AND ca.approved=0
+                               ORDER BY ca.created, ca.id""")
+        people = db.query(f"""SELECT ca.id, ca.display_name, ca.username, ca.active, ca.approved,
+                                     ca.last_login, {duplicates},
+                                     s.name AS child, s.admission_no, s.alumni_year, c.name AS class_name
                               FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
                               LEFT JOIN classes c ON c.id=s.class_id
-                              WHERE ca.role='parent' AND ca.active=0 AND ca.approved=0
-                              ORDER BY ca.created, ca.id""")
-        people = db.query("""SELECT ca.id, ca.display_name, ca.username, ca.active, ca.approved,
-                                    s.name AS child, s.admission_no, s.alumni_year, c.name AS class_name
-                             FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
-                             LEFT JOIN classes c ON c.id=s.class_id
-                             WHERE ca.role='parent' AND (ca.active=1 OR ca.approved=1)
-                             ORDER BY s.name, ca.display_name, ca.id""")
+                              WHERE ca.role='parent' AND (ca.active=1 OR ca.approved=1)
+                              ORDER BY s.name, ca.display_name, ca.id""")
         return render_template("admin/family.html", waiting=waiting, people=people,
                                open=settings.all().get("comm_family_join") == "1")
 

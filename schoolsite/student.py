@@ -96,7 +96,7 @@ def create_signup(values, password, confirm):
         return None, ("We could not find your record. Check your full name, class and date of birth, "
                       "or ask the school office.")
     student = matches[0]
-    if db.one("SELECT 1 FROM comm_accounts WHERE student_id=? AND role='student'", (student["id"],)):
+    if comm.existing_account(student, "student"):
         return None, "You already have an account. Sign in, or ask the school office to reset your password."
     username = comm.slug_username("s", student["admission_no"])
     account_id = db.execute(
@@ -131,8 +131,7 @@ def create_alumni_signup(values, password, confirm):
         return None, ("We could not find your record among former pupils. Check your full name and date of birth "
                       "as they were in school, or ask the school office.")
     student = matches[0]
-    if db.one("SELECT 1 FROM comm_accounts WHERE student_id=? AND role IN ('student','alumni')",
-              (student["id"],)):
+    if comm.existing_account(student, "student"):
         return None, "You already have an account. Sign in, or ask the school office to reset your password."
     username = comm.slug_username("a", student["admission_no"])
     account_id = db.execute(

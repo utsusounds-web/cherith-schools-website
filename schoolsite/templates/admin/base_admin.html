@@ -101,7 +101,7 @@
       <a href="{{ url_for('comm_history') }}" class="{{ 'on' if path.startswith('/admin/comm/history') }}">Communication history</a>
       <a href="{{ url_for('social_admin') }}" class="{{ 'on' if path == '/admin/social' }}">Social moderation</a>
       {% if can('owner') %}<a href="{{ url_for('admin_alumni') }}" class="{{ 'on' if path.startswith('/admin/alumni') }}">Alumni</a>{% endif %}
-      {% if can('owner') %}<a href="{{ url_for('admin_family') }}" class="{{ 'on' if path.startswith('/admin/family') }}">Family accounts</a>{% endif %}
+      {% if can('owner') %}<a href="{{ url_for('admin_family') }}" class="{{ 'on' if path.startswith('/admin/family') }}">Family accounts{% set fp = family_pending() %}{% if fp %}<span class="badge">{{ fp }}</span>{% endif %}</a>{% endif %}
       {% if can('owner') %}<a href="{{ url_for('comm_settings') }}" class="{{ 'on' if path.startswith('/admin/comm/settings') }}">Media settings</a>{% endif %}
     {% endcall %}
     {% endif %}

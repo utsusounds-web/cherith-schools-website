@@ -1524,7 +1524,9 @@ def register(app):
     def comm_accounts():
         if not security.can("owner"):
             abort(403)
-        rows = db.query("""SELECT ca.*, s.name AS child, s.admission_no, c.name AS class_name
+        rows = db.query("""SELECT ca.*, s.name AS child, s.admission_no, c.name AS class_name,
+                                  (SELECT COUNT(*) FROM comm_accounts d
+                                   WHERE d.student_id=ca.student_id AND d.role=ca.role) AS same_role
                            FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
                            JOIN classes c ON c.id=s.class_id ORDER BY c.sort, c.name, ca.role, ca.display_name""")
         students = db.query("""SELECT s.*, c.name AS class_name FROM students s JOIN classes c ON c.id=s.class_id
@@ -1544,9 +1546,15 @@ def register(app):
         if not student or role not in ("parent", "student"):
             flash("Choose a pupil and the type of account.", "error")
         else:
-            made = provision_account(student, role)
-            session["comm_passwords"] = made
-            flash("Account created. Give the temporary password to the family now; it is shown only once.", "success")
+            existing = existing_account(student, role)
+            if existing:
+                label = "parent" if role == "parent" else "pupil"
+                flash(f"{student['name']} already has a {label} account ({existing['username']}). "
+                      "Reset the password below if the family cannot sign in.", "error")
+            else:
+                made = provision_account(student, role)
+                session["comm_passwords"] = made
+                flash("Account created. Give the temporary password to the family now; it is shown only once.", "success")
         return redirect(url_for("comm_accounts"))
 
     @app.route("/admin/comm/settings/accounts/create-all", methods=["POST"])
@@ -1643,6 +1651,7 @@ def register(app):
         if portal_account(required=False):
             return redirect(url_for("family_home"))
         error = ""
+        username = ""
         values = {"name": "", "admission_no": "", "date_of_birth": ""}
         sent = False
         if request.method == "POST":
@@ -1656,8 +1665,11 @@ def register(app):
                 security.record(key)
                 if account_id:
                     sent = True
+                    row = db.one("SELECT username FROM comm_accounts WHERE id=?", (account_id,))
+                    username = row["username"] if row else ""
                     security.audit("Family sign-up waiting for approval", values["name"])
-        return render_template("family/join.html", error=error, values=values, sent=sent)
+        return render_template("family/join.html", error=error, values=values, sent=sent,
+                               username=username)
 
     @app.route("/family/login", methods=["GET", "POST"])
     def family_login():
@@ -1669,20 +1681,39 @@ def register(app):
         error = ""
         username = ""
         if request.method == "POST":
-            username = request.form.get("username", "").strip().lower()[:80]
+            username = request.form.get("username", "").strip()[:80]
             password = request.form.get("password", "")
-            key, ip_key = f"family:{username}", f"family-ip:{request.remote_addr}"
-            row = db.one("""SELECT ca.*, s.active AS student_active, s.alumni_year FROM comm_accounts ca
-                            JOIN students s ON s.id=ca.student_id WHERE ca.username=? COLLATE NOCASE""", (username,))
-            okay = security.check_pw(row["password_hash"] if row else TIMING_HASH, password)
+            key, ip_key = f"family:{username.lower()}", f"family-ip:{request.remote_addr}"
+            fields = """SELECT ca.*, s.active AS student_active, s.alumni_year
+                        FROM comm_accounts ca JOIN students s ON s.id=ca.student_id"""
+            rows = db.query(fields + " WHERE ca.username=? COLLATE NOCASE", (username,))
+            if not rows and username:
+                # a parent may type the child's admission number instead of the username
+                rows = db.query(fields + """ WHERE ca.role='parent'
+                                            AND s.admission_no=? COLLATE NOCASE ORDER BY ca.id""", (username,))
+            hit = None
+            for row in rows:
+                if security.check_pw(row["password_hash"], password):
+                    hit = row
+                    break
+            if not rows:
+                security.check_pw(TIMING_HASH, password)
             if security.throttled(key, 6, 300) or security.throttled(ip_key, 20, 300):
                 error = "Too many attempts. Please wait five minutes."
-            elif row and okay and row["active"] and (row["student_active"] or row["alumni_year"]):
+            elif hit and not hit["active"]:
+                error = ("This family account has been switched off by the school office. "
+                         "Contact the school office for help." if hit["approved"] else
+                         "This family account is waiting for the school office to approve it. "
+                         "Try again once it is approved.")
+            elif hit and not (hit["student_active"] or hit["alumni_year"]):
+                error = ("Your child’s record is no longer on the school roll. "
+                         "Contact the school office for help.")
+            elif hit:
                 session.clear()
-                session["comm_portal"] = {"id": row["id"], "at": time.time()}
+                session["comm_portal"] = {"id": hit["id"], "at": time.time()}
                 session.permanent = True
-                db.execute("UPDATE comm_accounts SET last_login=? WHERE id=?", (now_iso(), row["id"]))
-                if row["must_change"]:
+                db.execute("UPDATE comm_accounts SET last_login=? WHERE id=?", (now_iso(), hit["id"]))
+                if hit["must_change"]:
                     session["family_next"] = nxt
                     return redirect(url_for("family_password"))
                 return redirect(nxt or url_for("family_home"))
@@ -2138,16 +2169,28 @@ def norm_name(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
+def existing_account(student, role):
+    """The account this pupil already has for that side of the family, if any."""
+    roles = ("student", "alumni") if role == "student" else ("parent",)
+    marks = ",".join("?" for _ in roles)
+    return db.one(f"""SELECT ca.* FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
+                      WHERE ca.role IN ({marks}) AND (ca.student_id=? OR s.admission_no=? COLLATE NOCASE)
+                      ORDER BY ca.id LIMIT 1""",
+                  (*roles, student["id"], student["admission_no"]))
+
+
 def provision_account(student, role):
+    if existing_account(student, role):
+        return []
     password = new_password()
     prefix = "p" if role == "parent" else "s"
     username = slug_username(prefix, student["admission_no"])
     name = (student["guardian_name"] or ("Parent of " + student["name"])) if role == "parent" else student["name"]
     pupil = role == "student"
     aid = db.execute("""INSERT INTO comm_accounts(username,password_hash,role,student_id,display_name,active,must_change,
-                        login_name,approved) VALUES(?,?,?,?,?,1,1,?,?)""",
+                        login_name,approved) VALUES(?,?,?,?,?,1,1,?,1)""",
                      (username, security.hash_pw(password), role, student["id"], name,
-                      norm_name(student["name"]) if pupil else None, 1 if pupil else 0))
+                      norm_name(student["name"]) if pupil else None))
     for thread in db.query("SELECT id FROM comm_threads WHERE kind='class' AND class_id=?", (student["class_id"],)):
         db.execute("INSERT OR IGNORE INTO comm_members(thread_id,member_kind,member_id,can_post) VALUES(?,?,?,1)",
                    (thread["id"], "account", aid))
@@ -2176,9 +2219,9 @@ def create_parent_signup(values, password, confirm):
                       "Check with the school office.")
     if not child["active"] and not child["alumni_year"]:
         return None, "That pupil is no longer on the school roll. The school office can help you."
-    if db.one("SELECT 1 FROM comm_accounts WHERE student_id=? AND role='parent'", (child["id"],)):
-        return None, ("A family account already exists for this child. Sign in, or ask the school "
-                      "office to reset the password.")
+    if existing_account(child, "parent"):
+        return None, ("A family account already exists for this child. Sign in with the username the "
+                      "school gave you, or ask the school office to reset the password.")
     username = slug_username("p", child["admission_no"])
     account_id = db.execute(
         """INSERT INTO comm_accounts(username,password_hash,role,student_id,display_name,
