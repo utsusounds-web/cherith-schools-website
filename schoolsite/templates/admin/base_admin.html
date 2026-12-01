@@ -5,7 +5,7 @@
 {% set apps_new, msgs_new = admin_counts() %}
 {% set path = request.path %}
 {% set nav = namespace(group='') %}
-{% if path.startswith('/admin/comm') or path.startswith('/admin/alumni') %}{% set nav.group = 'comm' %}
+{% if path.startswith('/admin/comm') or path.startswith('/admin/alumni') or path.startswith('/admin/family') %}{% set nav.group = 'comm' %}
 {% elif path.startswith('/admin/records') or path == '/admin/settings/records' %}{% set nav.group = 'records' %}
 {% elif path.startswith('/admin/inbox') or path.startswith('/admin/fees') or path == '/admin/settings/admissions' or path == '/admin/settings/fees' %}{% set nav.group = 'money' %}
 {% elif path in ['/admin/guide', '/admin/admins', '/admin/activity', '/admin/operations', '/admin/backup', '/admin/security', '/admin/password', '/admin/settings/announce'] %}{% set nav.group = 'admin' %}
@@ -92,7 +92,7 @@
     {% if can('comm') %}
     {% set comm_unread, comm_missed = comm_counts() %}
     {% call navgroup('comm', 'Communication & Media', nav.group == 'comm', comm_unread + comm_missed) %}
-      <a href="{{ url_for('comm_messages') }}" class="{{ 'on' if path.startswith('/admin/comm/messages') }}">Messages{% if comm_unread %}<span class="badge">{{ comm_unread }}</span>{% endif %}</a>
+      <a href="{{ url_for('comm_messages') }}" class="{{ 'on' if path.startswith('/admin/comm/messages') }}">{{ s.comm_chat_name }}{% if comm_unread %}<span class="badge">{{ comm_unread }}</span>{% endif %}</a>
       <a href="{{ url_for('comm_calls') }}" class="{{ 'on' if path.startswith('/admin/comm/calls') or path.startswith('/admin/comm/meetings') }}">Calls &amp; meetings{% if comm_missed %}<span class="badge">{{ comm_missed }}</span>{% endif %}</a>
       <a href="{{ url_for('comm_home') }}" class="{{ 'on' if path == '/admin/comm' }}">Overview</a>
       <a href="{{ url_for('comm_classes') }}" class="{{ 'on' if path.startswith('/admin/comm/classes') }}">Virtual classrooms</a>
@@ -101,6 +101,7 @@
       <a href="{{ url_for('comm_history') }}" class="{{ 'on' if path.startswith('/admin/comm/history') }}">Communication history</a>
       <a href="{{ url_for('social_admin') }}" class="{{ 'on' if path == '/admin/social' }}">Social moderation</a>
       {% if can('owner') %}<a href="{{ url_for('admin_alumni') }}" class="{{ 'on' if path.startswith('/admin/alumni') }}">Alumni</a>{% endif %}
+      {% if can('owner') %}<a href="{{ url_for('admin_family') }}" class="{{ 'on' if path.startswith('/admin/family') }}">Family accounts</a>{% endif %}
       {% if can('owner') %}<a href="{{ url_for('comm_settings') }}" class="{{ 'on' if path.startswith('/admin/comm/settings') }}">Media settings</a>{% endif %}
     {% endcall %}
     {% endif %}

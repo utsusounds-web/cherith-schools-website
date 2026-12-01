@@ -120,7 +120,12 @@ def person_online(viewer, target):
 
 
 def can_message(viewer, target_kind, target):
-    """Whether the signed-in pupil or alumnus may start a conversation with this person."""
+    """Whether the signed-in pupil, alumnus or parent may start a conversation with this person."""
+    if viewer["role"] == "parent":
+        if target_kind == "staff":
+            return True
+        return bool(target and target["role"] in ("parent", "alumni", "student")
+                    and target["id"] != viewer["id"])
     if viewer["role"] not in ("student", "alumni"):
         return True
     if target_kind == "staff":

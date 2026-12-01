@@ -1,15 +1,31 @@
 {% extends "family/layout.html" %}
-{% block title %}New message · {{ site.name }}{% endblock %}
+{% block title %}{{ s.comm_chat_name }} · {{ site.name }}{% endblock %}
 {% block family %}
-<div class="narrow">
-  <h1>New message</h1>
-  <p class="lead">Write to one of {{ acc.child }}’s teachers or the school office. Your message is private to that conversation.</p>
-  <form method="post" class="card">{{ csrf_field() }}
-    <div class="field"><label for="person">Who are you writing to?</label>
-      <select id="person" name="person" required><option value="">Choose a teacher or the office…</option>
-        {% for t in teachers %}<option value="{{ t.id }}">{{ t.username }} — {{ 'school office' if t.role in ('owner','admissions') else 'teacher' }}</option>{% endfor %}</select></div>
-    <div class="field"><label for="body">Message</label><textarea id="body" name="body" rows="6" maxlength="4000" required placeholder="Write your message…"></textarea></div>
-    <div class="actions"><button class="btn">Send message</button><a class="btn ghostdark inline" href="{{ url_for('family_messages') }}">Cancel</a></div>
-  </form>
+<div class="familyhead">
+  <div><h1>{{ s.comm_chat_name }}</h1><p class="lead">Chat with the school office, teachers, other parents, alumni and pupils.
+    {% if acc.role == 'parent' %}A pupil sees your first message as a request and accepts before the chat opens.{% endif %}</p></div>
+  <a class="btn inline outline" href="{{ url_for('family_messages') }}">Back to chats</a>
 </div>
+<form method="get" class="card searchrow">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search people" aria-label="Search people">
+  <button class="btn small inline">Search</button>
+  {% if q %}<a href="{{ url_for('family_compose') }}">Clear</a>{% endif %}
+</form>
+{% for g in groups %}
+{% if g.people %}
+<section class="card">
+  <h2>{{ g.title }}</h2>
+  <div class="minilist">
+    {% for p in g.people %}
+    <form method="post" class="minirow chatpick">{{ csrf_field() }}<input type="hidden" name="person" value="{{ p.key }}">
+      <span class="avatar">{{ p.name[:1]|upper }}</span>
+      <span class="minimain"><strong>{{ p.name }}</strong><small>{{ p.note }}</small></span>
+      <button class="btn small inline">Chat</button>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endfor %}
+{% if not groups|selectattr('people')|list %}<div class="card empty"><p>Nobody matches “{{ q }}”.</p></div>{% endif %}
 {% endblock %}

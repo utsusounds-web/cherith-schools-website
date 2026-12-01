@@ -4,7 +4,7 @@
 <div class="familyhead">
   <div><span class="eyebrow">Family portal</span><h1>Good day, {{ acc.display_name }}</h1>
     <p class="meta">{{ acc.role|capitalize }} account · {{ acc.child }} · {{ acc.class_name }}</p></div>
-  <a class="btn inline" href="{{ url_for('family_compose') }}">Message a teacher</a>
+  <a class="btn inline" href="{{ url_for('family_compose') }}">Open {{ s.comm_chat_name }}</a>
 </div>
 
 {% for call in incoming %}
@@ -16,14 +16,14 @@
 {% endfor %}
 
 <div class="stat-tiles">
-  <a class="tile" href="{{ url_for('family_messages') }}"><strong>{{ unread }}</strong><span>Unread messages</span></a>
+  <a class="tile" href="{{ url_for('family_messages') }}"><strong>{{ unread }}</strong><span>Unread on {{ s.comm_chat_name }}</span></a>
   <a class="tile" href="{{ url_for('family_sessions_page') }}"><strong>{{ sessions|length }}</strong><span>Classes and meetings</span></a>
   <a class="tile" href="{{ url_for('family_calls') }}"><strong>{{ allowed|length }}</strong><span>Teachers you can contact</span></a>
   <a class="tile" href="{{ url_for('family_media') }}"><strong>{{ media|length }}</strong><span>Recent media</span></a>
 </div>
 
 <div class="quickgrid">
-  <a class="quick" href="{{ url_for('family_compose') }}"><span class="qico">✉</span><strong>Send a message</strong><small>To your child’s teacher or the office</small></a>
+  <a class="quick" href="{{ url_for('family_compose') }}"><span class="qico">✉</span><strong>Chat on {{ s.comm_chat_name }}</strong><small>Teachers, parents, alumni and pupils</small></a>
   <a class="quick" href="{{ url_for('family_sessions_page') }}"><span class="qico">▦</span><strong>Classes &amp; meetings</strong><small>Join a class or parent meeting</small></a>
   {% if acc.role == 'parent' %}<a class="quick" href="{{ url_for('family_calls') }}"><span class="qico">☏</span><strong>Call the school</strong><small>Speak to an approved teacher</small></a>{% endif %}
   <a class="quick" href="{{ url_for('family_media') }}"><span class="qico">▧</span><strong>Media</strong><small>Photos, recordings and class materials</small></a>
@@ -60,7 +60,7 @@
     <div class="cardhead"><h2>Who you can contact</h2><a href="{{ url_for('family_compose') }}">Write</a></div>
     <div class="minilist">{% for t in allowed[:6] %}<div class="minirow"><span class="avatar">{{ t.username[:1]|upper }}</span>
       <span class="minimain"><strong>{{ t.username }}</strong><small>{{ t.role }}</small></span></div>{% endfor %}</div>
-    <p class="meta">Messages only go to approved teachers and the school office. Pupils cannot message the whole school.</p>
+    <p class="meta">{{ s.comm_chat_name }} connects your family with approved staff, parents, alumni and pupils. A pupil accepts your first private chat before it opens.</p>
   </section>
 </div>
 

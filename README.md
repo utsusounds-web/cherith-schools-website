@@ -127,14 +127,16 @@ The admin sidebar is folded into five groups — **Communication & Media**, **Sc
 page you are on opens by itself, and the sidebar remembers your scroll position between pages. The two longest groups fold
 again into small sections: **Website content** into *Pages and pictures*, *People and home* and *Site settings*, and
 **School records** into *Every day* and *Set up*. **Communication & Media** contains
-**Overview**, **Messages**, **Calls & meetings**, **Virtual classrooms**, **Live events**, **Media library**,
-**Communication history**, **Social moderation** and owner-only **Alumni** and **Media settings**. Each area checks the
-signed-in role before it loads.
+**Overview**, **Brooke** (the chat), **Calls & meetings**, **Virtual classrooms**, **Live events**, **Media library**,
+**Communication history**, **Social moderation** and owner-only **Alumni**, **Family accounts** and **Media settings**.
+Each area checks the signed-in role before it loads.
 
-- **Messages** — private one-to-one chats, approved groups and class groups, plus attachments and unread badges.
-  Staff can write to colleagues and to families in their own classes. Parents write to their child's teachers;
-  students can be limited to class groups and lesson materials only by the *Let students message their own teachers*
-  setting. Class groups are created automatically when a class is scheduled or a class message is sent.
+- **Brooke** — the chat, named *Brooke* by default and renameable under *Site settings → Communication & Media →
+  Name of the chat*. Private one-to-one chats, approved groups and class groups, plus attachments and unread badges.
+  Staff can write to colleagues and to families in their own classes. Parents write to the school office, teachers,
+  other parents, alumni and pupils; a pupil accepts a parent's first private chat before it opens. Students can be
+  limited to class groups and lesson materials only by the *Let students message their own teachers* setting. Class
+  groups are created automatically when a class is scheduled or a class message is sent.
 - **Calls & meetings** — ringing notifications, answer/decline, missed-call cleanup after two minutes, meeting
   scheduling, presenter/participant invitations, a private one-use guest link and call history with duration.
 - **Virtual classrooms** — a teacher opens a room for a class they actually teach (checked against class subjects),
@@ -147,8 +149,11 @@ signed-in role before it loads.
   are re-encoded with a thumbnail, and every download goes through an access check. Staff see the school library;
   families see files marked for all families or for their own class. Uploaders or owners can archive and delete.
 - **Family portal** — owners create parent and student accounts under *Media settings → Family portal accounts*.
-  Temporary passwords are shown once and must be changed at first sign-in. The portal has messages, sessions,
-  calls, media, history and the recording/privacy notice.
+  Temporary passwords are shown once and must be changed at first sign-in. With *Let parents create their own
+  family account* on (the default), a parent can request an account from `/family/join` using their child's admission
+  number and date of birth; the owner approves it under **Family accounts**. Parents of former pupils keep access once
+  the child is marked alumni. Visitors who are not part of the school use the public `/contact` page instead — no
+  account is needed. The portal has Brooke, sessions, calls, media, history and the recording/privacy notice.
 - **Media settings** — provider, room rules, upload limits and types, history retention, the recording policy text and
   the family portal label. API keys are never stored in the database or rendered into a page.
 
@@ -175,15 +180,16 @@ found, and warns when a partial setup is falling back to public Jitsi. Restart t
 ## Cherith Connect (pupil and alumni social hub)
 Pupils sign up at `/student/signup` with their full name, class and date of birth; their form teacher approves the
 account and they sign in at `/student/login`. Inside `/student` the hub has seven colour-coded tabs: a school news
-feed, People, Groups, Chat, Alerts, Profile and Settings.
+feed, People, Groups, **Brooke** (the chat), Alerts, Profile and Settings.
 
 - **Feed** — posts to the whole school or the writer's own class, Like and Love reactions, comments, sharing and
   reporting, with a Load older link instead of endless scrolling.
 - **People** — approved pupils and alumni with a search box; a profile page shows presence only when both sides allow it.
 - **Groups** — pupils create groups (up to 250 members), join open groups, rename or leave them. Each group has its own
   chat that stays in step with membership.
-- **Chat** — private one-to-one chats, the school common room and group chats, with typing indicators, read marks and a
-  per-pupil switch to hide typing. Each pupil chooses whether new private chats come from everyone or classmates only.
+- **Brooke** — the chat, named *Brooke* by default and renameable in the admin. Private one-to-one chats, the school
+  common room and group chats, with typing indicators, read marks and a per-pupil switch to hide typing. Each pupil
+  chooses whether new private chats come from everyone or classmates only.
 - **Alerts** — reactions, comments, shares, chat requests and reports arrive in one inbox, pruned after 30 days.
 - **Privacy** — each pupil controls whether classmates see them online, when they were last seen, typing and read marks.
 
@@ -301,7 +307,8 @@ main-campus address in the top bar, campuses on admission forms and the branch l
 (presets and sliders) on gallery and magazine portraits with look-name and slider sanitising), plus Cherith Connect:
 the school feed with reactions, comments and shares, people search and profiles, pupil alerts, groups with linked
 group chats, moderation actions and staff presence, alumni marking, joining and approval, pupil-approved alumni chat
-requests, and owner-gated photo posts and expiring stories.
+requests, owner-gated photo posts and expiring stories, and parent self-signup with owner approval, parent-to-parent
+and parent-to-pupil Brooke chats, pupil acceptance, and the visitor contact page.
 
 ## Security
 Passwords are hashed; all forms carry CSRF tokens; uploaded images are re-encoded and documents/videos limited by type and checked

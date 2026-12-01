@@ -1098,3 +1098,7 @@ a.tile:hover{transform:translateY(-2px);box-shadow:0 18px 32px -26px rgba(16,35,
   .storynew form { width: min(260px, 80vw); }
   .studchat .chatrow { flex-wrap: wrap; }
 }
+
+/* Brooke: people picker rows are forms, not links */
+form.chatpick{margin:0}
+form.chatpick:hover{background:var(--primary-soft);border-radius:8px}

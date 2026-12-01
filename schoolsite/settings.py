@@ -164,6 +164,12 @@ DEFS = [
     d("social_stories", "comm", "Turn on 24-hour stories", "bool", "0",
       "A row of photo stories above the home feed. Each story disappears a day after it is posted. "
       "Stories add storage, so turn them on only when your host has room."),
+    d("comm_chat_name", "comm", "Name of the chat", default="Brooke", maxlength=24,
+      help="Shown on the pupil hub, the family portal and staff messages."),
+    d("comm_family_join", "comm", "Let parents create their own family account", "bool", "1",
+      "Parents of current and former pupils request an account on the website. The school office "
+      "checks each request before the account can sign in. Parents can then chat with staff, "
+      "other parents, alumni and pupils; a pupil accepts a parent’s first private chat."),
     d("comm_parent_calls", "comm", "Let parents request calls with their child’s teachers", "bool", "1"),
     d("comm_student_messages", "comm", "Let students message their own teachers", "bool", "1",
       "Students can always read their approved class group and lesson materials."),

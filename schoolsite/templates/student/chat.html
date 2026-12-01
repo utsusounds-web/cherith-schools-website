@@ -1,7 +1,7 @@
 {% extends "student/layout.html" %}
-{% block title %}Chat · {{ site.name }}{% endblock %}
+{% block title %}{{ s.comm_chat_name }} · {{ site.name }}{% endblock %}
 {% block student %}
-<div class="studpagehead"><h1>Chat</h1><a class="btn inline outline" href="{{ url_for('student_people') }}">Find a pupil</a></div>
+<div class="studpagehead"><h1>{{ s.comm_chat_name }}</h1><a class="btn inline outline" href="{{ url_for('student_people') }}">Find a pupil</a></div>
 <div class="studchat">
 {% if requests %}
   <section class="card">

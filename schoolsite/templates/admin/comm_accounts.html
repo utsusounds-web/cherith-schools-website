@@ -3,6 +3,11 @@
 {% block admin %}
 <h1>Family portal accounts</h1>
 <p class="lead">Parent and pupil accounts for messages, meetings, virtual classes and approved media. Temporary passwords are shown once, then stored only as a hash.</p>
+{% if can('owner') %}
+<p class="meta">Parents can also <a href="{{ url_for('family_join') }}" target="_blank" rel="noopener">request their own family account</a> when
+  <em>Let parents create their own family account</em> is on. Approve or block those requests under
+  <a href="{{ url_for('admin_family') }}">Family accounts</a>.</p>
+{% endif %}
 {% include "admin/_comm_tabs.html" %}
 
 {% if passwords %}

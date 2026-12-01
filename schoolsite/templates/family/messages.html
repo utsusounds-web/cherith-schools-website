@@ -1,9 +1,9 @@
 {% extends "family/layout.html" %}
-{% block title %}Messages · {{ site.name }}{% endblock %}
+{% block title %}{{ s.comm_chat_name }} · {{ site.name }}{% endblock %}
 {% block family %}
 <div class="familyhead">
-  <div><h1>Messages</h1><p class="lead">Conversations with your child’s teachers and the school office.</p></div>
-  <a class="btn inline" href="{{ url_for('family_compose') }}">+ New message</a>
+  <div><h1>{{ s.comm_chat_name }}</h1><p class="lead">Chats with the school office, teachers, other parents, alumni and pupils.</p></div>
+  <a class="btn inline" href="{{ url_for('family_compose') }}">+ New chat</a>
 </div>
 
 {% if cards %}
@@ -15,6 +15,6 @@
   </a>{% endfor %}
 </div>
 {% else %}
-<div class="card empty"><p>No conversations yet.</p><a class="btn inline" href="{{ url_for('family_compose') }}">Write to a teacher</a></div>
+<div class="card empty"><p>No conversations yet.</p><a class="btn inline" href="{{ url_for('family_compose') }}">Start a chat</a></div>
 {% endif %}
 {% endblock %}

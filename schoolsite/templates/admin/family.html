@@ -1,0 +1,54 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Family accounts · {{ site.name }}{% endblock %}
+{% block admin %}
+<div class="pagehead"><h1>Family accounts</h1><p class="meta">Parents who asked for a family account on the website.
+  Approving opens the {{ s.comm_chat_name }} chat with staff, parents, alumni and pupils.
+  {% if not open %}The family sign-up page is off, so nobody can request an account from the website.{% endif %}</p></div>
+{% if waiting %}
+<section class="card">
+  <h2>Waiting for approval</h2>
+  <table class="table">
+    <thead><tr><th>Parent</th><th>Child</th><th>Class</th><th>Username</th><th>Requested</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for w in waiting %}
+    <tr>
+      <td>{{ w.display_name }}</td><td>{{ w.child }}</td><td>{{ w.class_name or '—' }}</td>
+      <td class="meta">{{ w.username }}</td><td class="meta">{{ w.created|comm_dt }}</td>
+      <td class="reportacts">
+        <form method="post" action="{{ url_for('admin_family_approve', account_id=w.id) }}">{{ csrf_field() }}<button class="btn small inline">Approve</button></form>
+        <form method="post" action="{{ url_for('admin_family_reject', account_id=w.id) }}" data-confirm="Remove this request?">{{ csrf_field() }}<button class="btn small inline outline">Remove</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+<section class="card">
+  <h2>Family accounts</h2>
+  {% if people %}
+  <table class="table">
+    <thead><tr><th>Parent</th><th>Child</th><th>Class</th><th>Username</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for p in people %}
+    <tr>
+      <td>{{ p.display_name }}</td><td>{{ p.child }}</td>
+      <td>{{ p.class_name or 'Alumni' }}</td><td class="meta">{{ p.username }}</td>
+      <td>
+        {% if p.active %}<span class="pill mine">Signed in</span>
+        {% else %}<span class="pill">Blocked</span>{% endif %}
+      </td>
+      <td class="reportacts">
+        {% if p.active %}
+        <form method="post" action="{{ url_for('admin_family_reject', account_id=p.id) }}" data-confirm="Stop this parent from signing in? Past chats are kept.">{{ csrf_field() }}<button class="btn small inline outline">Block</button></form>
+        {% else %}
+        <form method="post" action="{{ url_for('admin_family_restore', account_id=p.id) }}">{{ csrf_field() }}<button class="btn small inline">Restore</button></form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="meta">No family accounts yet. Accounts created by the school office appear here.</p>{% endif %}
+</section>
+{% endblock %}

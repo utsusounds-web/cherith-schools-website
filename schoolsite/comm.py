@@ -1636,6 +1636,29 @@ def register(app):
                                token=token, live_count=live_viewers(row["id"]))
 
     # ---------------- family portal ----------------
+    @app.route("/family/join", methods=["GET", "POST"])
+    def family_join():
+        if settings.all().get("comm_family_join") != "1":
+            abort(404)
+        if portal_account(required=False):
+            return redirect(url_for("family_home"))
+        error = ""
+        values = {"name": "", "admission_no": "", "date_of_birth": ""}
+        sent = False
+        if request.method == "POST":
+            key = "family-join:" + (request.remote_addr or "")
+            if security.throttled(key, 10, 900):
+                error = "Too many requests from this device. Try again later, or contact the school office."
+            else:
+                values = {n: (request.form.get(n) or "").strip() for n in values}
+                account_id, error = create_parent_signup(values, request.form.get("password", ""),
+                                                         request.form.get("confirm", ""))
+                security.record(key)
+                if account_id:
+                    sent = True
+                    security.audit("Family sign-up waiting for approval", values["name"])
+        return render_template("family/join.html", error=error, values=values, sent=sent)
+
     @app.route("/family/login", methods=["GET", "POST"])
     def family_login():
         nxt = (request.values.get("next") or "").strip()
@@ -1649,12 +1672,12 @@ def register(app):
             username = request.form.get("username", "").strip().lower()[:80]
             password = request.form.get("password", "")
             key, ip_key = f"family:{username}", f"family-ip:{request.remote_addr}"
-            row = db.one("""SELECT ca.*, s.active AS student_active FROM comm_accounts ca
+            row = db.one("""SELECT ca.*, s.active AS student_active, s.alumni_year FROM comm_accounts ca
                             JOIN students s ON s.id=ca.student_id WHERE ca.username=? COLLATE NOCASE""", (username,))
             okay = security.check_pw(row["password_hash"] if row else TIMING_HASH, password)
             if security.throttled(key, 6, 300) or security.throttled(ip_key, 20, 300):
                 error = "Too many attempts. Please wait five minutes."
-            elif row and okay and row["active"] and row["student_active"]:
+            elif row and okay and row["active"] and (row["student_active"] or row["alumni_year"]):
                 session.clear()
                 session["comm_portal"] = {"id": row["id"], "at": time.time()}
                 session.permanent = True
@@ -1667,7 +1690,8 @@ def register(app):
                 security.record(key)
                 security.record(ip_key)
                 error = "That username and password do not match an active family account."
-        return render_template("family/login.html", error=error, username=username, next=nxt)
+        return render_template("family/login.html", error=error, username=username, next=nxt,
+                               join_open=settings.all().get("comm_family_join") == "1")
 
     @app.route("/family/logout", methods=["POST"])
     def family_logout():
@@ -1727,24 +1751,45 @@ def register(app):
         acc = portal_account()
         if acc["role"] == "student" and settings.all()["comm_student_messages"] == "0":
             abort(403)
-        teachers = family_teachers(acc)
         if request.method == "POST":
-            chosen = request.form.get("person", "")
-            allowed = {str(t["id"]) for t in teachers}
+            kind, _, ident = (request.form.get("person", "") or "").partition(":")
+            chosen = int(ident) if ident.isdigit() else 0
+            target = chat_target(kind, chosen) if kind in ("staff", "account") and chosen else None
+            allowed = bool(target) and chosen != acc["id"] and not (
+                kind == "account" and acc["role"] == "student") and not (
+                kind == "account" and (not target["active"] or not target["approved"]
+                                       or (target["role"] == "student" and not target["student_active"])))
+            if not allowed:
+                flash("Choose someone from the list.", "error")
+                return redirect(url_for("family_compose"))
             body = request.form.get("body", "").replace("\r", "").strip()[:4000]
-            if chosen not in allowed:
-                flash("Choose one of your child’s teachers or the school office.", "error")
-            elif not body:
-                flash("Write a message first.", "error")
+            found = find_direct("account", acc["id"], kind, chosen)
+            if found:
+                tid = found["id"]
+                waiting = db.one("""SELECT 1 FROM comm_members WHERE thread_id=?
+                                    AND member_kind='account' AND member_id<>? AND accepted=0""",
+                                 (tid, acc["id"]))
+                if waiting:
+                    flash("This chat request is waiting for the pupil to accept.", "error")
+                    return redirect(url_for("family_thread", tid=tid))
             else:
-                teacher = db.one("SELECT * FROM admins WHERE id=?", (int(chosen),))
-                found = find_direct("account", acc["id"], "staff", teacher["id"])
-                tid = found["id"] if found else create_thread("direct", None, None,
-                                                              [("account", acc["id"], 1), ("staff", teacher["id"], 1)],
-                                                              "account", acc["id"])
+                tid = create_thread("direct", None, None,
+                                    [("account", acc["id"], 1), (kind, chosen, 1)],
+                                    "account", acc["id"])
+                if kind == "account" and target["role"] == "student" and acc["role"] != "student":
+                    db.execute("""UPDATE comm_members SET accepted=0 WHERE thread_id=?
+                                  AND member_kind='account' AND member_id=?""", (tid, chosen))
+                    social.notify("account", chosen, "chat",
+                                  f"{acc['display_name']} sent you a chat request.",
+                                  url_for("student_chat"))
+                    flash("Chat request sent. The pupil can reply once they accept.", "success")
+                    return redirect(url_for("family_messages"))
+            if body:
                 insert_message(tid, "account", acc["id"], acc["display_name"], body)
-                return redirect(url_for("family_thread", tid=tid))
-        return render_template("family/compose.html", acc=acc, teachers=teachers)
+            return redirect(url_for("family_thread", tid=tid))
+        q = (request.args.get("q") or "").strip()[:60]
+        return render_template("family/compose.html", acc=acc, q=q,
+                               groups=family_people(acc, q))
 
     @app.route("/family/messages/<int:tid>", methods=["GET", "POST"])
     def family_thread(tid):
@@ -1752,6 +1797,11 @@ def register(app):
         thread = thread_access(tid, "account", acc["id"])
         if not thread:
             abort(404)
+        pending = db.one("""SELECT 1 FROM comm_members WHERE thread_id=? AND member_kind='account'
+                            AND member_id<>? AND accepted=0""", (tid, acc["id"]))
+        if request.method == "POST" and pending:
+            flash("This chat request is waiting for the pupil to accept.", "error")
+            return redirect(url_for("family_thread", tid=tid))
         members = thread_members(tid)
         if request.method == "POST":
             body = request.form.get("body", "").replace("\r", "").strip()[:4000]
@@ -1773,7 +1823,7 @@ def register(app):
         msgs = message_cards(tid, "account", acc["id"])
         return render_template("family/thread.html", acc=acc, thread=thread, members=members, msgs=msgs,
                                label=thread_label(thread, members, "account", acc["id"]),
-                               kind="account", mid=acc["id"], can_pin=False,
+                               kind="account", mid=acc["id"], can_pin=False, pending=pending,
                                pinned=next((m for m in msgs if m["pinned"]), None))
 
     @app.route("/family/messages/<int:tid>/poll")
@@ -1968,11 +2018,15 @@ def portal_account(required=True):
             raise PortalAuthRequired()
         return None
     row = db.one("""SELECT ca.*, s.name AS child, s.admission_no, s.class_id, s.date_of_birth,
-                    s.guardian_name, s.guardian_phone, s.guardian_email,
-                    s.active AS student_active, c.name AS class_name
+                    s.guardian_name, s.guardian_phone, s.guardian_email, s.alumni_year,
+                    s.active AS student_active,
+                    CASE WHEN s.alumni_year IS NOT NULL AND s.alumni_year<>''
+                         THEN 'Alumni' || COALESCE(' · class of ' || s.alumni_year, '')
+                         ELSE c.name END AS class_name
                     FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
-                    JOIN classes c ON c.id=s.class_id WHERE ca.id=? AND ca.active=1""", (p["id"],))
-    if not row or not row["student_active"]:
+                    LEFT JOIN classes c ON c.id=s.class_id WHERE ca.id=? AND ca.active=1""", (p["id"],))
+    # a family whose child has left can stay in touch once the child is marked alumni
+    if not row or not (row["student_active"] or row["alumni_year"]):
         session.pop("comm_portal", None)
         if required:
             raise PortalAuthRequired()
@@ -1986,6 +2040,58 @@ def family_teachers(acc):
                        WHERE a.role IN ('owner','admissions') OR cs.class_id=?
                        ORDER BY CASE a.role WHEN 'owner' THEN 0 WHEN 'admissions' THEN 1 ELSE 2 END, a.username""",
                     (acc["class_id"],))
+
+
+def _family_like(q):
+    return "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def family_people(acc, q=""):
+    """Everyone this family account may start a chat with, grouped for the page."""
+    q = (q or "").strip()[:60]
+    like = _family_like(q)
+    staff = db.query("""SELECT id, username AS name, role FROM admins
+                        WHERE ?='' OR username LIKE ? ESCAPE '\\'
+                        ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admissions' THEN 1
+                                 WHEN 'teacher' THEN 2 ELSE 3 END, username""", (q, like))
+    groups = [{"title": "The school",
+               "people": [{"key": f"staff:{r['id']}", "name": r["name"],
+                           "note": "School office" if r["role"] in ("owner", "admissions") else r["role"].capitalize()}
+                          for r in staff]}]
+    if acc["role"] == "student":
+        return groups
+    rows = db.query("""SELECT ca.id, ca.display_name AS name, ca.role, s.name AS child,
+                              s.alumni_year, c.name AS class_name
+                       FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
+                       LEFT JOIN classes c ON c.id=s.class_id
+                       WHERE ca.id<>? AND ca.active=1 AND ca.role IN ('parent','alumni','student')
+                       AND (ca.role<>'student' OR (ca.approved=1 AND s.active=1))
+                       AND (?='' OR ca.display_name LIKE ? ESCAPE '\\' OR s.name LIKE ? ESCAPE '\\')
+                       ORDER BY CASE ca.role WHEN 'parent' THEN 0 WHEN 'alumni' THEN 1 ELSE 2 END,
+                                c.sort, c.name, ca.display_name""", (acc["id"], q, like, like))
+
+    def person(row):
+        if row["role"] == "parent":
+            note = "Parent · " + (row["class_name"] or "family")
+        elif row["role"] == "alumni":
+            note = "Alumni" + (f" · class of {row['alumni_year']}" if row["alumni_year"] else "")
+        else:
+            note = row["class_name"] or "Pupil"
+        return {"key": f"account:{row['id']}", "name": row["name"], "note": note}
+
+    for role, title in (("parent", "Parents"), ("alumni", "Alumni"), ("student", "Pupils")):
+        people = [person(r) for r in rows if r["role"] == role]
+        if people:
+            groups.append({"title": title, "people": people})
+    return groups
+
+
+def chat_target(allowed_kind, ident):
+    if allowed_kind == "staff":
+        return db.one("SELECT id, username AS name FROM admins WHERE id=?", (ident,))
+    return db.one("""SELECT ca.id, ca.display_name AS name, ca.role, ca.active, ca.approved,
+                            s.class_id, s.alumni_year, s.active AS student_active
+                     FROM comm_accounts ca JOIN students s ON s.id=ca.student_id WHERE ca.id=?""", (ident,))
 
 
 def family_sessions(acc):
@@ -2047,3 +2153,40 @@ def provision_account(student, role):
                    (thread["id"], "account", aid))
     security.audit("Created a family portal account", f"account/{aid}")
     return [{"username": username, "password": password, "name": name, "child": student["name"], "role": role}]
+
+
+def create_parent_signup(values, password, confirm):
+    name = re.sub(r"\s+", " ", (values.get("name") or "").strip())[:120]
+    admission = (values.get("admission_no") or "").strip()[:40]
+    try:
+        born = datetime.date.fromisoformat(values.get("date_of_birth") or "").isoformat()
+    except ValueError:
+        return None, "Enter your child’s date of birth."
+    if not name:
+        return None, "Type your full name."
+    if not admission:
+        return None, "Type your child’s admission number."
+    if len(password) < 8 or len(password) > 128:
+        return None, "Use a password of at least 8 characters."
+    if password != confirm:
+        return None, "The two passwords do not match."
+    child = db.one("SELECT * FROM students WHERE admission_no=? COLLATE NOCASE", (admission,))
+    if not child or child["date_of_birth"] != born:
+        return None, ("We could not match a pupil with that admission number and date of birth. "
+                      "Check with the school office.")
+    if not child["active"] and not child["alumni_year"]:
+        return None, "That pupil is no longer on the school roll. The school office can help you."
+    if db.one("SELECT 1 FROM comm_accounts WHERE student_id=? AND role='parent'", (child["id"],)):
+        return None, ("A family account already exists for this child. Sign in, or ask the school "
+                      "office to reset the password.")
+    username = slug_username("p", child["admission_no"])
+    account_id = db.execute(
+        """INSERT INTO comm_accounts(username,password_hash,role,student_id,display_name,
+                                     active,approved,must_change) VALUES(?,?,?,?,?,0,0,0)""",
+        (username, security.hash_pw(password), "parent", child["id"], name))
+    thread_id = ensure_class_thread(child["class_id"])
+    if thread_id:
+        db.execute("INSERT OR IGNORE INTO comm_members(thread_id,member_kind,member_id,can_post) "
+                   "VALUES(?,?,?,1)", (thread_id, "account", account_id))
+    security.audit("Parent requested a family account", name)
+    return account_id, ""
