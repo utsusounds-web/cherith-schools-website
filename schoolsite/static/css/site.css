@@ -1089,3 +1089,12 @@ a.tile:hover{transform:translateY(-2px);box-shadow:0 18px 32px -26px rgba(16,35,
 .storynew form { position: absolute; z-index: 5; width: 260px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: 0 12px 30px rgba(20, 30, 60, .16); }
 .storynew { position: relative; }
 .storyview img { display: block; width: 100%; max-height: 640px; object-fit: contain; background: #10141d; border-radius: 14px; margin-bottom: 12px; }
+.studchat .chatrow form { margin: 0; }
+.storynew form .btn { margin-top: 4px; }
+@media (max-width: 560px) {
+  .storyrail { padding: 10px; gap: 8px; }
+  .storydot { width: 64px; }
+  .storydot .avatar { width: 48px; height: 48px; }
+  .storynew form { width: min(260px, 80vw); }
+  .studchat .chatrow { flex-wrap: wrap; }
+}

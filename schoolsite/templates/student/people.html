@@ -1,7 +1,7 @@
 {% extends "student/layout.html" %}
 {% block title %}People · {{ site.name }}{% endblock %}
 {% block student %}
-<div class="studpagehead"><h1>Classmates</h1><p class="meta">Approved pupils across the school</p></div>
+<div class="studpagehead"><h1>People</h1><p class="meta">Approved pupils and former pupils (alumni)</p></div>
 <form method="get" action="{{ url_for('student_people') }}" class="peoplesearch" role="search">
   <label class="sr-only" for="peopleq">Search pupils</label>
   <input id="peopleq" type="search" name="q" value="{{ q|default('') }}" placeholder="Search by name">
@@ -16,6 +16,6 @@
   </div>{% endfor %}
 </div>
 {% elif q|default('') %}<p class="empty">No pupil matches “{{ q }}”.</p>
-{% else %}<p class="empty">No other approved pupils yet.</p>{% endif %}
-<p class="meta">Only approved pupils appear here. Staff are not part of pupil chats.</p>
+{% else %}<p class="empty">No other pupils or alumni yet.</p>{% endif %}
+<p class="meta">Only approved pupils and alumni appear here. Staff are not part of pupil chats.</p>
 {% endblock %}

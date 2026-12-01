@@ -555,7 +555,6 @@ def register(app):
         if other:
             social.notify("account", other["member_id"], "chat", f"{acc['display_name']} accepted your chat request.",
                           url_for("student_thread", tid=tid))
-        comm.mark_read(tid, "account", acc["id"])
         flash("Chat request accepted.", "success")
         return redirect(url_for("student_thread", tid=tid))
 

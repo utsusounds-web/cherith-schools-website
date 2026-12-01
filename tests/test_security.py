@@ -183,7 +183,7 @@ class SecurityTests(unittest.TestCase):
         c.close()
         upgraded = create_app(self.temp.name)
         with upgraded.app_context():
-            self.assertEqual(db.one("PRAGMA user_version")[0], 11)
+            self.assertEqual(db.one("PRAGMA user_version")[0], 14)
             columns = {r[1] for r in db.query("PRAGMA table_info(comm_accounts)")}
             self.assertIn("login_name", columns)
             self.assertIn("approved", columns)
@@ -211,7 +211,7 @@ class SecurityTests(unittest.TestCase):
         c.close()
         upgraded = create_app(self.temp.name)
         with upgraded.app_context():
-            self.assertEqual(db.one("PRAGMA user_version")[0], 11)
+            self.assertEqual(db.one("PRAGMA user_version")[0], 14)
             tables = {r["name"] for r in db.query("SELECT name FROM sqlite_master WHERE type='table'")}
             for name in V11_TABLES:
                 self.assertIn(name, tables)
@@ -227,12 +227,12 @@ class SecurityTests(unittest.TestCase):
                     self.assertIn(column, present, f"{table}.{column}")
 
     def test_database_upgrades_in_place_to_version_four(self):
-        self.assertEqual(self.scalar("PRAGMA user_version"), 11)
+        self.assertEqual(self.scalar("PRAGMA user_version"), 14)
         with self.app.app_context():
             db.execute("UPDATE admins SET totp_enabled=1, totp_secret='ABC'")
         upgraded = create_app(self.temp.name)
         with upgraded.app_context():
-            self.assertEqual(db.one("PRAGMA user_version")[0], 11)
+            self.assertEqual(db.one("PRAGMA user_version")[0], 14)
             self.assertEqual(db.one("SELECT totp_enabled FROM admins")[0], 1)
             self.assertEqual(db.one("SELECT totp_secret FROM admins")[0], "ABC")
 

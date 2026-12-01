@@ -1,7 +1,7 @@
 {% extends "student/layout.html" %}
 {% block title %}{{ person.display_name }} · {{ site.name }}{% endblock %}
 {% block student %}
-<p class="crumb"><a href="{{ url_for('student_people') }}" class="backlink">← Classmates</a></p>
+<p class="crumb"><a href="{{ url_for('student_people') }}" class="backlink">← People</a></p>
 <section class="card profilecard">
   <div class="profilehead">
     <span class="avatar big profileav">{{ person.display_name[:1]|upper }}</span>

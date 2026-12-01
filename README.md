@@ -128,7 +128,8 @@ page you are on opens by itself, and the sidebar remembers your scroll position 
 again into small sections: **Website content** into *Pages and pictures*, *People and home* and *Site settings*, and
 **School records** into *Every day* and *Set up*. **Communication & Media** contains
 **Overview**, **Messages**, **Calls & meetings**, **Virtual classrooms**, **Live events**, **Media library**,
-**Communication history** and owner-only **Media settings**. Each area checks the signed-in role before it loads.
+**Communication history**, **Social moderation** and owner-only **Alumni** and **Media settings**. Each area checks the
+signed-in role before it loads.
 
 - **Messages** — private one-to-one chats, approved groups and class groups, plus attachments and unread badges.
   Staff can write to colleagues and to families in their own classes. Parents write to their child's teachers;
@@ -170,6 +171,35 @@ join. The server signs a short-lived RS256 room token (`aud=jitsi`, `iss=chat`, 
 and appends it to `https://8x8.vc/<app-id>/<room>`. The app id, kid and private key are never written to the database,
 templates, logs or release archives. *Media settings → Provider status* shows which of the three values the server has
 found, and warns when a partial setup is falling back to public Jitsi. Restart the site after changing the values.
+
+## Cherith Connect (pupil and alumni social hub)
+Pupils sign up at `/student/signup` with their full name, class and date of birth; their form teacher approves the
+account and they sign in at `/student/login`. Inside `/student` the hub has seven colour-coded tabs: a school news
+feed, People, Groups, Chat, Alerts, Profile and Settings.
+
+- **Feed** — posts to the whole school or the writer's own class, Like and Love reactions, comments, sharing and
+  reporting, with a Load older link instead of endless scrolling.
+- **People** — approved pupils and alumni with a search box; a profile page shows presence only when both sides allow it.
+- **Groups** — pupils create groups (up to 250 members), join open groups, rename or leave them. Each group has its own
+  chat that stays in step with membership.
+- **Chat** — private one-to-one chats, the school common room and group chats, with typing indicators, read marks and a
+  per-pupil switch to hide typing. Each pupil chooses whether new private chats come from everyone or classmates only.
+- **Alerts** — reactions, comments, shares, chat requests and reports arrive in one inbox, pruned after 30 days.
+- **Privacy** — each pupil controls whether classmates see them online, when they were last seen, typing and read marks.
+
+**Alumni.** Owners mark former pupils under *Communication & Media → Alumni* (admission number and the year they left)
+and turn on *Let former pupils join as alumni*. A former pupil then requests an account at `/alumni/join` with the name
+and date of birth the school holds, and the office approves it. Alumni sign in through the pupil portal, appear in
+People labelled "Alumni", join groups and the common room, and can chat with pupils and staff. An alumnus's first
+private chat with a pupil waits as a chat request until the pupil accepts; declining removes it.
+
+**Owner switches for heavier features.** *Media settings* also holds *Let pupils add one photo to a post* and *Turn on
+24-hour stories*, both off by default. When on, photos are resized and re-encoded before storage, and an expired story
+and its file are deleted the next time the feed is opened, so a small host is not surprised by storage growth.
+Voice notes and a GIF picker are not built.
+
+**Single-process note.** Online dots and typing indicators are kept in the memory of the running process. They work
+with one worker (the default) and reset when the site restarts; messaging itself is stored in the database.
 
 ## SS3 leavers' magazine
 *School life → SS3 Magazine* keeps one issue per year (for example **SS3 Magazine 2026**). Each issue has a cover,
@@ -251,7 +281,7 @@ It fills the database only with public website text; it never creates or changes
 pupils, applications or backups. Do not run it on a copy that belongs to another school.
 
 ## Tests
-`python -m unittest discover tests` (119 end-to-end tests: the premium public shell and home sequence, photo hero, button
+`python -m unittest discover tests` (the end-to-end suite: the premium public shell and home sequence, photo hero, button
 design, editorial gallery grade, admin screens, branding changes,
 validation, uploads, forms, inbox search and pages, School life pictures, videos and byte-range delivery, private expiring calls, teacher access,
 backup and restore, upgrade from an older database, roles, parent tracking, email queue with a stand-in mail server, school.env
@@ -268,7 +298,10 @@ entry per pupil, SS3-only entries, public covers with private articles, family s
 the writing toolbar and picture filters: HTML sanitising, range clamping, stored picture size and uncropped display,
 plus branches and the image book: the published-campus directory, menu and footer links only when branches exist, the
 main-campus address in the top bar, campuses on admission forms and the branch link on classes, and per-photo looks
-(presets and sliders) on gallery and magazine portraits with look-name and slider sanitising).
+(presets and sliders) on gallery and magazine portraits with look-name and slider sanitising), plus Cherith Connect:
+the school feed with reactions, comments and shares, people search and profiles, pupil alerts, groups with linked
+group chats, moderation actions and staff presence, alumni marking, joining and approval, pupil-approved alumni chat
+requests, and owner-gated photo posts and expiring stories.
 
 ## Security
 Passwords are hashed; all forms carry CSRF tokens; uploaded images are re-encoded and documents/videos limited by type and checked
