@@ -1,13 +1,14 @@
 {% extends "admin/base_admin.html" %}
-{% block title %}Import pupils · {{ site.name }}{% endblock %}
+{% block title %}Add many pupils · {{ site.name }}{% endblock %}
 {% block admin %}
-<h1>Import pupils</h1>
-<p class="lead">Add many pupils at once from a spreadsheet. Save the sheet as CSV (comma separated), with one pupil per row. Nothing is saved until you have checked the preview.</p>
+<h1>Add many pupils at once</h1>
+<p class="lead">Paste one pupil name per line and choose their class, or bring a spreadsheet. Admission numbers are filled in for you. Nothing is saved until you have checked the preview.</p>
 
 <div class="card">
-  <h3>Format</h3>
-  <p>Use these headings in the first row: <strong>{{ columns|join(', ') }}</strong>.</p>
-  <p>Only <strong>Admission number</strong>, <strong>Full name</strong> and <strong>Class</strong> are required. Write dates as YYYY-MM-DD. Class names must match a class you have already created{% if classes %} ({{ classes|map(attribute='name')|join(', ') }}){% endif %}.</p>
+  <h3>Two ways to do it</h3>
+  <p><strong>Names only:</strong> paste a list with one name per line, choose the class below, then check the rows.</p>
+  <p><strong>From a spreadsheet:</strong> save the sheet as CSV (comma separated) with a heading row. These headings are understood: <strong>{{ columns|join(', ') }}</strong>.</p>
+  <p>Only <strong>Full name</strong> is required. Leave <strong>Admission number</strong> empty and the school gives each pupil the next number. Class names must match a class you have already created{% if classes %} ({{ classes|map(attribute='name')|join(', ') }}){% endif %}.</p>
   <p class="meta">The pupil list can be <a href="{{ url_for('records_students_export') }}">downloaded as CSV</a> to use as a starting point. Names starting with = + - or @ are stored as plain text, never as spreadsheet formulas.</p>
 </div>
 
@@ -21,15 +22,16 @@
     <tr><th>Line</th><th>Admission no.</th><th>Pupil</th><th>Class</th><th>Result</th></tr>
     {% for r in rows %}<tr>
       <td>{{ r.line }}</td>
-      <td>{{ r.values.admission_no or '—' }}</td>
-      <td>{{ r.values.name or '—' }}</td>
-      <td>{{ r.class_name }}</td>
-      <td>{% if r.errors %}<strong class="bad">Not imported</strong><br><span class="bad">{{ r.errors.values()|join(' ') }}</span>{% else %}<span class="ok">Ready</span>{% endif %}</td>
+      <td>{{ r['values']['admission_no'] or '—' }}</td>
+      <td>{{ r['values']['name'] or '—' }}</td>
+      <td>{{ r['class_name'] }}</td>
+      <td>{% if r['errors'] %}<strong class="bad">Not imported</strong><br><span class="bad">{{ r['errors'].values()|join(' ') }}</span>{% else %}<span class="ok">Ready</span>{% endif %}</td>
     </tr>{% endfor %}
   </table></div>
   {% if not done %}
   <form method="post">
     {{ csrf_field() }}
+    <input type="hidden" name="class_id" value="{{ default_class_id or '' }}">
     <textarea name="data" hidden>{{ text }}</textarea>
     <p style="margin-top:16px"><button class="btn" {{ 'disabled' if not ready }}>Import {{ ready }} pupil{{ '' if ready == 1 else 's' }}</button>
       <a href="{{ url_for('records_students_import') }}">Start again</a></p>
@@ -41,8 +43,9 @@
 {% if not done %}
 <form method="post" enctype="multipart/form-data" class="formbox">
   {{ csrf_field() }}
+  <div class="field"><label for="class_id">Class for these pupils</label><select id="class_id" name="class_id"><option value="">Use the Class column in the file</option>{% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if default_class_id == c.id }}>{{ c.name }}</option>{% endfor %}</select></div>
   <div class="field"><label for="file">CSV file</label><input id="file" name="file" type="file" accept=".csv,text/csv"></div>
-  <div class="field"><label for="data">…or paste the rows here</label><textarea id="data" name="data" rows="6" placeholder="Admission number,Full name,Gender,Date of birth,Class,Guardian name,Guardian phone,Guardian email,Active (yes/no)"></textarea></div>
+  <div class="field"><label for="data">…or paste names (one per line) or spreadsheet rows (with a heading)</label><textarea id="data" name="data" rows="8" placeholder="Ada Obi&#10;Bola Ade&#10;Chidi Eze"></textarea></div>
   <button class="btn">Check the rows</button>
 </form>
 {% endif %}

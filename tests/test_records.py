@@ -161,7 +161,7 @@ class RecordsTests(unittest.TestCase):
     def test_pupil_records_validate_and_are_searchable(self):
         class_id = self.make_class("JSS 1")
         blank = self.owner.post("/admin/records/students/new", {"admission_no": "", "name": "", "class_id": ""}).data
-        self.assertIn(b"Enter an admission number", blank)
+        self.assertIn(b"Enter the pupil", blank)
         self.assertIn(b"Choose a class.", blank)
         future = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
         self.assertIn(b"cannot be in the future", self.owner.post(
@@ -177,6 +177,20 @@ class RecordsTests(unittest.TestCase):
         page = self.owner.get("/admin/records/students?q=Obi").data
         self.assertIn(b"Ada Obi", page)
         self.assertNotIn(b"Another", page)
+
+    def test_pupils_get_the_next_number_when_the_box_is_left_empty(self):
+        class_id = self.make_class("JSS 1")
+        year = datetime.date.today().year
+        self.owner.post("/admin/records/students/new", {
+            "admission_no": f"CS/{year}/004", "name": "Manual Number", "class_id": str(class_id)})
+        self.owner.post("/admin/records/students/new", {"name": "Ada Obi", "class_id": str(class_id)})
+        self.assertEqual(self.scalar("SELECT admission_no FROM students WHERE name='Ada Obi'"), f"CS/{year}/005")
+        self.owner.post("/admin/records/students/new", {"name": "Bola Ade", "class_id": str(class_id)})
+        self.assertEqual(self.scalar("SELECT admission_no FROM students WHERE name='Bola Ade'"), f"CS/{year}/006")
+        ada = self.scalar("SELECT id FROM students WHERE name='Ada Obi'")
+        self.owner.post(f"/admin/records/students/{ada}/edit",
+                        {"admission_no": "", "name": "Ada Obi", "class_id": str(class_id), "active": "1"})
+        self.assertEqual(self.scalar("SELECT admission_no FROM students WHERE id=?", (ada,)), f"CS/{year}/005")
 
     def test_removing_a_pupil_removes_their_private_records(self):
         record = self.prepare()
@@ -381,7 +395,7 @@ class RecordsTests(unittest.TestCase):
         with self.app.app_context():
             db.execute("INSERT INTO students(admission_no,name,class_id,active) VALUES('A-9','=SUM(1,2)',?,1)",
                        (class_id,))
-        self.assertIn(b"Import pupils from a spreadsheet", self.owner.get("/admin/records/students").data)
+        self.assertIn(b"Add many pupils at once", self.owner.get("/admin/records/students").data)
 
         export = self.owner.get("/admin/records/students/export")
         self.assertEqual(export.headers["Content-Disposition"], 'attachment; filename="pupils.csv"')
@@ -416,9 +430,9 @@ class RecordsTests(unittest.TestCase):
             "data": "full name,admission number,class\nChidi Eze,A-3,JSS 1\n", "confirm": "1"})
         self.assertIn(b"Chidi Eze", pasted.data)
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM students"), 4)
-        self.assertIn(b"Enter an admission number", self.owner.post(
+        self.assertIn(b"Enter the pupil", self.owner.post(
             "/admin/records/students/import",
-            {"data": "admission number,full name,class\n,,JSS 1\n", "confirm": "1"}).data)
+            {"data": "admission number,full name,class\nA-5,,JSS 1\n", "confirm": "1"}).data)
         self.assertIn(b"first row must be a heading", self.owner.post(
             "/admin/records/students/import", {"data": "A-4,No header,JSS 1\n"}).data)
 
@@ -426,6 +440,67 @@ class RecordsTests(unittest.TestCase):
         teacher = self.login("importer")
         self.assertEqual(teacher.get("/admin/records/students/import", follow=False).status_code, 403)
         self.assertEqual(teacher.get("/admin/records/students/export", follow=False).status_code, 403)
+
+    def test_a_sheet_without_numbers_gets_numbers_automatically(self):
+        class_id = self.make_class("JSS 1")
+        year = datetime.date.today().year
+        text = "Full name,Class,Guardian phone\nAda Obi,JSS 1,0803 000 0000\nBola Ade,JSS 1,\n"
+        done = self.owner.post("/admin/records/students/import", {"data": text, "confirm": "1"})
+        self.assertIn(b"2 pupils imported.", done.data)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM students WHERE class_id=?", (class_id,)), 2)
+        self.assertEqual(self.scalar("SELECT admission_no FROM students WHERE name='Ada Obi'"), f"CS/{year}/001")
+
+    def test_a_list_of_names_can_be_added_to_one_class_in_a_single_step(self):
+        class_id = self.make_class("JSS 1")
+        year = datetime.date.today().year
+        text = "Ada Obi\nBola Ade\nChidi Eze\n"
+        preview = self.owner.post("/admin/records/students/import", {"data": text, "class_id": str(class_id)})
+        self.assertIn(b"Check before importing", preview.data)
+        self.assertIn(f"CS/{year}/001".encode(), preview.data)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM students"), 0)
+        done = self.owner.post("/admin/records/students/import",
+                               {"data": text, "class_id": str(class_id), "confirm": "1"})
+        self.assertIn(b"3 pupils imported.", done.data)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM students WHERE class_id=?", (class_id,)), 3)
+        self.assertEqual(self.scalar("SELECT COUNT(DISTINCT admission_no) FROM students"), 3)
+
+    def test_a_form_teacher_can_add_and_edit_pupils_in_their_class_only(self):
+        teacher_id = self.make_teacher("form1")
+        mine = self.make_class("JSS 1")
+        other = self.make_class("JSS 2", "2")
+        self.owner.post(f"/admin/records/classes/{mine}/edit",
+                        {"name": "JSS 1", "sort": "1", "form_teacher_id": str(teacher_id)})
+        teacher = self.login("form1")
+        self.assertIn(b"/admin/records/students", teacher.get("/admin/records").data)
+        page = teacher.get("/admin/records/students")
+        self.assertIn(b"Add a pupil", page.data)
+        form = teacher.get("/admin/records/students/new").data.decode()
+        self.assertIn("JSS 1", form)
+        self.assertNotIn("JSS 2", form)
+
+        saved = teacher.post("/admin/records/students/new", {"name": "Ngozi Eze", "class_id": str(mine)})
+        self.assertIn(b"Pupil record saved.", saved.data)
+        ngozi = self.scalar("SELECT id FROM students WHERE name='Ngozi Eze'")
+        self.assertTrue(self.scalar("SELECT admission_no FROM students WHERE id=?", (ngozi,)))
+        self.assertIn(b"Choose a class you look after", teacher.post(
+            "/admin/records/students/new", {"name": "Wrong Class", "class_id": str(other)}).data)
+
+        outsider = self.make_student(other, "B-1", "Chidi Eze")
+        self.assertNotIn(b"Chidi Eze", teacher.get("/admin/records/students").data)
+        self.assertEqual(teacher.get(f"/admin/records/students/{outsider}/edit", follow=False).status_code, 404)
+        self.assertEqual(teacher.post(f"/admin/records/students/{outsider}/delete", follow=False).status_code, 403)
+        self.assertEqual(teacher.post(f"/admin/records/students/{ngozi}/delete", follow=False).status_code, 403)
+        self.assertIn(b"Ngozi Eze", teacher.get(f"/admin/records/students/{ngozi}/edit").data)
+        self.assertNotIn(b'button class="link">Remove', teacher.get("/admin/records/students").data)
+        self.assertIn(b"Ngozi Eze", teacher.get("/admin/records/students?q=Ngozi").data)
+        export = teacher.get("/admin/records/students/export").data.decode()
+        self.assertIn("Ngozi Eze", export)
+        self.assertNotIn("Chidi Eze", export)
+
+        preview = teacher.post("/admin/records/students/import", {"data": "Tunde Bakare\n", "class_id": str(mine)})
+        self.assertIn(b"Check before importing", preview.data)
+        self.assertIn(b"Choose a class you look after", teacher.post(
+            "/admin/records/students/import", {"data": "Bad Pupil\n", "class_id": str(other)}).data)
 
     # ---------- fees ledger ----------
     def test_fees_are_invoiced_and_paid_in_parts_with_receipts(self):

@@ -2,10 +2,10 @@
 {% block title %}Students · {{ site.name }}{% endblock %}
 {% block admin %}
 <h1>Students</h1>
-<p class="lead">Pupil records used by the class register, assessment scores and report cards. Removing a pupil also removes their scores, attendance and comments.</p>
+<p class="lead">Pupil records used by the class register, assessment scores and report cards. Leave the admission number empty and the school gives each pupil the next number.{% if can('owner') %} Removing a pupil also removes their scores, attendance and comments.{% endif %}</p>
 {% if not classes %}<div class="msg error">Create a class first under <a href="{{ url_for('records_classes_list') }}">Classes and subjects</a>.</div>{% endif %}
 <a class="btn inline" href="{{ url_for('records_student_new') }}">+ Add a pupil</a>
-<a class="btn inline outline" href="{{ url_for('records_students_import') }}">Import pupils from a spreadsheet</a>
+<a class="btn inline outline" href="{{ url_for('records_students_import') }}">Add many pupils at once</a>
 <a href="{{ url_for('records_students_export') }}">Export the pupil list (CSV)</a>
 
 <form method="get" class="card filter-grid">
@@ -23,7 +23,7 @@
     <td>{{ s.guardian_name or '—' }}{% if s.guardian_phone %}<br><span class="meta">{{ s.guardian_phone }}</span>{% endif %}</td>
     <td>{{ 'Active' if s.active else 'Inactive' }}</td>
     <td class="actions"><a href="{{ url_for('records_student_edit', student_id=s.id) }}">Edit</a>
-      <form method="post" action="{{ url_for('records_student_delete', student_id=s.id) }}" data-confirm="Remove {{ s.name }} and all of their scores, attendance and report comments?">{{ csrf_field() }}<button class="link">Remove</button></form></td>
+      {% if can('owner') %}<form method="post" action="{{ url_for('records_student_delete', student_id=s.id) }}" data-confirm="Remove {{ s.name }} and all of their scores, attendance and report comments?">{{ csrf_field() }}<button class="link">Remove</button></form>{% endif %}</td>
   </tr>{% else %}<tr><td colspan="6">{% if q or class_id %}No pupils match these filters. <a href="{{ url_for('records_students') }}">Clear filters</a>.{% else %}No pupils yet. Add the first pupil above.{% endif %}</td></tr>{% endfor %}
 </table></div>
 {% endblock %}

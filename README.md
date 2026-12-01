@@ -69,9 +69,14 @@ Teachers then mark the daily register, enter assessment marks and print report c
 - **Parents check published results** at `/results`. The pupil’s admission number and date of birth must both match; the
   session lasts 30 minutes and attempts are rate-limited. Only published terms appear, and only the staff-written report
   (never private notes or other pupils). The footer links to the checker on every page.
-- **Import pupils** from a CSV file under **Students** (owner only). The file needs a heading row with at least admission
-  number, full name and class; the preview marks each row Ready or Not imported before anything is saved. **Export the pupil
-  list** as CSV from the same screen. Names that start with `=`, `+`, `-` or `@` are stored as plain text.
+- **Add pupils** under **Students**. The admission number is optional: leave it empty and the school assigns the next number
+  (for example `CS/2026/001`, set the prefix under **Site settings → Assessment and reports**). A form teacher can add, edit
+  and remove pupils in the classes where they are the form teacher; owners can work across every class.
+- **Add many pupils at once** under **Students → Add many pupils at once**. Paste one name per line and choose the class, or
+  import a CSV with a heading row containing at least **Full name** (class can come from the chosen class or a **Class**
+  column); admission numbers are filled in automatically. The preview marks each row Ready or Not imported before anything is
+  saved. **Export the pupil list** as CSV from the same screen (form teachers see their own classes). Names that start with
+  `=`, `+`, `-` or `@` are stored as plain text.
 - **Fees** (owner only): add fee items to a class and term, **generate invoices** for every active pupil, then record full or
   part payments against a pupil. Each payment prints a receipt carrying the school header, the balance and the “received by”
   staff name. Payments cannot exceed the outstanding balance. The currency symbol and receipt note are under

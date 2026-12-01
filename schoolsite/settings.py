@@ -120,6 +120,8 @@ DEFS = [
     d("maintenance_on", "announce", "Maintenance mode", "bool", "0", "Visitors see a “be right back” page. You can still log in to the admin."),
     d("maintenance_text", "announce", "Maintenance message", default="We’re updating the site. Please check back soon."),
 
+    d("pupil_no_prefix", "records", "Pupil number prefix", maxlength=12,
+      help="The letters before each new admission number, for example ABC gives ABC/2026/001. Leave empty to use your short name or school initials."),
     d("report_title", "records", "Report card title", default="Termly report card", maxlength=80),
     d("report_show_breakdown", "records", "Show the CA and exam breakdown", "bool", "1",
       "Untick to print only each subject’s total, grade and remark."),

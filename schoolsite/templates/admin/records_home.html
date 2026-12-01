@@ -40,6 +40,12 @@
     {% endfor %}</table></div>
   {% else %}<p class="meta">You have not been assigned a class and subject yet. Ask an owner to add you under <em>Class subjects</em>.</p>{% endif %}
 </section>
+{% if form_classes %}
+<section class="card"><h2>My form class</h2>
+  <p class="meta">These are the classes you look after. You can add a pupil and keep their contact details up to date; owners see every class.</p>
+  <ul>{% for c in form_classes %}<li><a href="{{ url_for('records_students', class_id=c.id) }}">{{ c.name }}</a> — <a href="{{ url_for('records_student_new') }}">add a pupil</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% endif %}
 
 <section class="card"><h2>How the records work</h2>

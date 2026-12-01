@@ -71,6 +71,7 @@ def create_app(data_dir=None):
     @app.context_processor
     def _site():
         s = settings.all()
+        me = security.current_admin()
         up = lambda p: url_for("uploads", path=p) if p else None
         col = lambda k: s[k] if re.match(r"^#[0-9a-fA-F]{6}$", s[k] or "") else settings.BY_KEY[k]["default"]
         s = {**s, **{k: col(k) for k in ("color_primary", "color_accent", "color_background", "color_surface")}}
@@ -114,7 +115,9 @@ def create_app(data_dir=None):
             "branches_in_menu": branches_in_menu,
             "social": social, "whatsapp_url": f"https://wa.me/{digits}" if digits else "",
             "stats": [(s[f"stat{i}_value"], s[f"stat{i}_label"]) for i in range(1, 5) if s[f"stat{i}_value"]],
-            "is_admin": bool(security.current_admin()),
+            "is_admin": bool(me),
+            "is_form_teacher": bool(me and me["role"] == "teacher"
+                                     and db.one("SELECT 1 FROM classes WHERE form_teacher_id=? LIMIT 1", (me["id"],))),
         }
         import datetime
         return {"s": s, "site": site, "now_year": datetime.date.today().year}

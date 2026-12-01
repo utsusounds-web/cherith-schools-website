@@ -26,6 +26,51 @@ def owner_required(view):
     return admin_required(wrapped)
 
 
+def _form_classes(me):
+    if me["role"] == "owner":
+        return _classes()
+    return db.query("SELECT * FROM classes WHERE form_teacher_id=? ORDER BY sort, name", (me["id"],))
+
+
+def students_staff_required(view):
+    """Owners add anywhere; a form teacher may add pupils to the classes they look after."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        me = security.current_admin()
+        if not (security.can("owner") or (me["role"] == "teacher" and _form_classes(me))):
+            abort(403)
+        return view(*args, **kwargs)
+    return admin_required(wrapped)
+
+
+def _admission_prefix():
+    s = settings.all()
+    chosen = re.sub(r"[^A-Za-z0-9]", "", s["pupil_no_prefix"] or "")
+    if chosen:
+        return chosen.upper()[:10]
+    short = re.sub(r"[^A-Za-z0-9]", "", s["short_name"] or "")
+    if short:
+        return short.upper()[:10]
+    initials = "".join(word[0] for word in re.findall(r"[A-Za-z0-9]+", s["school_name"] or ""))
+    return initials.upper()[:6] or "PUPIL"
+
+
+def next_admission_no(taken=None):
+    """The next school number, e.g. CS/2026/001, skipping any number already in use."""
+    year = datetime.date.today().year
+    prefix = _admission_prefix()
+    if taken is None:
+        taken = {row["admission_no"].strip().casefold() for row in db.query("SELECT admission_no FROM students")}
+    pattern = re.compile(rf"^{re.escape(prefix)}/{year}/(\d+)$", re.I)
+    seq = max((int(m.group(1)) for m in map(pattern.match, taken) if m), default=0)
+    while True:
+        seq += 1
+        candidate = f"{prefix}/{year}/{seq:03d}"
+        if candidate.casefold() not in taken:
+            taken.add(candidate.casefold())
+            return candidate
+
+
 def _terms():
     return db.query("SELECT * FROM terms ORDER BY is_current DESC, session DESC, id DESC")
 
@@ -295,7 +340,7 @@ def register(app):
             ("Add subjects", db.one("SELECT COUNT(*) FROM subjects")[0] > 0, url_for("records_subjects_list"),
              "Mathematics, English, Basic Science and so on."),
             ("Add students", db.one("SELECT COUNT(*) FROM students")[0] > 0, url_for("records_students"),
-             "Each pupil needs an admission number and a class."),
+             "Leave the admission number empty and the school numbers each pupil."),
             ("Assign subjects to classes", db.one("SELECT COUNT(*) FROM class_subjects")[0] > 0,
              url_for("records_assignments_list"), "Choose the teacher responsible for each subject."),
             ("Create a term", db.one("SELECT COUNT(*) FROM terms")[0] > 0, url_for("records_terms_list"),
@@ -307,7 +352,8 @@ def register(app):
              "Open a class and subject, then enter each pupil’s marks."),
         )]
         return render_template("admin/records_home.html", term=term, classes=classes, pairs=pairs,
-                               summary=summary, checklist=checklist, me=me)
+                               summary=summary, checklist=checklist, me=me,
+                               form_classes=_form_classes(me) if me["role"] != "owner" else [])
 
     app.add_url_rule("/admin/records", "records_home", admin_required(records_home))
 
@@ -322,7 +368,7 @@ def register(app):
                            "help": "Leave as “Not set” if your school has one campus."},
                           {"name": "form_teacher_id", "label": "Form teacher (optional)", "type": "select",
                            "options": _teacher_options,
-                           "help": "The form teacher approves pupil accounts for this class."},
+                           "help": "The form teacher approves pupil accounts and can add pupils to this class."},
                           {"name": "sort", "label": "Order (1 comes first)", "type": "number", "min": 0, "max": 999, "default": 0}],
                   columns=[("name", "Class"), ("branch_name", "Branch"), ("form_teacher", "Form teacher"), ("sort", "Order")],
                   list_sql="""SELECT c.id, c.name, COALESCE(b.name, '—') AS branch_name,
@@ -399,12 +445,14 @@ def register(app):
                   list_sql="SELECT id, min_percent, grade, remark, sort FROM grade_bands ORDER BY min_percent DESC, sort, id")
 
     # ---------------- students ----------------
-    def student_values(form, existing=None):
+    def student_values(form, existing=None, taken=None):
         values = {name: (form.get(name) or "").strip() for name in
                   ("admission_no", "name", "gender", "date_of_birth", "class_id", "guardian_name", "guardian_phone", "guardian_email")}
         errors = {}
-        if not values["admission_no"] or len(values["admission_no"]) > 40:
-            errors["admission_no"] = "Enter an admission number (up to 40 characters)."
+        if len(values["admission_no"]) > 40:
+            errors["admission_no"] = "Use at most 40 characters for the admission number."
+        elif not values["admission_no"]:
+            values["admission_no"] = existing["admission_no"] if existing is not None else next_admission_no(taken)
         if not values["name"] or len(values["name"]) > 120:
             errors["name"] = "Enter the pupil’s full name (up to 120 characters)."
         if values["gender"] not in ("", "Male", "Female", "Other"):
@@ -437,27 +485,40 @@ def register(app):
 
     def students():
         me = security.current_admin()
+        classes = _form_classes(me)
+        allowed = [c["id"] for c in classes]
         q = request.args.get("q", "").strip()[:120]
         class_id = request.args.get("class_id", type=int)
-        where, args = ["1=1"], []
+        where, args = ["s.class_id IN (%s)" % ",".join("?" for _ in allowed)], list(allowed)
         if q:
             where.append("(s.name LIKE ? OR s.admission_no LIKE ? OR s.guardian_name LIKE ? OR s.guardian_phone LIKE ?)")
             args.extend([f"%{q}%"] * 4)
-        if class_id:
+        if class_id in allowed:
             where.append("s.class_id=?")
             args.append(class_id)
-        rows = db.query("SELECT s.*, c.name AS class_name FROM students s JOIN classes c ON c.id=s.class_id WHERE "
-                        + " AND ".join(where) + " ORDER BY c.sort, c.name, s.name", args)
-        return render_template("admin/records_students.html", rows=rows, classes=_classes(), q=q, class_id=class_id)
+        else:
+            class_id = None
+        rows = (db.query("SELECT s.*, c.name AS class_name FROM students s JOIN classes c ON c.id=s.class_id WHERE "
+                         + " AND ".join(where) + " ORDER BY c.sort, c.name, s.name", args) if allowed else [])
+        return render_template("admin/records_students.html", rows=rows, classes=classes, q=q, class_id=class_id)
 
-    app.add_url_rule("/admin/records/students", "records_students", owner_required(students))
+    app.add_url_rule("/admin/records/students", "records_students", students_staff_required(students))
 
     def student_form(student_id=None):
+        me = security.current_admin()
+        classes = _form_classes(me)
+        allowed = {c["id"] for c in classes}
         existing = _student(student_id) if student_id else None
+        if existing is not None and existing["class_id"] not in allowed:
+            abort(404)
         values = dict(existing) if existing else {"gender": "", "active": 1}
+        if existing is None and len(classes) == 1:
+            values["class_id"] = classes[0]["id"]
         errors = {}
         if request.method == "POST":
             values, errors = student_values(request.form, existing)
+            if values["class_id"] not in allowed and "class_id" not in errors:
+                errors["class_id"] = "Choose a class you look after."
             if existing is not None:
                 values["id"] = existing["id"]
             if not errors:
@@ -480,14 +541,14 @@ def register(app):
                 except sqlite3.IntegrityError:
                     errors["admission_no"] = "That admission number is already used."
                 else:
-                    flash("Pupil record saved.", "success")
+                    flash(f"Pupil record saved. Admission number {values['admission_no']}.", "success")
                     return redirect(url_for("records_students"))
         return render_template("admin/records_student_form.html", values=values, errors=errors, editing=bool(existing),
-                               classes=_classes())
+                               classes=classes)
 
-    app.add_url_rule("/admin/records/students/new", "records_student_new", owner_required(student_form), methods=["GET", "POST"])
+    app.add_url_rule("/admin/records/students/new", "records_student_new", students_staff_required(student_form), methods=["GET", "POST"])
     app.add_url_rule("/admin/records/students/<int:student_id>/edit", "records_student_edit",
-                     owner_required(student_form), methods=["GET", "POST"])
+                     students_staff_required(student_form), methods=["GET", "POST"])
 
     def student_delete(student_id):
         row = _student(student_id)
@@ -521,21 +582,30 @@ def register(app):
         key = re.sub(r"[^a-z0-9]+", "_", cell.strip().lower()).strip("_")
         return HEADER_ALIASES.get(key, key)
 
-    def _pupil_rows(text):
-        classes = {row["name"].strip().casefold(): row["id"] for row in _classes()}
+    def _pupil_rows(text, allowed=None, default_class_id=None):
+        allowed_rows = allowed if allowed is not None else _classes()
+        every = {row["name"].strip().casefold(): row["id"] for row in _classes()}
+        classes = {row["name"].strip().casefold(): row["id"] for row in allowed_rows}
+        default_name = next((row["name"] for row in allowed_rows if row["id"] == default_class_id), "")
         taken = {row["admission_no"].strip().casefold() for row in db.query("SELECT admission_no FROM students")}
-        header, entries, seen = None, [], set()
-        for number, raw in enumerate(csv.reader(io.StringIO(text)), 1):
-            if not any(cell.strip() for cell in raw):
-                continue
-            if header is None:
-                header = [_header_key(cell) for cell in raw]
-                if "admission_no" not in header or "name" not in header:
-                    return [], ("The first row must be a heading. Include at least "
-                                "“Admission number” and “Full name”.")
-                continue
-            cells = {header[i]: raw[i].strip() for i in range(min(len(header), len(raw)))}
-            class_name = cells.get("class", "")
+        lines = [raw for raw in csv.reader(io.StringIO(text)) if any(cell.strip() for cell in raw)]
+        if not lines:
+            return [], ""
+        header = [_header_key(cell) for cell in lines[0]]
+        csv_mode = "name" in header
+        if not csv_mode and not default_class_id:
+            return [], ("The first row must be a heading with at least “Full name”, or choose a class "
+                        "and paste one name per line.")
+        entries, seen = [], set()
+        body = lines[1:] if csv_mode else lines
+        for number, raw in enumerate(body, 2 if csv_mode else 1):
+            if csv_mode:
+                cells = {header[i]: raw[i].strip() for i in range(min(len(header), len(raw)))}
+            else:
+                if len(raw) != 1:
+                    return [], "Write one pupil name per line, or start with a heading row."
+                cells = {"name": raw[0].strip()}
+            class_name = cells.get("class", "") or default_name
             values, errors = student_values({
                 "admission_no": cells.get("admission_no", ""), "name": cells.get("name", ""),
                 "gender": {"m": "Male", "f": "Female"}.get(cells.get("gender", "").lower(),
@@ -544,18 +614,20 @@ def register(app):
                 "class_id": str(classes.get(class_name.casefold(), "")),
                 "guardian_name": cells.get("guardian_name", ""),
                 "guardian_phone": cells.get("guardian_phone", ""),
-                "guardian_email": cells.get("guardian_email", "")})
+                "guardian_email": cells.get("guardian_email", "")}, taken=taken)
             if not class_name:
                 errors["class_id"] = "Enter the class name."
             elif class_name.casefold() not in classes:
-                errors["class_id"] = f"No class named “{class_name}”. Create it first, or fix the spelling."
-            admission = values["admission_no"].casefold()
-            if admission:
-                if admission in taken:
-                    errors["admission_no"] = "That admission number is already used."
-                elif admission in seen:
+                errors["class_id"] = ("You can only add pupils to classes you look after."
+                                      if class_name.casefold() in every else
+                                      f"No class named “{class_name}”. Create it first, or fix the spelling.")
+            typed = (cells.get("admission_no") or "").strip().casefold()
+            if typed:
+                if typed in seen:
                     errors["admission_no"] = "Another row in this file uses the same admission number."
-                seen.add(admission)
+                elif typed in taken:
+                    errors["admission_no"] = "That admission number is already used."
+                seen.add(typed)
             active = cells.get("active", "").lower()
             if active in ("", "yes", "y", "true", "1"):
                 values["active"] = 1
@@ -569,10 +641,14 @@ def register(app):
         return entries, ""
 
     def students_export():
+        me = security.current_admin()
+        places = [c["id"] for c in _form_classes(me)]
         rows = db.query("""SELECT s.admission_no, s.name, s.gender, s.date_of_birth, c.name AS class_name,
                                   s.guardian_name, s.guardian_phone, s.guardian_email, s.active
                            FROM students s JOIN classes c ON c.id=s.class_id
-                           ORDER BY c.sort, c.name, s.name, s.admission_no""")
+                           WHERE s.class_id IN (%s)
+                           ORDER BY c.sort, c.name, s.name, s.admission_no""" % ",".join("?" for _ in places),
+                        places) if places else []
         buf = io.StringIO()
         writer = csv.writer(buf)
         writer.writerow([label for _, label in PUPIL_COLUMNS])
@@ -585,10 +661,17 @@ def register(app):
         return Response(buf.getvalue(), mimetype="text/csv; charset=utf-8",
                         headers={"Content-Disposition": 'attachment; filename="pupils.csv"'})
 
-    app.add_url_rule("/admin/records/students/export", "records_students_export", owner_required(students_export))
+    app.add_url_rule("/admin/records/students/export", "records_students_export",
+                     students_staff_required(students_export))
 
     def students_import():
+        me = security.current_admin()
+        classes = _form_classes(me)
+        allowed = {c["id"] for c in classes}
+        default_class_id = request.values.get("class_id", type=int)
         rows, error, text, done = [], "", "", 0
+        if default_class_id and default_class_id not in allowed:
+            error, default_class_id = "Choose a class you look after.", None
         if request.method == "POST":
             text = request.form.get("data", "")
             upload = request.files.get("file")
@@ -604,7 +687,7 @@ def register(app):
             if not error and not text.strip():
                 error = "Choose a CSV file, or paste the rows into the box."
             if not error:
-                rows, error = _pupil_rows(text)
+                rows, error = _pupil_rows(text, classes, default_class_id)
                 if not error and not rows:
                     error = "No pupil rows were found in this file."
             if not error and request.form.get("confirm") == "1":
@@ -631,11 +714,11 @@ def register(app):
                     error = "No rows could be imported. Fix the problems listed below and try again."
         ready = sum(1 for entry in rows if not entry["errors"])
         return render_template("admin/records_students_import.html", rows=rows, error=error, text=text,
-                               done=done, ready=ready, classes=_classes(),
+                               done=done, ready=ready, classes=classes, default_class_id=default_class_id,
                                columns=[label for _, label in PUPIL_COLUMNS])
 
     app.add_url_rule("/admin/records/students/import", "records_students_import",
-                     owner_required(students_import), methods=["GET", "POST"])
+                     students_staff_required(students_import), methods=["GET", "POST"])
 
     # ---------------- fees ledger ----------------
     PAYMENT_METHODS = [("cash", "Cash"), ("transfer", "Bank transfer"), ("pos", "POS / card"),
