@@ -1,0 +1,30 @@
+{% extends "teacher/layout.html" %}
+{% block title %}{{ a.title }} · Assignment{% endblock %}
+{% block teacher %}
+<div class="studpagehead"><h1>{{ a.title }}</h1>
+<p class="meta">{{ a.class_name }}{% if a.subject_name %} · {{ a.subject_name }}{% endif %}{% if a.due_at %} · Due {{ a.due_at }}{% endif %}</p></div>
+{% if a.instructions %}<div class="card"><h2>Instructions</h2><p style="white-space:pre-wrap">{{ a.instructions }}</p></div>{% endif %}
+{% if a.attachment_id %}<p><a href="{{ url_for('records_assignment_file', aid=a.id) }}">📎 {{ a.attachment_title or 'Assignment file' }}</a></p>{% endif %}
+<section class="card">
+  <h2>Submissions ({{ subs|length }})</h2>
+  {% if subs %}
+  <div class="tablewrap"><table><thead><tr><th>Pupil</th><th>Submitted</th><th>Answer</th><th>Grade</th><th>Feedback</th><th>Mark</th></tr></thead><tbody>
+    {% for s in subs %}<tr>
+      <td>{{ s.display_name or s.username }}</td>
+      <td>{{ s.submitted|comm_dt if s.submitted else '—' }}</td>
+      <td style="max-width:260px;white-space:pre-wrap">{{ s.body or '—' }}{% if s.attachment_id %}<br><a href="{{ url_for('records_submission_file', sid=s.id) }}">📎 {{ s.file_title or 'Submitted file' }}</a>{% endif %}</td>
+      <td>{{ s.grade or '—' }}</td>
+      <td style="max-width:220px;white-space:pre-wrap">{{ s.feedback or '—' }}</td>
+      <td>
+        <form method="post" action="{{ url_for('teacher_assignment_mark', sid=s.id) }}" class="stack" style="min-width:220px">{{ csrf_field() }}
+          <input name="grade" placeholder="Grade (e.g. A, 18/20)" value="{{ s.grade or '' }}" maxlength="40">
+          <textarea name="feedback" rows="2" placeholder="Feedback" maxlength="2000">{{ s.feedback or '' }}</textarea>
+          <button class="btn small inline">Save</button>
+        </form>
+      </td>
+    </tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="empty">No submissions yet.</p>{% endif %}
+</section>
+<p><a class="btn ghostdark inline" href="{{ url_for('teacher_assignments', class_id=a.class_id) }}">Back to assignments</a></p>
+{% endblock %}

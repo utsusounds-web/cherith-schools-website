@@ -20,9 +20,6 @@
     {% for m in msgs %}{{ render_message(m, kind, mid, can_pin) }}{% else %}<p class="empty">No messages yet. Say hello below.</p>{% endfor %}
   </div>
   <div class="typingrow" data-typingrow hidden></div>
-  {% if pending %}
-  <p class="empty">This chat request is waiting for the pupil to accept. You can write once they accept.</p>
-  {% else %}
   <form method="post" enctype="multipart/form-data" class="composer">{{ csrf_field() }}
     <input type="hidden" name="reply_to" value="">
     <div class="replybar" hidden><span></span><button type="button" data-reply-clear aria-label="Cancel reply">×</button></div>
@@ -30,7 +27,6 @@
     <textarea id="msgbody" name="body" rows="2" maxlength="4000" placeholder="Write a message…"></textarea>
     <div class="composerbar"><label class="filepick">Attach <input type="file" name="attachment"></label><button class="btn inline">Send</button></div>
   </form>
-  {% endif %}
 </section>
 <p class="meta">This conversation is private to the people listed above. Do not share screenshots of other pupils.</p>
 {% endblock %}

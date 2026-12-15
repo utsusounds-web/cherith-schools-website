@@ -167,7 +167,7 @@ def register(app):
         if role == "admissions":
             return redirect(url_for("inbox"))
         if role == "teacher":
-            return redirect(url_for("records_home"))
+            return redirect(url_for("teacher_home"))
         n = lambda sql: db.one(sql)[0]
         s = settings.all()
         today = datetime.date.today()

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}New teacher account · {{ site.name }}{% endblock %}
+{% block bodyclass %}authbody{% endblock %}
+{% block body %}
+<div class="authwrap"><div class="authshell">
+  <div class="authside">
+    <a class="authbrand big" href="{{ url_for('home') }}">
+      {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+      <span>{{ site.name }}<small>Teacher Portal</small></span></a>
+    <h2>Join as a teacher</h2>
+    <ul class="authpoints">
+      <li>Create your own password</li>
+      <li>Management approves, then assigns your classes</li>
+      <li>Your score sheets appear automatically</li>
+    </ul>
+  </div>
+  <section class="authcard pro">
+    <p class="eyebrow">Teacher Portal</p>
+    <h1>Create a teacher account</h1>
+    {% if sent %}
+      <div class="msg success" role="status">Thank you. Your account has been created and is <strong>waiting for management approval</strong>. You will be able to sign in once the school approves it and assigns your classes.</div>
+      <p><a class="btn inline" href="{{ url_for('teacher_login') }}">Go to teacher sign in</a></p>
+    {% else %}
+      <p class="meta">Fill this in, then wait for the school to approve you and assign your classes/subjects.</p>
+      {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
+      <form method="post" class="proform">{{ csrf_field() }}
+        <label>Full name<input name="name" value="{{ values.name }}" maxlength="120" required autocomplete="name"></label>
+        <label>Email<input type="email" name="email" value="{{ values.email }}" maxlength="190" required autocomplete="email"></label>
+        <label>Phone<input name="phone" value="{{ values.phone }}" maxlength="40" autocomplete="tel"></label>
+        <label>Subject(s) you teach<input name="subjects" value="{{ values.subjects }}" maxlength="300" placeholder="e.g. Physics, Mathematics"></label>
+        <label>Password<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+        <label>Repeat password<input type="password" name="confirm" minlength="8" required autocomplete="new-password"></label>
+        <button class="btn accent btn-block">Create account</button>
+      </form>
+      <p class="meta authswitch">Already have an account? <a href="{{ url_for('teacher_login') }}">Sign in</a></p>
+    {% endif %}
+  </section>
+</div></div>
+{% endblock %}

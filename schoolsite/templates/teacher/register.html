@@ -1,0 +1,21 @@
+{% extends "teacher/layout.html" %}
+{% block title %}Register · {{ cls.name }}{% endblock %}
+{% block teacher %}
+<div class="studpagehead"><h1>Register — {{ cls.name }}</h1>
+<p class="meta"><a href="{{ url_for('teacher_class_workspace', cid=cls.id) }}">← Class workspace</a></p></div>
+<form method="get" class="inlineform">
+  <label>Date <input type="date" name="date" value="{{ day }}" onchange="this.form.submit()"></label>
+</form>
+<form method="post" class="card">{{ csrf_field() }}
+  <input type="hidden" name="date" value="{{ day }}">
+  <div class="tablewrap"><table><thead><tr><th>Pupil</th><th>Present</th><th>Absent</th><th>Late</th></tr></thead><tbody>
+    {% for p in pupils %}{% set st = taken.get(p.id) %}
+    <tr><td><strong>{{ p.name }}</strong><br><span class="meta">{{ p.admission_no }}</span></td>
+      {% for v in ('present','absent','late') %}
+      <td><input type="radio" name="state_{{ p.id }}" value="{{ v }}" {{ 'checked' if st == v }} aria-label="{{ p.name }} {{ v }}"></td>
+      {% endfor %}</tr>
+    {% else %}<tr><td colspan="4" class="empty">No pupils in this class.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p><button class="btn">Save register for {{ day }}</button></p>
+</form>
+{% endblock %}

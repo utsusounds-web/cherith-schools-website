@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Teacher sign in · {{ site.name }}{% endblock %}
+{% block bodyclass %}authbody{% endblock %}
+{% block body %}
+<div class="authwrap"><div class="authshell">
+  <div class="authside">
+    <a class="authbrand big" href="{{ url_for('home') }}">
+      {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+      <span>{{ site.name }}<small>Teacher Portal</small></span></a>
+    <h2>Your classroom, in one place</h2>
+    <ul class="authpoints">
+      <li>Your classes, pupils and timetable</li>
+      <li>Score sheets and class results</li>
+      <li>Assignments, books and online classes</li>
+    </ul>
+  </div>
+  <section class="authcard pro">
+    <p class="eyebrow">Teacher Portal</p>
+    <h1>Sign in</h1>
+    <p class="meta">Use your own teacher username/email and password — this is separate from the management admin panel.</p>
+    {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" class="proform">{{ csrf_field() }}
+      <label>Username or email<input name="username" value="{{ who }}" required autocomplete="username" placeholder="Your teacher username or email"></label>
+      <label>Password<input type="password" name="password" required autocomplete="current-password" placeholder="Your password"></label>
+      <button class="btn accent btn-block">Sign in to Teacher Portal</button>
+    </form>
+    <p class="meta authswitch">New teacher? <a href="{{ url_for('teacher_signup') }}">Create your account</a></p>
+    <div class="authlinksrow">
+      <a href="{{ url_for('student_login') }}">Pupil sign in</a>
+      <a href="{{ url_for('family_login') }}">Parent portal</a>
+      <a href="{{ url_for('admin_login') }}">Management sign in</a>
+      <a href="{{ url_for('home') }}">← School website</a>
+    </div>
+  </section>
+</div></div>
+{% endblock %}

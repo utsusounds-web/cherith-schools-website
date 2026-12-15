@@ -16,7 +16,14 @@
     <ul class="checklist">{% for label, ok, link in checklist %}<li class="{{ 'done' if ok }}"><a href="{{ link }}">{{ '✓' if ok else '○' }} {{ label }}</a></li>{% endfor %}</ul>
     <p class="meta"><a href="{{ url_for('admin_guide') }}">Open the full admin guide</a></p></div>
   <div class="card"><h3>Visits, last 14 days</h3>
-    <div class="bars" role="img" aria-label="Visits per day">{% for day, n in series %}<div title="{{ day }}: {{ n }}"><i style="height:{{ (n / peak * 100)|round }}%"></i></div>{% endfor %}</div>
+    <svg class="visitchart" viewBox="0 0 560 150" role="img" aria-label="Visits per day, last 14 days">
+      {% for day, n in series %}{% set x = loop.index0 * 40 %}{% set h = (n / peak * 100)|round(1) %}
+      <rect x="{{ x + 6 }}" y="{{ 118 - h }}" width="28" height="{{ h }}" rx="4" fill="var(--primary)"><title>{{ day }}: {{ n }} visit{{ '' if n == 1 else 's' }}</title></rect>
+      {% if n %}<text x="{{ x + 20 }}" y="{{ 111 - h }}" text-anchor="middle" class="chartval">{{ n }}</text>{% endif %}
+      <text x="{{ x + 20 }}" y="134" text-anchor="middle" class="chartlbl">{{ day[5:] }}</text>
+      {% endfor %}
+      <line x1="0" y1="118" x2="560" y2="118" stroke="var(--line)" stroke-width="1.5"/>
+    </svg>
     <p class="meta">{{ total }} visits in total. No personal data is stored.</p></div>
 </div>
 {% if can('admissions') %}<div class="twocol">

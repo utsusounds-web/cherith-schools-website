@@ -12,7 +12,7 @@
     {% if messageable %}
     <form method="post" action="{{ url_for('student_chat_start') }}">{{ csrf_field() }}
       <input type="hidden" name="to" value="{{ person.id }}"><button class="btn inline">Message</button></form>
-    {% else %}<p class="meta">This pupil chats with classmates only.</p>{% endif %}
+    {% else %}<p class="meta">Messaging isn’t available for this account right now.</p>{% endif %}
   </div>
 </section>
 <p class="meta">Presence follows each pupil's privacy setting. Nothing else is shared here.</p>

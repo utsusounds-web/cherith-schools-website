@@ -1,0 +1,46 @@
+{% extends "teacher/layout.html" %}
+{% block title %}Score sheets · Teacher Portal{% endblock %}
+{% block teacher %}
+<div class="studpagehead"><h1>Score sheets</h1>
+<p class="meta">One sheet for each class and subject you teach. Fill it in — totals feed each pupil's result sheet automatically.</p></div>
+{% if term %}
+<form method="get" class="inlineform">
+  <label>Term
+    <select name="term_id" onchange="this.form.submit()">
+      {% for t in terms %}<option value="{{ t.id }}" {% if t.id == term.id %}selected{% endif %}>{{ t.session }} — {{ t.name }}{% if t.published %} (published/locked){% endif %}</option>{% endfor %}
+    </select></label>
+</form>
+{% endif %}
+{% if components %}<p class="meta">Components: {% for c in components %}{{ c.name }} ({{ c.max_score|round(2)|string|replace('.0','') }}){% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+<section class="card">
+  <h2>Add a subject I teach</h2>
+  <p class="meta">Teaching five subjects — or given more later? Add each one here; every class+subject you add gets its own score sheet automatically. You can also add from any class workspace.</p>
+  <form method="post" action="{{ url_for('teacher_subject_add') }}" class="stack narrowcard">{{ csrf_field() }}
+    <label>Class
+      <select name="class_id" required><option value="">— choose class —</option>
+      {% for c in all_classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+      </select></label>
+    <label>Existing subject
+      <select name="subject_id"><option value="">— choose a subject —</option>
+      {% for s in all_subjects %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+      </select></label>
+    <label>…or type a new subject name<input name="new_subject_name" maxlength="120" placeholder="e.g. Further Mathematics"></label>
+    <label>New subject code (optional)<input name="new_subject_code" maxlength="20"></label>
+    <button class="btn inline">Add subject</button>
+  </form>
+</section>
+{% if sheets %}
+<div class="resgrid">
+{% for s in sheets %}
+<a class="rescard" href="{{ url_for('teacher_score_sheet', cid=s.class_id, subject_id=s.subject_id, term_id=term.id if term else none) }}">
+  <span><strong>{{ s.class_name }} — {{ s.subject_name }}</strong>
+  <small>{{ s.pupils }} pupil(s){% if s.teacher_name %} · {{ s.teacher_name }}{% endif %}{% if term and term.published %} · Locked (published){% endif %}</small>
+  <small>{{ s.done }}% entered</small></span>
+</a>
+{% endfor %}
+</div>
+{% else %}
+<div class="card empty"><p>No score sheets yet — no classes/subjects are assigned to you.</p>
+<p class="meta">Ask management to assign you under Records → Class subjects. Example: a Physics teacher assigned to SS1 and SS2 gets exactly 2 sheets here; assigned to JSS1–JSS3 gets 3.</p></div>
+{% endif %}
+{% endblock %}

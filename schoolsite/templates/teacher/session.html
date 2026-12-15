@@ -1,0 +1,40 @@
+{% extends "teacher/layout.html" %}
+{% block title %}{{ session.title }} · Online classes{% endblock %}
+{% block teacher %}
+<div class="familyhead">
+  <div><a class="backlink" href="{{ url_for('teacher_sessions') }}">← Online classes</a>
+  <h1>{{ session.title }}</h1>
+  <p class="lead">{{ label }} · hosted by {{ session.host_name }}{% if session.starts_at %} · {{ session.starts_at|comm_dt }}{% endif %}</p></div>
+  <span class="pill {{ session.status }}">{{ session.status|capitalize }}</span>
+</div>
+
+{% if session.status == 'live' %}
+<section class="card">
+  <p><span class="dotlive"></span> **Live now** · {{ live_count }} connected</p>
+  <p><a class="btn inline" href="{{ url_for('teacher_session_room', sid=session.id) }}">Join the live room</a>
+  {% if can_manage %}<form method="post" action="{{ url_for('teacher_session_end', sid=session.id) }}" class="inlineform" data-confirm="End this session for everyone?">{{ csrf_field() }}<button class="btn danger inline">End session</button></form>{% endif %}</p>
+</section>
+{% elif session.status == 'scheduled' %}
+<section class="card">
+  <p class="meta">This session is scheduled{% if session.starts_at %} for {{ session.starts_at|comm_dt }}{% endif %} ({{ session.duration_min }} minutes). Pupils and families see it in their portals.</p>
+  {% if can_manage %}<form method="post" action="{{ url_for('teacher_session_start', sid=session.id) }}">{{ csrf_field() }}<button class="btn">Start now</button></form>
+  {% else %}<p class="meta">Waiting for the host to start it.</p>{% endif %}
+</section>
+{% else %}
+<section class="card"><p>Status: <strong>{{ session.status|capitalize }}</strong></p></section>
+{% endif %}
+
+<div class="twocol">
+<section class="card">
+  <h2>In the room ({{ participants|length }})</h2>
+  {% for p in participants %}<p style="margin:.3rem 0"><strong>{{ p.display_name }}</strong> <span class="meta">{{ p.role }} · {{ p.status }}</span></p>
+  {% else %}<p class="empty">No one has joined yet.</p>{% endfor %}
+</section>
+{% if materials %}
+<section class="card">
+  <h2>Class materials</h2>
+  {% for m in materials %}<p style="margin:.3rem 0"><a href="{{ url_for('media_file', mid=m.id) }}" target="_blank" rel="noopener">{{ m.title }}</a>{% if m.subject_name %} <span class="meta">({{ m.subject_name }})</span>{% endif %}</p>{% endfor %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

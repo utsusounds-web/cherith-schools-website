@@ -3,7 +3,6 @@
 {% block admin %}
 <h1>Communication history</h1>
 <p class="lead">Your calls, meetings, classes and broadcasts with dates, times and outcomes. Other people’s private conversations never appear here.</p>
-{% include "admin/_comm_tabs.html" %}
 
 <div class="stat-tiles">
   <a class="tile" href="{{ url_for('comm_calls') }}"><strong>{{ items|selectattr('kind', 'equalto', 'call')|list|length }}</strong><span>Calls in this list</span></a>

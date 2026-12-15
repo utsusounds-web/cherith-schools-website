@@ -8,9 +8,10 @@ import sqlite3
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
-from flask import abort, flash, redirect, render_template, request, Response, url_for
+from flask import abort, flash, redirect, render_template, request, Response, send_file, url_for
+from pathlib import Path
 
-from . import crud, db, forms, security, settings
+from . import comm, comm_media, crud, db, forms, security, settings, social
 from .security import admin_required
 
 ATTENDANCE_STATES = (("present", "Present"), ("absent", "Absent"), ("late", "Late"))
@@ -1232,3 +1233,121 @@ def register(app):
 
     app.add_url_rule("/admin/records/terms/<int:term_id>/reopen", "records_term_reopen",
                      owner_required(reopen_term), methods=["POST"])
+
+    # ---------------- assign teachers (bulk, management only) ----------------
+    @app.route("/admin/assign-teachers", methods=["GET", "POST"])
+    @admin_required
+    def admin_assign_teachers():
+        """Teacher-centric assignment: pick a teacher, tick the class×subject
+        combinations they own (e.g. Physics in SS1+SS2 only, or JSS1–JSS3).
+        Writes the same class_subjects rows the rest of the system reads."""
+        me = security.current_admin()
+        if not me or me["role"] != "owner":
+            abort(403)
+        teachers = db.query("SELECT id, username, role FROM admins WHERE role IN ('teacher','owner') AND pending=0 ORDER BY username")
+        classes = _classes()
+        subjects = db.query("SELECT * FROM subjects ORDER BY sort, name")
+        class_ids = {c["id"] for c in classes}
+        subject_ids = {s["id"] for s in subjects}
+        selected = request.args.get("teacher_id", type=int) or request.form.get("teacher_id", type=int) \
+            or (teachers[0]["id"] if teachers else 0)
+        if request.method == "POST":
+            teacher = db.one("SELECT * FROM admins WHERE id=? AND role IN ('teacher','owner') AND pending=0", (selected,))
+            if not teacher:
+                flash("Choose a teacher first.", "error")
+                return redirect(url_for("admin_assign_teachers"))
+            desired = set()
+            for key in request.form:
+                if key.startswith("pair_"):
+                    try:
+                        cid_s, sid_s = key[5:].split("_", 1)
+                        cid, sid = int(cid_s), int(sid_s)
+                    except (ValueError, IndexError):
+                        continue
+                    if cid in class_ids and sid in subject_ids:
+                        desired.add((cid, sid))
+            current = {(r["class_id"], r["subject_id"]) for r in
+                       db.query("SELECT class_id, subject_id FROM class_subjects WHERE teacher_id=?", (selected,))}
+            c = db.conn()
+            for cid, sid in current - desired:
+                c.execute("DELETE FROM class_subjects WHERE class_id=? AND subject_id=? AND teacher_id=?",
+                          (cid, sid, selected))
+            for cid, sid in desired:
+                c.execute("""INSERT INTO class_subjects(class_id,subject_id,teacher_id) VALUES(?,?,?)
+                    ON CONFLICT(class_id,subject_id) DO UPDATE SET teacher_id=excluded.teacher_id""",
+                    (cid, sid, selected))
+            c.commit()
+            security.audit("Assigned classes/subjects to a teacher",
+                           f"{teacher['username']} ({len(desired)} sheets)")
+            flash(f"{teacher['username']} now has {len(desired)} score sheet(s) — one per ticked class and subject.", "success")
+            return redirect(url_for("admin_assign_teachers", teacher_id=selected))
+        assigned = {(r["class_id"], r["subject_id"]) for r in
+                    db.query("SELECT class_id, subject_id FROM class_subjects WHERE teacher_id=?", (selected,))}
+        return render_template("admin/assign_teachers.html", teachers=teachers, selected=selected,
+                               classes=classes, subjects=subjects, assigned=assigned)
+
+    # ---------------- assignments (teacher) ----------------
+    # One canonical assignments place: the Teacher Workspace. These old
+    # Records URLs simply redirect there so there is never a second copy.
+    @app.route("/admin/records/assignments/manage", methods=["GET", "POST"])
+    @admin_required
+    def records_assignments_manage():
+        return redirect(url_for("teacher_assignments", class_id=request.args.get("class_id", type=int)))
+
+    @app.route("/admin/records/assignments/<int:aid>")
+    @admin_required
+    def records_assignment_detail(aid):
+        return redirect(url_for("teacher_assignment_detail", aid=aid))
+
+    def _assignment_file_response(media):
+        if not media:
+            abort(404)
+        target = comm_media.path(media["filename"])
+        if not target:
+            abort(404)
+        return send_file(target, mimetype=media["mime"] or None,
+                         download_name=media["title"] + Path(media["filename"]).suffix)
+
+    @app.route("/admin/records/assignments/<int:aid>/file")
+    @admin_required
+    def records_assignment_file(aid):
+        me = security.current_admin()
+        a = db.one("SELECT * FROM assignments WHERE id=?", (aid,))
+        if not a or not _class_allowed(me, a["class_id"]) or not a["attachment_id"]:
+            abort(404)
+        return _assignment_file_response(db.one("SELECT * FROM comm_media WHERE id=? AND archived=0", (a["attachment_id"],)))
+
+    @app.route("/admin/records/assignments/submissions/<int:sid>/file")
+    @admin_required
+    def records_submission_file(sid):
+        me = security.current_admin()
+        sub = db.one("""SELECT s.*, a.class_id FROM assignment_submissions s JOIN assignments a ON a.id=s.assignment_id
+                        WHERE s.id=?""", (sid,))
+        if not sub or not _class_allowed(me, sub["class_id"]) or not sub["attachment_id"]:
+            abort(404)
+        return _assignment_file_response(db.one("SELECT * FROM comm_media WHERE id=? AND archived=0", (sub["attachment_id"],)))
+
+    @app.route("/admin/records/assignments/submissions/<int:sid>/mark", methods=["POST"])
+    @admin_required
+    def records_assignment_mark(sid):
+        me = security.current_admin()
+        sub = db.one("""SELECT s.*, a.class_id FROM assignment_submissions s JOIN assignments a ON a.id=s.assignment_id
+            WHERE s.id=?""", (sid,))
+        if not sub or not _class_allowed(me, sub["class_id"]):
+            abort(404)
+        grade = (request.form.get("grade") or "").strip()[:40]
+        feedback = (request.form.get("feedback") or "").strip()[:2000]
+        db.execute("""UPDATE assignment_submissions SET grade=?, feedback=?, marked_by=?, marked_at=?
+            WHERE id=?""", (grade or None, feedback or None, me["id"],
+                           datetime.datetime.now().isoformat(timespec="seconds"), sid))
+        security.audit("Marked an assignment submission", f"submission/{sid}")
+        try:
+            title_row = db.one("SELECT title FROM assignments WHERE id=?", (sub["assignment_id"],))
+            label = (title_row["title"] if title_row else "Assignment")
+            text = f"Your assignment “{label}” was marked" + (f": {grade}." if grade else ".")
+            social.notify("account", sub["student_account_id"], "assignment", text,
+                          url_for("student_resources"))
+        except Exception:
+            pass
+        flash("Submission marked.", "success")
+        return redirect(url_for("records_assignment_detail", aid=sub["assignment_id"]))

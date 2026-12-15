@@ -3,7 +3,6 @@
 {% block admin %}
 <h1>Schedule a meeting</h1>
 <p class="lead">A private meeting room for staff and invited families. Invitations are added on the next page.</p>
-{% include "admin/_comm_tabs.html" %}
 <form method="post" class="card formbox wideform">{{ csrf_field() }}
   <div class="field"><label for="title">Meeting name <span class="req">*</span></label>
     <input id="title" name="title" required maxlength="120" placeholder="JSS 2 parent meeting"></div>

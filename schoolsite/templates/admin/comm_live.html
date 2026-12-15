@@ -3,7 +3,6 @@
 {% block admin %}
 <h1>Live events</h1>
 <p class="lead">School assemblies, parent meetings, graduation and events broadcast to the school. Viewers watch and cannot interrupt the presenters.</p>
-{% include "admin/_comm_tabs.html" %}
 
 {% if can_host %}
 <div class="actions topactions"><a class="btn inline" href="{{ url_for('comm_live_new') }}">+ Schedule a live event</a></div>

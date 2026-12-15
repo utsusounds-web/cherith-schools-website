@@ -1,0 +1,60 @@
+{% extends "teacher/layout.html" %}
+{% block title %}Class results · {{ cls.name }}{% endblock %}
+{% block teacher %}
+<div class="studpagehead">
+  <h1>Class results — {{ cls.name }}</h1>
+  <p class="meta">Form teacher view: every subject teacher's scores, gathered automatically per pupil.</p>
+  <p><a href="{{ url_for('teacher_class_workspace', cid=cls.id) }}">← Class workspace</a></p>
+</div>
+<form method="get" class="inlineform">
+  <label>Term
+    <select name="term_id" onchange="this.form.submit()">
+      {% for t in terms %}<option value="{{ t.id }}" {% if t.id == term.id %}selected{% endif %}>{{ t.session }} — {{ t.name }}{% if t.published %} (term published/locked){% endif %}</option>{% endfor %}
+    </select></label>
+</form>
+
+<section class="card">
+  {% if pub %}
+    <p><span class="pill answered">Published for parents</span> <span class="meta">by {{ pub.published_by }} · {{ pub.published_at|comm_dt if pub.published_at else '' }}</span></p>
+    <form method="post" action="{{ url_for('teacher_results_unpublish', cid=cls.id) }}" class="inlineform">{{ csrf_field() }}<input type="hidden" name="term_id" value="{{ term.id }}"><button class="btn ghostdark small inline">Unpublish</button></form>
+  {% elif term.published %}
+    <p><span class="pill answered">Term published &amp; locked by management</span> <span class="meta">Parents can check results by admission number.</span></p>
+  {% else %}
+    <p><span class="pill missed">Not published yet</span> {% if complete %}<span class="meta">All sheets complete — ready to publish.</span>{% else %}<span class="meta">Some subject scores are still missing (shown as “—” below).</span>{% endif %}</p>
+    <form method="post" action="{{ url_for('teacher_results_publish', cid=cls.id) }}" class="inlineform">{{ csrf_field() }}<input type="hidden" name="term_id" value="{{ term.id }}"><button class="btn inline">Publish for parents</button></form>
+  {% endif %}
+  <p style="margin-top:.6rem"><a class="btn ghostdark small inline" href="{{ url_for('teacher_results_print', cid=cls.id, term_id=term.id) }}" target="_blank" rel="noopener">Print result sheets</a></p>
+</section>
+
+<section class="card">
+  <h2>Broadsheet — {{ term.session }} {{ term.name }}</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Pupil</th>
+      {% for sn in data.subjects %}<th>{{ sn.name }}<br><small>total/grade/pos</small></th>{% endfor %}
+      <th>Overall</th><th>Position</th><th>Attendance</th><th>Complete?</th></tr></thead>
+    <tbody>
+    {% for r in data.students %}<tr>
+      <td><strong>{{ r.student.name }}</strong><br><span class="meta">{{ r.student.admission_no }}</span></td>
+      {% for row in r.subjects %}
+      <td>{% if row.entered %}{{ row.total|round(2)|string|replace('.0','') }} · {{ row.grade.grade if row.grade else '—' }} · {{ row.position or '—' }}{% if not row.complete %}<br><small>missing components</small>{% endif %}{% else %}—<br><small>awaiting {{ row.name }} teacher</small>{% endif %}</td>
+      {% endfor %}
+      <td>{% if r.recorded_subjects %}{{ r.total|round(2)|string|replace('.0','') }} · {{ r.percent|round(1) if r.percent is not none else '—' }}% · {{ r.grade.grade if r.grade else '—' }}{% else %}—{% endif %}</td>
+      <td><strong>{{ r.position or '—' }}</strong></td>
+      <td>{{ r.attendance.present }}/{{ r.attendance.total }}{% if r.attendance.late %} ({{ r.attendance.late }} late){% endif %}</td>
+      <td>{{ 'Yes' if r.complete else 'No' }}</td>
+    </tr>{% endfor %}
+    </tbody></table></div>
+</section>
+
+<section class="card">
+  <h2>Class teacher remarks</h2>
+  <p class="meta">Shown on each pupil's printed result sheet. You cannot edit another teacher's scores here.</p>
+  {% for r in data.students %}
+  <form method="post" action="{{ url_for('teacher_results_remark', cid=cls.id) }}" class="stack" style="margin:.8rem 0">{{ csrf_field() }}
+    <input type="hidden" name="term_id" value="{{ term.id }}"><input type="hidden" name="student_id" value="{{ r.student.id }}">
+    <label>{{ r.student.name }} — remark <input name="teacher_comment" maxlength="2000" value="{{ r.notes.teacher_comment or '' }}"></label>
+    <button class="btn ghostdark small inline" {% if term.published %}disabled{% endif %}>Save remark</button>
+  </form>
+  {% endfor %}
+</section>
+{% endblock %}

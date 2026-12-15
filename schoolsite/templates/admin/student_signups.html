@@ -1,23 +1,43 @@
 {% extends "admin/base_admin.html" %}
-{% block title %}Pupil sign-ups · {{ site.name }}{% endblock %}
+{% block title %}Account sign-ups · {{ site.name }}{% endblock %}
 {% block admin %}
-<h1>Pupil sign-ups</h1>
-<p class="lead">Pupils who created a student portal account. Approving lets them see announcements, their timetable, class resources and the school chat. Refusing keeps the record but blocks the account.</p>
+<h1>Account sign-ups</h1>
+<p class="lead">People who created an account (self sign-up) as Student, Parent, or Teacher. For a pupil, link them to their school record (for a parent, link their child) so they get the right class, timetable, media and class group chat. Approve to let them sign in. Reject to block the account.</p>
 {% if not rows %}
-  <div class="msg">No sign-ups are waiting.{% if me.role != 'owner' %} Sign-ups for your classes appear here once a pupil registers.{% endif %}</div>
+  <div class="msg">No sign-ups are waiting.{% if me.role != 'owner' %} Only owners can review self sign-ups in this mode.{% endif %}</div>
 {% else %}
 <div class="scroll"><table>
-  <tr><th>Pupil</th><th>Admission no.</th><th>Class</th><th>Registered</th><th></th></tr>
+  <tr><th>Name</th><th>Role</th><th>Email/Phone</th><th>DOB</th><th>Registered</th><th></th></tr>
   {% for s in rows %}<tr>
-    <td><strong>{{ s.student_name }}</strong>{% if s.display_name and s.display_name != s.student_name %}<br><span class="meta">typed “{{ s.display_name }}”</span>{% endif %}</td>
-    <td>{{ s.admission_no }}</td>
-    <td>{{ s.class_name }}</td>
+    <td><strong>{{ s.display_name }}</strong></td>
+    <td>{{ (s.role or 'student')|capitalize }}</td>
+    <td>{{ s.email or '' }}{% if s.phone %}{% if s.email %}<br>{% endif %}{{ s.phone }}{% endif %}</td>
+    <td>{{ s.date_of_birth or '—' }}</td>
     <td>{{ s.created|comm_dt }}</td>
     <td class="actions">
-      <form method="post" action="{{ url_for('records_signup_action', account_id=s.id, action='approve') }}">{{ csrf_field() }}<button class="btn small inline">Approve</button></form>
-      <form method="post" action="{{ url_for('records_signup_action', account_id=s.id, action='reject') }}" data-confirm="Refuse the account for {{ s.student_name }}? They will not be able to sign in.">{{ csrf_field() }}<button class="link">Refuse</button></form>
+      <form method="post" action="{{ url_for('records_signup_action', account_id=s.id, action='approve') }}">{{ csrf_field() }}
+        {% if s.role in ('student','parent') %}<select name="student_id" aria-label="Link pupil record"><option value="">— Link pupil (recommended) —</option>{% for p in pupils %}<option value="{{ p.id }}">{{ p.name }} ({{ p.admission_no }}{% if p.class_name %} · {{ p.class_name }}{% endif %}{% if p.alumni_year %} · Alumni {{ p.alumni_year }}{% endif %})</option>{% endfor %}</select><br>{% endif %}
+        <button class="btn small inline">Approve</button></form>
+      <form method="post" action="{{ url_for('records_signup_action', account_id=s.id, action='reject') }}" data-confirm="Reject {{ s.display_name }}? They will not be able to sign in.">{{ csrf_field() }}<button class="link">Reject</button></form>
     </td>
   </tr>{% endfor %}
 </table></div>
+{% endif %}
+{% if unlinked %}
+<section class="card">
+<h2>Approved but not linked to a pupil record</h2>
+<p class="meta">These accounts can sign in, but will not see their correct class until you link the record below.</p>
+<div class="scroll"><table>
+  <tr><th>Name</th><th>Role</th><th>Registered</th><th>Link</th></tr>
+  {% for s in unlinked %}<tr>
+    <td><strong>{{ s.display_name }}</strong></td>
+    <td>{{ (s.role or 'student')|capitalize }}</td>
+    <td>{{ s.created|comm_dt }}</td>
+    <td><form method="post" action="{{ url_for('records_signup_link', account_id=s.id) }}">{{ csrf_field() }}
+      <select name="student_id" required><option value="">Choose pupil…</option>{% for p in pupils %}<option value="{{ p.id }}">{{ p.name }} ({{ p.admission_no }}{% if p.class_name %} · {{ p.class_name }}{% endif %})</option>{% endfor %}</select>
+      <button class="btn small inline">Link</button></form></td>
+  </tr>{% endfor %}
+</table></div>
+</section>
 {% endif %}
 {% endblock %}

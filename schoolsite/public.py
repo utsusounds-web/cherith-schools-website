@@ -193,7 +193,9 @@ def register(app):
 
         if not pupil:
             return render_template("results.html", title="Check results", error=error)
-        published = db.query("SELECT * FROM terms WHERE published=1 ORDER BY is_current DESC, session DESC, id DESC")
+        published = db.query("""SELECT * FROM terms WHERE published=1 OR EXISTS(
+            SELECT 1 FROM class_term_results r WHERE r.term_id=terms.id AND r.class_id=?)
+            ORDER BY is_current DESC, session DESC, id DESC""", (pupil["class_id"],))
         term = next((t for t in published if t["id"] == request.args.get("term_id", type=int)),
                     published[0] if published else None)
         data = report = None

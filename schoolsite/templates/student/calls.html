@@ -1,0 +1,24 @@
+﻿{% extends "student/layout.html" %}
+{% block title %}Calls · {{ site.name }}{% endblock %}
+{% block student %}
+<div class="studpagehead">
+  <h1>Calls</h1>
+  <p class="meta">Calls you receive from teachers or the school. Students cannot start calls from here.</p>
+</div>
+{% for call in incoming %}
+<div class="incoming-call"><div><span class="dotlive"></span><strong>{{ call.caller }}</strong> is calling you now.</div>
+  <div class="actions"><form method="post" action="{{ call.accept }}">{{ csrf_field() }}<button class="btn small inline">Answer</button></form>
+    <form method="post" action="{{ call.decline }}">{{ csrf_field() }}<button class="btn ghostdark small inline">Decline</button></form></div></div>
+{% endfor %}
+{% if not can_call %}
+<div class="msg">You can join calls that teachers or staff start for you. If you need to speak to a teacher, use {{ s.comm_chat_name }} or ask a parent/guardian to call the school.</div>
+{% endif %}
+<section class="card">
+  <h2>Recent calls</h2>
+  {% if recent %}<div class="scroll"><table><tr><th>Call</th><th>Started</th><th>Outcome</th><th></th></tr>
+    {% for c in recent %}<tr><td>{{ c.title }}</td><td>{{ c.created|comm_dt }}</td>
+      <td><span class="pill {{ c.call_status }}">{{ c.call_status|capitalize }}</span></td>
+      <td><a href="{{ url_for('student_call', sid=c.id) }}">Details</a></td></tr>{% endfor %}
+  </table></div>{% else %}<p class="empty">No calls yet.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "teacher/layout.html" %}
+{% block title %}{{ session.title }} · Live{% endblock %}
+{% block teacher %}
+<div class="roomtop">
+  <div><h1>{{ session.title }}</h1>
+    <p class="meta">{{ label }} · {{ live_count }} connected · you are {{ role }}{% if presenter %} · presenter{% endif %}</p></div>
+  <div class="actions">
+    <a class="btn ghostdark inline" href="{{ url_for('teacher_session_detail', sid=session.id) }}">Details</a>
+    {% if is_host %}<form method="post" action="{{ url_for('teacher_session_end', sid=session.id) }}" data-confirm="End this session for everyone?">{{ csrf_field() }}<button class="btn danger inline">End session</button></form>{% endif %}
+  </div>
+</div>
+{% if not request.is_secure and not request.host.startswith(('127.0.0.1', 'localhost', '[::1]')) %}
+<div class="msg error">This page is not using HTTPS, so the browser will block the camera and microphone. Open the site over HTTPS.</div>
+{% endif %}
+<div class="calllayout">
+  <div class="callmaincol">
+    {% include "partials/room_stage.html" %}
+    <div class="roomfoot"><span>Use the room buttons to mute, camera, share screen or pick a speaker. Not recorded.</span></div>
+  </div>
+  <aside class="roomside card">
+    <h2>In the room</h2>
+    <ul class="people">{% for p in participants if p.status == 'joined' %}<li class="personline"><span class="dot on"></span>
+      <span><strong>{{ p.display_name }}</strong><small>{{ p.role }}</small></span></li>{% else %}<li class="empty">Waiting for people to join.</li>{% endfor %}</ul>
+  </aside>
+</div>
+{% endblock %}

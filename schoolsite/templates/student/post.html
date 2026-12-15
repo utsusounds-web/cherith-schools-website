@@ -8,7 +8,7 @@
   {% for c in comments %}
   <div class="commentrow">
     <span class="avatar sm">{{ (c.author_name or '?')[:1]|upper }}</span>
-    <div><strong>{{ c.author_name }}</strong><span class="meta"> · {{ c.created|comm_dt }}</span><p>{{ c.body }}</p></div>
+    <div>{% if c.author_kind == 'account' %}<a href="{{ url_for('student_person', aid=c.author_id) }}"><strong>{{ c.author_name }}</strong></a>{% else %}<strong>{{ c.author_name }}</strong>{% endif %}<span class="meta"> · {{ c.created|comm_dt }}</span><p>{{ c.body_html|default(c.body) }}</p></div>
   </div>
   {% else %}<p class="meta">No comments yet. Start the conversation.</p>{% endfor %}
   <form method="post" action="{{ url_for('social_post_comment', pid=post.id) }}" class="commentform">{{ csrf_field() }}

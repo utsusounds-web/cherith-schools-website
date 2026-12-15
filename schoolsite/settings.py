@@ -22,7 +22,7 @@ GROUPS = [
     ("records", "Assessment and reports", "Report card wording, what appears on the printed page, timetable length, and signature labels."),
     ("fees", "Fees and invoices", "The money symbol used on fee lists and receipts."),
     ("seo", "Footer, links and search", "Footer text, a link to your results portal, and how the site appears on Google."),
-    ("comm", "Communication & Media", "Calling provider, meeting rules, media limits and family portal policy. API keys are kept in the server environment, never in the database."),
+    ("comm", "Communication & Media", "Calling provider, meeting rules, media limits and family portal policy. API keys are entered once on the PIN-protected Server keys page in Admin & help, never in the database."),
 ]
 
 DEFS = [
@@ -151,7 +151,7 @@ DEFS = [
       options=[("jitsi", "Jitsi Meet (no account needed)"), ("livekit", "LiveKit (server and keys required)")]),
     d("comm_video_domain", "comm", "Jitsi server address", default="meet.jit.si",
       help="Keep meet.jit.si, or enter your own Jitsi server (for example meet.yourschool.org)."),
-    d("comm_livekit_url", "comm", "LiveKit server URL", help="For example wss://livekit.yourschool.org. The API key and secret are set in data/school.env, not here."),
+    d("comm_livekit_url", "comm", "LiveKit server URL", help="For example wss://livekit.yourschool.org. The API key and secret are entered on the Server keys page (Admin & help), not here."),
     d("comm_max_upload_mb", "comm", "Largest media file (MB)", "number", "200", min=1, max=2048,
       help="Photos are compressed automatically. Videos and audio are stored as uploaded."),
     d("comm_allow_video_files", "comm", "Allow video uploads", "bool", "1"),
@@ -166,7 +166,7 @@ DEFS = [
     d("social_stories", "comm", "Turn on 24-hour stories", "bool", "0",
       "A row of photo stories above the home feed. Each story disappears a day after it is posted. "
       "Stories add storage, so turn them on only when your host has room."),
-    d("comm_chat_name", "comm", "Name of the chat", default="Brooke", maxlength=24,
+    d("comm_chat_name", "comm", "Name of the chat", default="Chat", maxlength=24,
       help="Shown on the pupil hub, the family portal and staff messages."),
     d("comm_family_join", "comm", "Let parents create their own family account", "bool", "1",
       "Parents of current and former pupils request an account on the website. The school office "

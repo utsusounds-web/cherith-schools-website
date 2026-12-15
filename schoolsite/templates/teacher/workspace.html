@@ -1,0 +1,117 @@
+{% extends "teacher/layout.html" %}
+{% block title %}{{ cls.name }} · {{ site.name }}{% endblock %}
+{% block teacher %}
+<div class="studpagehead">
+  <h1>{{ cls.name }}</h1>
+  <p class="meta">{% if is_form %}You are the form teacher · {% endif %}{{ pupils|length }} pupil(s){% if my_subjects %} · You teach: {{ my_subjects|map(attribute='subject_name')|join(', ') }}{% endif %}</p>
+</div>
+
+<nav class="hubtabs" aria-label="Class workspace">
+  <a href="#pupils">Pupils</a><a href="#chat">Chat</a><a href="#online">Online class</a>
+  <a href="#assignments">Assignments</a><a href="#materials">Books &amp; materials</a>
+  <a href="{{ url_for('teacher_register', cid=cls.id) }}">Register</a>
+  {% for sh in sheets %}<a href="{{ url_for('teacher_score_sheet', cid=cls.id, subject_id=sh.subject_id) }}">Scores · {{ sh.subject_name }}</a>{% endfor %}
+  {% if is_form %}<a href="{{ url_for('teacher_results', cid=cls.id) }}">Class results</a>{% endif %}
+</nav>
+
+<section class="card" id="pupils">
+  <h2>Pupils</h2>
+  <div class="tablewrap"><table><thead><tr><th>Name</th><th>Admission no.</th><th>Gender</th></tr></thead><tbody>
+    {% for p in pupils %}<tr><td><strong>{{ p.name }}</strong></td><td>{{ p.admission_no }}</td><td>{{ p.gender or '—' }}</td></tr>
+    {% else %}<tr><td colspan="3" class="empty">No pupils in this class yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if all_subjects %}<p class="meta">Subjects &amp; teachers: {% for s in all_subjects %}{{ s.subject_name }}{% if s.teacher_name %} ({{ s.teacher_name }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</section>
+
+<section class="card" id="chat">
+  <h2>Class group chat</h2>
+  <p class="meta">You and the pupils in this class. Materials and questions for the class live here too.</p>
+  {% if thread_id %}<p><a class="btn inline" href="{{ url_for('teacher_thread', tid=thread_id) }}">Open class group chat</a></p>{% endif %}
+</section>
+
+<section class="card" id="online">
+  <h2>Online class</h2>
+  {% if sessions %}{% for s in sessions %}
+    <p style="margin:.35rem 0"><strong>{{ s.title }}</strong> <span class="pill {{ s.status }}">{{ s.status|capitalize }}</span><br>
+    <span class="meta">{{ s.starts_at|comm_dt if s.starts_at else 'Any time' }}</span>
+    <a href="{{ url_for('teacher_session_detail', sid=s.id) }}">Open</a></p>
+  {% endfor %}{% else %}<p class="empty">No online class scheduled for this class yet.</p>{% endif %}
+  <p><a class="btn ghostdark small inline" href="{{ url_for('comm_class_new', class_id=cls.id) }}">Schedule an online class</a></p>
+</section>
+
+<section class="card" id="assignments">
+  <h2>Assignments <span class="meta">(collect &amp; mark)</span></h2>
+  {% if assignments %}
+  <div class="tablewrap"><table><thead><tr><th>Title</th><th>Subject</th><th>Due</th><th>Submissions</th><th>To mark</th><th></th></tr></thead><tbody>
+    {% for a in assignments %}<tr><td>{{ a.title }}</td><td>{{ a.subject_name or 'General' }}</td><td>{{ a.due_at or '—' }}</td><td>{{ a.subs }}</td><td>{{ a.unmarked }}</td>
+    <td><a class="btn ghostdark small inline" href="{{ url_for('teacher_assignment_detail', aid=a.id) }}">View &amp; mark</a></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="empty">No assignments posted for this class yet.</p>{% endif %}
+  <p><a class="btn ghostdark small inline" href="{{ url_for('teacher_assignments', class_id=cls.id) }}">Post an assignment</a></p>
+</section>
+
+<section class="card" id="materials">
+  <h2>Books &amp; materials <span class="meta">(soft copies for this class group)</span></h2>
+  <p class="meta">Post a book or notes here and every pupil in this class group chat can access it under Resources in their portal.</p>
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('teacher_material_create', cid=cls.id) }}" class="stack narrowcard">{{ csrf_field() }}
+    <label>Title <input name="title" maxlength="160" placeholder="e.g. New General Mathematics SS1 (Ch. 1–4)"></label>
+    <label>Subject
+      <select name="subject_id"><option value="">General</option>
+      {% for s in my_subjects %}<option value="{{ s.subject_id }}">{{ s.subject_name }}</option>{% endfor %}
+      </select></label>
+    <label>Description (optional) <input name="description" maxlength="500" placeholder="One line about this book/material"></label>
+    <label>Book / file <input type="file" name="file" required accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.mp4,.webm,.mp3,.m4a,.wav,.ogg"></label>
+    <button class="btn">Post to class</button>
+  </form>
+  {% if materials %}
+  <div class="resgrid">
+    {% for m in materials %}
+    <div class="rescard">
+      <span class="fileicon">{{ {'photo':'▧','video':'▶','audio':'♪','document':'▤'}.get(m.kind, '▤') }}</span>
+      <span><strong>{{ m.title }}</strong>
+        <small>{{ m.kind|capitalize }}{% if m.subject_name %} · {{ m.subject_name }}{% endif %} · {{ m.created|comm_dt }}{% if m.uploader_name %} · by {{ m.uploader_name }}{% endif %}</small>
+        {% if m.description %}<small>{{ m.description }}</small>{% endif %}
+        <small><a href="{{ url_for('media_file', mid=m.id) }}" target="_blank" rel="noopener">Open / download</a>
+        {% if me.role == 'owner' or (m.uploaded_by_kind == 'staff' and m.uploaded_by_id == me.id) %}
+          · <form method="post" action="{{ url_for('teacher_material_delete', mid=m.id) }}" class="inlineform" data-confirm="Remove this material for the whole class?">{{ csrf_field() }}<button class="link">Remove</button></form>
+        {% endif %}</small></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">No books or materials posted for this class yet.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Subjects I teach in this class</h2>
+  {% if my_subjects %}
+    {% for s in my_subjects %}
+    <p style="margin:.35rem 0"><strong>{{ s.subject_name }}</strong>
+      <a href="{{ url_for('teacher_score_sheet', cid=cls.id, subject_id=s.subject_id) }}">Score sheet</a>
+      <form method="post" action="{{ url_for('teacher_subject_remove') }}" class="inlineform" data-confirm="Remove {{ s.subject_name }} from your subjects in this class?">{{ csrf_field() }}
+        <input type="hidden" name="class_id" value="{{ cls.id }}"><input type="hidden" name="subject_id" value="{{ s.subject_id }}">
+        <button class="link">Remove</button></form></p>
+    {% endfor %}
+  {% else %}<p class="empty">You have not added any subjects for this class yet.</p>{% endif %}
+  <form method="post" action="{{ url_for('teacher_subject_add') }}" class="stack narrowcard">{{ csrf_field() }}
+    <h3 style="margin:.4rem 0">Add a subject I teach</h3>
+    <input type="hidden" name="class_id" value="{{ cls.id }}">
+    <label>Existing subject
+      <select name="subject_id"><option value="">— choose a subject —</option>
+      {% for s in all_subjects %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+      </select></label>
+    <label>…or type a new subject name<input name="new_subject_name" maxlength="120" placeholder="e.g. Further Mathematics"></label>
+    <label>New subject code (optional)<input name="new_subject_code" maxlength="20" placeholder="e.g. FM"></label>
+    <button class="btn inline">Add subject</button>
+    <p class="meta">You can add as many as you teach — each one gets its own score sheet. Subjects already assigned to another teacher stay with them; ask management to reassign those.</p>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Register &amp; scores</h2>
+  <p>Today's register: <strong>{{ reg_done }} of {{ reg_total }}</strong> marked.
+    <a class="btn ghostdark small inline" href="{{ url_for('teacher_register', cid=cls.id) }}">Take register</a></p>
+  {% if sheets %}<p>Score sheets{{ ' · ' + term.name if term }}:
+    {% for sh in sheets %}<a class="btn ghostdark small inline" href="{{ url_for('teacher_score_sheet', cid=cls.id, subject_id=sh.subject_id) }}">{{ sh.subject_name }} ({{ sh.done }}%)</a>{% endfor %}</p>{% endif %}
+  {% if is_form %}<p><a class="btn inline" href="{{ url_for('teacher_results', cid=cls.id) }}">Form teacher: class results, print &amp; publish</a></p>{% endif %}
+</section>
+{% endblock %}

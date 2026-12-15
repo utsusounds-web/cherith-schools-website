@@ -1,0 +1,15 @@
+{% extends "student/layout.html" %}
+{% block title %}Parent account · {{ site.name }}{% endblock %}
+{% block student %}
+<div class="studpagehead"><h1>Hello, {{ acc.display_name }}</h1>
+<p class="meta">Parent/Guardian account</p></div>
+<div class="card">
+  <p>Your parent account is approved. One last step: the school office needs to link it to your child's pupil record, then you will be taken straight to the <strong>family portal</strong> automatically — assignments, grades, classes, calls and messages all in one place.</p>
+  <p class="meta">If this takes more than a day, please contact the school office and ask them to link your account to your child under Records → Account sign‑ups.</p>
+</div>
+{% if news %}
+<section class="card"><h2>School news</h2>
+  {% for n in news %}<p><strong>{{ n.title }}</strong><br><span class="meta">{{ (n.summary or '')|striptags }}</span></p>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "teacher/layout.html" %}
+{% block title %}Online classes · {{ site.name }}{% endblock %}
+{% block teacher %}
+<div class="studpagehead"><h1>Online classes &amp; meetings</h1>
+<p class="meta">Video and voice classes for your classes. Pupils join from Classes &amp; meetings in their portal.</p></div>
+<section class="card">
+  {% if sessions %}
+  <div class="tablewrap"><table><thead><tr><th>Title</th><th>When</th><th>Status</th><th></th></tr></thead><tbody>
+    {% for s in sessions %}<tr>
+      <td>{{ s.title }}</td><td>{{ s.starts_at|comm_dt if s.starts_at else 'Any time' }}</td>
+      <td><span class="pill {{ s.status }}">{{ s.status|capitalize }}</span></td>
+      <td><a class="btn ghostdark small inline" href="{{ url_for('teacher_session_detail', sid=s.id) }}">Open</a></td>
+    </tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="empty">No online classes yet.</p>{% endif %}
+  <p><a class="btn inline" href="{{ url_for('comm_classes') }}">Schedule a virtual classroom</a>
+     <a class="btn ghostdark inline" href="{{ url_for('comm_calls') }}">Calls &amp; meetings</a></p>
+</section>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "teacher/layout.html" %}
+{% block title %}My classes · {{ site.name }}{% endblock %}
+{% block teacher %}
+<div class="studpagehead"><h1>My classes</h1><p class="meta">Each class has a group chat where you and your pupils can talk, share files and ask questions.</p></div>
+{% if rows %}
+<div class="resgrid">
+{% for r in rows %}
+<section class="card">
+  <h2>{{ r.cls.name }}</h2>
+  <p class="meta">{{ r.pupils }} pupil(s){% if r.subjects %} · {{ r.subjects }}{% endif %}</p>
+  {% if r.unmarked %}<p><strong>{{ r.unmarked }}</strong> assignment submission(s) waiting to be marked.</p>{% endif %}
+  <p>
+    <a class="btn small inline" href="{{ url_for('teacher_class_workspace', cid=r.cls.id) }}">Open class workspace</a>
+    {% if r.is_form %}<a class="btn ghostdark small inline" href="{{ url_for('teacher_results', cid=r.cls.id) }}">Class results</a>{% endif %}
+    <a class="btn ghostdark small inline" href="{{ url_for('teacher_register', cid=r.cls.id) }}">Register</a>
+  </p>
+</section>
+{% endfor %}
+</div>
+{% else %}<div class="card empty"><p>No classes assigned to you yet. Ask an owner to assign you under Records → Class subjects.</p></div>{% endif %}
+{% endblock %}

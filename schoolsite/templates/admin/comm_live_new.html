@@ -3,7 +3,6 @@
 {% block admin %}
 <h1>Schedule a live event</h1>
 <p class="lead">Broadcast an assembly, parent meeting or celebration to the whole school. Viewers join muted and cannot interrupt the presenters.</p>
-{% include "admin/_comm_tabs.html" %}
 <form method="post" class="card formbox wideform">{{ csrf_field() }}
   <div class="field"><label for="title">Event title <span class="req">*</span></label>
     <input id="title" name="title" required maxlength="140" placeholder="End of term assembly"></div>

@@ -1,0 +1,22 @@
+{% extends "student/layout.html" %}
+{% block title %}Teacher · {{ site.name }}{% endblock %}
+{% block student %}
+<div class="studpagehead"><h1>Hello, {{ acc.display_name }}</h1>
+<p class="meta">Teacher account</p></div>
+<form method="post" action="{{ url_for('social_post_create') }}" class="card composerpost">{{ csrf_field() }}
+  <div class="postwho"><span class="avatar">{{ acc.display_name[:1]|upper }}</span><strong>{{ acc.display_name }}</strong><span class="meta">Teacher</span></div>
+  <label class="sr-only" for="teacherpostbody">Write a post for the school feed</label>
+  <textarea id="teacherpostbody" name="body" rows="3" maxlength="4000" placeholder="Share something with the school…"></textarea>
+  <div class="postbar"><span class="meta">Visible to everyone in the pupil feed</span><button class="btn inline">Post</button></div>
+</form>
+<div class="card">
+  <p>Welcome. This is your teacher account home.</p>
+  <p class="meta">To set assignments, mark work, take the register and run online classes, sign in with the <strong>staff (admin) login given to you by the school office</strong> — you will land in the Teacher Workspace with your classes, assignments, class group chats, virtual classrooms and calls in one place.</p>
+  <p>Here you can use <a href="{{ url_for('student_chat') }}">{{ s.comm_chat_name }}</a> for conversations you are added to and read <a href="{{ url_for('student_announcements') }}">announcements</a>.</p>
+</div>
+{% if news %}
+<section class="card"><h2>School news</h2>
+  {% for n in news %}<p><strong>{{ n.title }}</strong><br><span class="meta">{{ (n.summary or '')|striptags }}</span></p>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

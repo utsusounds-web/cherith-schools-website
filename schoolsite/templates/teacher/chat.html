@@ -1,0 +1,16 @@
+{% extends "teacher/layout.html" %}
+{% block title %}Chat · Teacher Portal{% endblock %}
+{% block teacher %}
+<div class="studpagehead"><h1>Chat</h1><p class="meta">Class group chats and direct conversations.</p></div>
+{% if cards %}
+<div class="resgrid">
+{% for c in cards %}
+<a class="rescard" href="{{ url_for('teacher_thread', tid=c.row.id) }}">
+  <span><strong>{{ c.label }}</strong><small>{{ c.row.kind|capitalize }}{% if c.unread %} · {{ c.unread }} unread{% endif %}</small>
+  <small>{{ c.last.text or 'No messages yet' }}{% if c.last.at %} · {{ c.last.at|comm_dt }}{% endif %}</small></span>
+</a>
+{% endfor %}
+</div>
+{% else %}<div class="card empty"><p>No conversations yet. Open one of your classes to start its group chat.</p>
+<p><a class="btn inline" href="{{ url_for('teacher_classes') }}">My classes</a></p></div>{% endif %}
+{% endblock %}

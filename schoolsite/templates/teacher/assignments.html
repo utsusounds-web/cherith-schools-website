@@ -1,0 +1,42 @@
+{% extends "teacher/layout.html" %}
+{% block title %}Assignments · {{ site.name }}{% endblock %}
+{% block teacher %}
+<div class="studpagehead"><h1>Assignments</h1>
+<p class="meta">Post work for your class. Pupils see it under Resources &amp; Assignments and submit written answers or files. You mark it here and they see your grade and feedback.</p></div>
+{% if classes %}
+<form method="get" class="inlineform">
+  <label>Class
+    <select name="class_id" onchange="this.form.submit()">
+      {% for c in classes %}<option value="{{ c.id }}" {% if c.id == selected %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+  </label>
+</form>
+<section class="card">
+  <h2>Post a new assignment</h2>
+  <form method="post" enctype="multipart/form-data" class="stack">{{ csrf_field() }}
+    <input type="hidden" name="class_id" value="{{ selected }}">
+    <label>Title <input name="title" required maxlength="160" placeholder="e.g. Mathematics worksheet 3"></label>
+    <label>Subject (optional)
+      <select name="subject_id"><option value="">General</option>{% for s in subjects %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
+    </label>
+    <label>Due date/time (optional) <input name="due_at" type="text" maxlength="80" placeholder="e.g. 2026-01-20 14:00"></label>
+    <label>Instructions <textarea name="instructions" rows="5" maxlength="5000" placeholder="What should pupils do?"></textarea></label>
+    <label>Attach a file for the class (optional) <input type="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.mp4,.webm,.mp3,.m4a,.wav,.ogg"></label>
+    <button class="btn">Post assignment</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Posted assignments</h2>
+  {% if items %}
+  <div class="tablewrap"><table><thead><tr><th>Title</th><th>Subject</th><th>Due</th><th>Submissions</th><th>To mark</th><th></th></tr></thead><tbody>
+    {% for a in items %}<tr>
+      <td>{{ a.title }}</td><td>{{ a.subject_name or 'General' }}</td><td>{{ a.due_at or '—' }}</td><td>{{ a.subs }}</td><td>{{ a.unmarked }}</td>
+      <td><a class="btn ghostdark small inline" href="{{ url_for('teacher_assignment_detail', aid=a.id) }}">View &amp; mark</a></td>
+    </tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="empty">No assignments posted for this class yet.</p>{% endif %}
+</section>
+{% else %}
+<div class="card empty"><p>No classes assigned to you.</p></div>
+{% endif %}
+{% endblock %}

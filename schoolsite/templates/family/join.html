@@ -1,40 +1,48 @@
 {% extends "base.html" %}
-{% block title %}Create a family account · {{ site.name }}{% endblock %}
+{% block title %}Create family account · {{ site.name }}{% endblock %}
 {% block bodyclass %}authbody{% endblock %}
 {% block body %}
 <div class="authwrap">
-  <a class="authbrand" href="{{ url_for('home') }}">
-    {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
-    <span>{{ site.name }}<small>Family portal</small></span></a>
-  <section class="authcard">
-    {% if sent %}
-    <h1>Thank you — your request is in</h1>
-    <p>Your family account is waiting for approval from the school office. Once it is approved, sign in
-      with the username below and the password you chose, and chat on {{ s.comm_chat_name }}.</p>
-    {% if username %}
-    <div class="credbox"><span>Your username</span><code>{{ username }}</code></div>
-    <p class="meta">Keep this username safe. You can also sign in by typing your child’s admission number.</p>
-    {% endif %}
-    <p class="meta"><a class="btn inline" href="{{ url_for('family_login') }}">Go to sign in</a></p>
-    {% else %}
-    <h1>Create a family account</h1>
-    <p class="meta">For parents and guardians of current and former pupils. You will chat with teachers,
-      the school office, other parents, alumni and pupils. The school office approves every account before
-      it opens.</p>
-    {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
-    <form method="post">{{ csrf_field() }}
-      <label>Your full name<input name="name" value="{{ values.name }}" maxlength="120" required autocomplete="name"></label>
-      <label>Your child’s admission number<input name="admission_no" value="{{ values.admission_no }}" maxlength="40" required></label>
-      <label>Your child’s date of birth<input type="date" name="date_of_birth" value="{{ values.date_of_birth }}" required></label>
-      <label>Password<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
-      <label>Repeat password<input type="password" name="confirm" minlength="8" required autocomplete="new-password"></label>
-      <button class="btn">Request a family account</button>
-    </form>
-    <p class="meta">One account is opened for each pupil. Use the admission number and date of birth the
-      school has on record.</p>
-    <p class="meta">Already have an account? <a href="{{ url_for('family_login') }}">Sign in</a>.</p>
-    <p class="meta">Just visiting the school? <a href="{{ url_for('contact') }}">Contact the school</a>.</p>
-    {% endif %}
-  </section>
+  <div class="authshell">
+    <div class="authside">
+      <a class="authbrand big" href="{{ url_for('home') }}">
+        {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+        <span>{{ site.name }}<small>Family portal</small></span></a>
+      <h2>Join as a parent or guardian</h2>
+      <p class="lead">Create an account to chat with teachers and stay connected to your child’s school life.</p>
+      <ul class="authpoints">
+        <li>Message teachers and school office</li>
+        <li>See updates and announcements</li>
+        <li>Secure, approved by the school</li>
+      </ul>
+    </div>
+    <section class="authcard pro">
+      {% if sent %}
+      <p class="eyebrow">Request received</p>
+      <h1>Thanks — you’re on the list</h1>
+      <p>Your family account is waiting for approval. Once approved, sign in{% if username %} with username <strong>{{ username }}</strong>{% endif %} and your password.</p>
+      {% if username %}<div class="credbox"><span>Your username</span><code>{{ username }}</code></div>{% endif %}
+      <p class="meta"><a class="btn inline accent" href="{{ url_for('family_login') }}">Go to sign in</a></p>
+      {% else %}
+      <p class="eyebrow">Sign up</p>
+      <h1>Create a family account</h1>
+      <p class="meta">Link to your child using the details the school has on file.</p>
+      {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
+      <form method="post" class="proform">{{ csrf_field() }}
+        <label>Your full name<input name="name" value="{{ values.name }}" maxlength="120" required autocomplete="name" placeholder="Your full name"></label>
+        <label>Mobile number or email (optional)<input name="email" value="{{ values.email }}" maxlength="190" autocomplete="email" placeholder="Mobile number or email"></label>
+        <label>Your child’s admission number<input name="admission_no" value="{{ values.admission_no }}" maxlength="40" required placeholder="Admission number"></label>
+        <label>Your child’s date of birth<input type="date" name="date_of_birth" value="{{ values.date_of_birth }}" required></label>
+        <div class="progrid2">
+          <label>Password<input type="password" name="password" minlength="8" required autocomplete="new-password" placeholder="New password"></label>
+          <label>Repeat password<input type="password" name="confirm" minlength="8" required autocomplete="new-password" placeholder="Repeat password"></label>
+        </div>
+        <button class="btn accent btn-block">Request account</button>
+      </form>
+      <p class="meta smallprint">The school office approves every family account before it opens.</p>
+      <p class="meta authswitch">Already have an account? <a href="{{ url_for('family_login') }}">Sign in</a></p>
+      {% endif %}
+    </section>
+  </div>
 </div>
 {% endblock %}

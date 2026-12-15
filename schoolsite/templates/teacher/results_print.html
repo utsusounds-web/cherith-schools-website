@@ -1,0 +1,17 @@
+{% extends "report_base.html" %}
+{% block title %}Result sheets · {{ cls.name }} · {{ term.session }} {{ term.name }}{% endblock %}
+{% block content %}
+<style>
+  .noprintbar{max-width:900px;margin:14px auto;padding:0 14px;display:flex;gap:10px;align-items:center}
+  @media print{ .noprintbar{display:none} .report-sheet{page-break-after:always} }
+</style>
+<div class="noprintbar noprint">
+  <a class="btn ghostdark small inline" href="{{ url_for('teacher_results', cid=cls.id, term_id=term.id) }}">← Back to class results</a>
+  <button class="btn small inline" type="button" data-print>Print all result sheets</button>
+  <span class="meta">{{ data.students|length }} pupil(s) · {{ term.session }} {{ term.name }}</span>
+</div>
+{% for report in reports %}
+  {% set student = sheets[loop.index0] %}
+  {% include "_report_sheet.html" %}
+{% endfor %}
+{% endblock %}

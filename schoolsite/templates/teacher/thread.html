@@ -1,0 +1,25 @@
+{% extends "teacher/layout.html" %}
+{% from "comm/_message.html" import render_message %}
+{% block title %}{{ title }} · Chat · Teacher Portal{% endblock %}
+{% block teacher %}
+<div class="chathead">
+  <a class="backlink" href="{{ url_for('teacher_chat') }}">← All chats</a>
+  <div class="chat-title"><span class="avatar big">{{ title[:1]|upper }}</span><div><h1>{{ title }}</h1>
+    <p class="meta">{% if thread.kind == 'class' %}Class group{% elif thread.kind == 'group' %}Group conversation{% else %}Private conversation{% endif %} ·
+      {% for m in members %}{{ m.name }}{% if not loop.last %}, {% endif %}{% endfor %}</p></div></div>
+</div>
+<section class="card chat" data-thread="{{ thread.id }}" data-tid="{{ thread.id }}" data-poll="{{ url_for('comm_thread_poll', tid=thread.id) }}" data-me="staff:{{ me.id }}">
+  {% if pinned %}<div class="pinned-banner"><strong>Pinned</strong><span>{{ pinned.sender_name }}: {{ pinned.body[:140] }}</span></div>{% endif %}
+  <div class="chatlog" id="chatlog">
+    {% for m in msgs %}{{ render_message(m, kind, mid, false) }}{% else %}<p class="empty">No messages yet. Say hello 👋</p>{% endfor %}
+  </div>
+  <div class="typingrow" data-typingrow hidden></div>
+  <form method="post" class="composer">{{ csrf_field() }}
+    <input type="hidden" name="reply_to" value="">
+    <div class="replybar" hidden><span></span><button type="button" data-reply-clear aria-label="Cancel reply">×</button></div>
+    <label class="sr-only" for="msgbody">Message</label>
+    <textarea id="msgbody" name="body" rows="2" maxlength="4000" placeholder="Write a message…"></textarea>
+    <div class="composerbar"><button class="btn inline accent">Send</button></div>
+  </form>
+</section>
+{% endblock %}

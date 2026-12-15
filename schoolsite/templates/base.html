@@ -90,6 +90,55 @@
   <p class="legal">© {{ now_year }} {{ site.name }}. All rights reserved. · <a href="{{ url_for('results_check') }}">Check results</a>{% if s.privacy_url %} · <a href="{{ s.privacy_url }}">Privacy policy</a>{% endif %} · <a href="{{ url_for('admin_login') }}">Staff login</a></p>
 </div></footer>
 {% endblock %}
+<div class="ocean-frame" aria-hidden="true">
+  <svg class="ocean-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" focusable="false">
+    <defs>
+      <linearGradient id="oceanGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" style="stop-color:color-mix(in srgb,var(--primary) 72%,#38bdf8)"/>
+        <stop offset=".55" style="stop-color:color-mix(in srgb,var(--primary) 38%,#7dd3fc)"/>
+        <stop offset="1" style="stop-color:color-mix(in srgb,var(--accent) 32%,#38bdf8)"/>
+      </linearGradient>
+      <radialGradient id="pinkGlow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" style="stop-color:color-mix(in srgb,var(--accent) 65%,#fff)"/>
+        <stop offset="1" style="stop-color:color-mix(in srgb,var(--accent) 65%,#fff)" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <path fill="url(#oceanGrad)" d="M0 0 H1000 V14 C880 30 760 4 640 18 C520 32 400 8 280 22 C170 34 70 16 0 26 Z"/>
+    <path fill="url(#oceanGrad)" d="M0 1000 H1000 V986 C880 970 760 996 640 982 C520 968 400 992 280 978 C170 966 70 984 0 974 Z"/>
+    <path fill="url(#oceanGrad)" d="M0 0 V1000 H16 C30 880 6 760 20 640 C32 520 8 400 22 280 C34 170 16 70 26 0 Z"/>
+    <path fill="url(#oceanGrad)" d="M1000 0 V1000 H984 C970 880 994 760 980 640 C968 520 992 400 978 280 C966 170 984 70 974 0 Z"/>
+    <g fill="rgba(255,255,255,.20)">
+      <path d="M0 0 H1000 V7 C880 19 760 2 640 9 C520 16 400 4 280 11 C170 17 70 8 0 13 Z"/>
+      <path d="M0 1000 H1000 V993 C880 981 760 998 640 991 C520 984 400 996 280 989 C170 983 70 992 0 987 Z"/>
+      <path d="M0 0 V1000 H8 C15 880 4 760 10 640 C16 520 4 400 11 280 C17 170 8 70 13 0 Z"/>
+      <path d="M1000 0 V1000 H992 C985 880 996 760 990 640 C984 520 996 400 989 280 C983 170 992 70 987 0 Z"/>
+    </g>
+    <ellipse cx="70" cy="26" rx="150" ry="42" fill="url(#pinkGlow)" opacity=".55"/>
+    <ellipse cx="930" cy="972" rx="150" ry="42" fill="url(#pinkGlow)" opacity=".5"/>
+    <ellipse cx="28" cy="930" rx="42" ry="150" fill="url(#pinkGlow)" opacity=".45"/>
+    <ellipse cx="972" cy="70" rx="42" ry="150" fill="url(#pinkGlow)" opacity=".45"/>
+    <g fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3" stroke-linecap="round">
+      <path d="M0 21 C120 9 240 31 360 17 C480 5 600 27 720 13 C840 3 940 23 1000 15"/>
+      <path d="M0 979 C120 991 240 969 360 983 C480 995 600 973 720 987 C840 997 940 977 1000 985"/>
+      <path d="M21 0 C9 120 31 240 17 360 C5 480 27 600 13 720 C3 840 23 940 15 1000"/>
+      <path d="M979 0 C991 120 969 240 983 360 C995 480 973 600 987 720 C997 840 977 940 985 1000"/>
+    </g>
+    <g class="bubbles-h" fill="rgba(255,255,255,.75)">
+      <circle cx="80" cy="9" r="5"/><circle cx="215" cy="15" r="3.5"/><circle cx="345" cy="8" r="6"/><circle cx="525" cy="13" r="4"/><circle cx="705" cy="8" r="5.5"/><circle cx="885" cy="14" r="3.5"/>
+      <circle cx="120" cy="990" r="5"/><circle cx="300" cy="983" r="4"/><circle cx="480" cy="991" r="6"/><circle cx="660" cy="985" r="4"/><circle cx="850" cy="991" r="5"/>
+    </g>
+    <g class="bubbles-v" fill="rgba(255,255,255,.75)">
+      <circle cx="10" cy="150" r="5"/><circle cx="15" cy="345" r="3.5"/><circle cx="9" cy="560" r="6"/><circle cx="14" cy="765" r="4"/><circle cx="10" cy="915" r="5"/>
+      <circle cx="990" cy="220" r="5"/><circle cx="985" cy="435" r="4"/><circle cx="991" cy="655" r="6"/><circle cx="986" cy="865" r="4"/>
+    </g>
+    <g fill="rgba(255,255,255,.5)">
+      <circle cx="150" cy="12" r="2.5"/><circle cx="430" cy="16" r="2"/><circle cx="620" cy="10" r="3"/><circle cx="800" cy="17" r="2.5"/>
+      <circle cx="200" cy="986" r="2.5"/><circle cx="560" cy="990" r="3"/><circle cx="760" cy="984" r="2"/>
+      <circle cx="12" cy="250" r="2.5"/><circle cx="8" cy="460" r="3"/><circle cx="13" cy="670" r="2"/><circle cx="9" cy="845" r="2.5"/>
+      <circle cx="988" cy="320" r="2.5"/><circle cx="992" cy="545" r="3"/><circle cx="987" cy="750" r="2"/>
+    </g>
+  </svg>
+</div>
 <script src="{{ url_for('static', filename='js/site.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body></html>

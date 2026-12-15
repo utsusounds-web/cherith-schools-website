@@ -1,10 +1,11 @@
 <article class="card post" data-post="{{ p.id }}">
   <header class="posthead">
-    <span class="avatar">{{ (p.author_name or '?')[:1]|upper }}</span>
-    <div><strong>{{ p.author_name }}</strong>
-      <span class="meta">{{ p.created|comm_dt }} · {% if p.group_id %}Group{% elif p.audience.startswith('class') %}Class only{% else %}School{% endif %}{% if p.pinned %} · <span class="pintag">Pinned</span>{% endif %}</span></div>
+    {% if p.author_kind == 'account' %}<a class="avatar" href="{{ url_for('student_person', aid=p.author_id) }}">{{ (p.author_name or '?')[:1]|upper }}</a>
+    {% else %}<span class="avatar">{{ (p.author_name or '?')[:1]|upper }}</span>{% endif %}
+    <div>{% if p.author_kind == 'account' %}<a href="{{ url_for('student_person', aid=p.author_id) }}"><strong>{{ p.author_name }}</strong></a>{% else %}<strong>{{ p.author_name }}</strong>{% endif %}
+      <span class="meta"><a href="{{ url_for('student_post_page', pid=p.id) }}">{{ p.created|comm_dt }}</a> · {% if p.group_id %}Group{% elif p.audience.startswith('class') %}Class only{% else %}School{% endif %}{% if p.pinned %} · <span class="pintag">Pinned</span>{% endif %}</span></div>
   </header>
-  {% if p.body %}<p class="postbody">{{ p.body }}</p>{% endif %}
+  {% if p.body %}<p class="postbody">{{ p.body_html|default(p.body) }}</p>{% endif %}
   {% if p.photo %}<img class="postphoto" src="{{ url_for('uploads', path=p.photo) }}" alt="Photo shared by {{ p.author_name }}">{% endif %}
   {% if p.shared %}
   <div class="sharedcard"><strong>{{ p.shared.author_name }}</strong><p>{{ p.shared.body }}</p></div>

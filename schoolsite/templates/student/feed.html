@@ -1,6 +1,8 @@
 {% extends "student/hub.html" %}
 {% block title %}Home · {{ site.name }}{% endblock %}
 {% block hubmain %}
+{% if tag %}<div class="card"><strong>Posts tagged #{{ tag }}</strong> ·
+  <a href="{{ url_for('student_home') }}">← Back to your feed</a></div>{% endif %}
 {% if stories or s.social_stories == '1' %}
 <section class="card storyrail">
   <h2 class="sr-only">Stories</h2>

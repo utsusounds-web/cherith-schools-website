@@ -1,0 +1,13 @@
+﻿{% extends "student/layout.html" %}
+{% block title %}{{ session.title }} · {{ site.name }}{% endblock %}
+{% block student %}
+<div class="familyhead">
+  <div><h1>{{ session.title }}</h1><p class="lead">{{ label }} · {{ session.starts_at|comm_dt if session.starts_at else 'Any time' }}</p></div>
+  <a class="btn ghostdark inline" href="{{ url_for('student_sessions') }}">Back to classes</a>
+</div>
+<div class="card">
+  <p class="meta">This session is not live yet. Please wait for your teacher/host to start it.</p>
+  <p><strong>Host:</strong> {{ session.host_name }}</p>
+  {% if mine %}<p class="meta">Your status: {{ mine.status|capitalize }}</p>{% endif %}
+</div>
+{% endblock %}

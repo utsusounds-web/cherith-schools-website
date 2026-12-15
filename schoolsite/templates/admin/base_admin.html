@@ -80,7 +80,9 @@
       <details class="navfold" data-subgroup="setup" {{ 'open' if setup_open }}>
         <summary>Set up</summary>
         <a href="{{ url_for('records_classes_list') }}" class="{{ 'on' if path.startswith('/admin/records/classes') }}">Classes and subjects</a>
-        <a href="{{ url_for('records_assignments_list') }}" class="{{ 'on' if path.startswith('/admin/records/assignments') }}">Class subjects</a>
+        <a href="{{ url_for('teacher_assignments') }}" class="{{ 'on' if path.startswith('/teacher/assignments') }}">Assignments</a>
+        <a href="{{ url_for('records_assignments_list') }}" class="{{ 'on' if path == '/admin/records/assignments' }}">Class subjects</a>
+        <a href="{{ url_for('admin_assign_teachers') }}" class="{{ 'on' if path == '/admin/assign-teachers' }}">Assign teachers</a>
         <a href="{{ url_for('records_terms_list') }}" class="{{ 'on' if path.startswith('/admin/records/terms') }}">Terms</a>
         <a href="{{ url_for('records_components_list') }}" class="{{ 'on' if path.startswith('/admin/records/components') }}">Assessment weights</a>
         <a href="{{ url_for('records_grades_list') }}" class="{{ 'on' if path.startswith('/admin/records/grades') }}">Grade scale</a>
@@ -95,7 +97,7 @@
       <a href="{{ url_for('comm_messages') }}" class="{{ 'on' if path.startswith('/admin/comm/messages') }}">{{ s.comm_chat_name }}{% if comm_unread %}<span class="badge">{{ comm_unread }}</span>{% endif %}</a>
       <a href="{{ url_for('comm_calls') }}" class="{{ 'on' if path.startswith('/admin/comm/calls') or path.startswith('/admin/comm/meetings') }}">Calls &amp; meetings{% if comm_missed %}<span class="badge">{{ comm_missed }}</span>{% endif %}</a>
       <a href="{{ url_for('comm_home') }}" class="{{ 'on' if path == '/admin/comm' }}">Overview</a>
-      <a href="{{ url_for('comm_classes') }}" class="{{ 'on' if path.startswith('/admin/comm/classes') }}">Virtual classrooms</a>
+      <a href="{{ url_for('comm_classes') }}" class="{{ 'on' if path.startswith('/admin/comm/classes') }}">Online classes</a>
       <a href="{{ url_for('comm_live') }}" class="{{ 'on' if path.startswith('/admin/comm/live') }}">Live events</a>
       <a href="{{ url_for('comm_media_page') }}" class="{{ 'on' if path.startswith('/admin/comm/media') }}">Media library</a>
       <a href="{{ url_for('comm_history') }}" class="{{ 'on' if path.startswith('/admin/comm/history') }}">Communication history</a>
@@ -111,8 +113,10 @@
       <p class="navsub">School administration</p>
       <a href="{{ url_for('settings_group', group='announce') }}" class="{{ 'on' if path == '/admin/settings/announce' }}">Announcement and maintenance</a>
       <a href="{{ url_for('admins') }}">Staff access</a>
+      <a href="{{ url_for('teacher_signups_list') }}" class="{{ 'on' if path == '/admin/teacher-signups' }}">Teacher sign-ups</a>
       <a href="{{ url_for('activity') }}">Activity log</a>
       <a href="{{ url_for('operations_page') }}">Backups and delivery</a>
+      <a href="{{ url_for('admin_server_keys') }}" class="{{ 'on' if path == '/admin/server-keys' }}">Server keys (PIN)</a>
       <a href="{{ url_for('backup') }}">Download backup</a>
       {% endif %}
       <p class="navsub">My account</p>
@@ -120,7 +124,7 @@
       <a href="{{ url_for('staff_alerts') }}" class="{{ 'on' if path == '/admin/alerts' }}">Notifications</a>
       <a href="{{ url_for('admin_privacy') }}" class="{{ 'on' if path == '/admin/privacy' }}">Privacy</a>
       <a href="{{ url_for('admin_password') }}" class="{{ 'on' if path == '/admin/password' }}">My password</a>
-      <a href="{{ url_for('home') }}" target="_blank" rel="noopener">View website</a>
+      <a href="{{ url_for('home') }}">← School website</a>
       <form method="post" action="{{ url_for('admin_logout') }}">{{ csrf_field() }}<button class="navbtn">Log out</button></form>
     {% endcall %}
   </nav>

@@ -1,32 +1,55 @@
 {% extends "base.html" %}
-{% block title %}Join as a former pupil · {{ site.name }}{% endblock %}
+{% block title %}Join as an alumnus · {{ site.name }}{% endblock %}
 {% block bodyclass %}authbody{% endblock %}
 {% block body %}
 <div class="authwrap">
-  <a class="authbrand" href="{{ url_for('home') }}">
-    {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
-    <span>{{ site.name }}<small>{{ label }}</small></span></a>
-  <section class="authcard">
-    {% if sent %}
-    <h1>Thank you</h1>
-    <p>Your request is waiting for approval from the school office. Once it is approved you can sign in
-      through the {{ label }} with your full name and password.</p>
-    <p class="meta"><a href="{{ url_for('student_login') }}">Go to sign in</a></p>
-    {% else %}
-    <h1>Join as a former pupil</h1>
-    <p class="meta">Alumni sign in through the {{ label }} and can chat with pupils and staff. The school
-      office approves every account before it opens.</p>
-    {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
-    <form method="post">{{ csrf_field() }}
-      <label>Full name<input name="name" value="{{ values.name }}" maxlength="120" required autocomplete="name"></label>
-      <label>Date of birth<input type="date" name="date_of_birth" value="{{ values.date_of_birth }}" required></label>
-      <label>Password<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
-      <label>Repeat password<input type="password" name="confirm" minlength="8" required autocomplete="new-password"></label>
-      <button class="btn">Request an account</button>
-    </form>
-    <p class="meta">Use the name and date of birth the school has on record for you.</p>
-    <p class="meta">Already have an account? <a href="{{ url_for('student_login') }}">Sign in</a>.</p>
-    {% endif %}
-  </section>
+  <div class="authshell">
+    <div class="authside">
+      <a class="authbrand big" href="{{ url_for('home') }}">
+        {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+        <span>{{ site.name }}<small>{{ label }}</small></span></a>
+      <h2>Stay connected after graduation</h2>
+      <p class="lead">Join the alumni network, chat with students and staff (with approval), and keep school memories alive.</p>
+      <ul class="authpoints">
+        <li>Alumni community space</li>
+        <li>Chat once approved by the school</li>
+        <li>Your identity verified from school records</li>
+      </ul>
+    </div>
+    <section class="authcard pro">
+      {% if sent %}
+      <p class="eyebrow">Request received</p>
+      <h1>Thank you</h1>
+      <p>Your request is waiting for approval from the school office. Once approved, sign in through {{ label }} with your full name and password.</p>
+      <p class="meta"><a class="btn accent" href="{{ url_for('student_login') }}">Go to sign in</a></p>
+      {% else %}
+      <p class="eyebrow">Join {{ site.short or site.name }}</p>
+      <h1>Join as an alumnus</h1>
+      <p class="meta">Choose this if you’re a former pupil. The school office approves every account.</p>
+      {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
+      <div class="rolepick" role="tablist" aria-label="Account type">
+        <a class="rolepick-btn" href="{{ url_for('student_signup') }}">
+          <strong>I'm a student</strong>
+          <span>In school now — form teacher approval required</span>
+        </a>
+        <a class="rolepick-btn on" href="{{ url_for('alumni_join') }}">
+          <strong>I'm an alumnus</strong>
+          <span>Former pupil — school approval required</span>
+        </a>
+      </div>
+      <form method="post" class="proform">{{ csrf_field() }}
+        <label>Full name (as on school record)<input name="name" value="{{ values.name }}" maxlength="120" required autocomplete="name" placeholder="Your full name"></label>
+        <label>Date of birth<input type="date" name="date_of_birth" value="{{ values.date_of_birth }}" required></label>
+        <div class="progrid2">
+          <label>Password<input type="password" name="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></label>
+          <label>Repeat password<input type="password" name="confirm" minlength="8" required autocomplete="new-password" placeholder="Repeat password"></label>
+        </div>
+        <button class="btn accent btn-block">Request alumni account</button>
+      </form>
+      <p class="meta smallprint">We match your name and date of birth to school records. If nothing matches, contact the school office.</p>
+      <p class="meta authswitch">Already have an account? <a href="{{ url_for('student_login') }}">Sign in</a></p>
+      {% endif %}
+    </section>
+  </div>
 </div>
 {% endblock %}

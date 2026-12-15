@@ -185,12 +185,6 @@ def thread_rows_for(kind, mid):
                        ORDER BY t.last_at DESC, t.id DESC LIMIT 100""", (kind, mid))
 
 
-def pending_rows_for(kind, mid):
-    """Direct chats waiting for this person to accept."""
-    return db.query("""SELECT t.*, m.can_post, m.muted FROM comm_threads t JOIN comm_members m ON m.thread_id=t.id
-                       WHERE m.member_kind=? AND m.member_id=? AND t.archived=0 AND m.accepted=0
-                       AND t.kind='direct' ORDER BY t.created DESC, t.id DESC LIMIT 50""", (kind, mid))
-
 
 def thread_members(tid):
     rows = db.query("""SELECT m.*,
@@ -615,10 +609,17 @@ def session_access(row, kind, mid):
             return bool(db.one("""SELECT 1 FROM class_subjects WHERE class_id=? AND teacher_id=? LIMIT 1""",
                                (row["class_id"], mid)))
         return False
-    acc = db.one("""SELECT ca.*, s.class_id, s.active AS student_active FROM comm_accounts ca
-                    JOIN students s ON s.id=ca.student_id WHERE ca.id=? AND ca.active=1""", (mid,))
-    if not acc or not acc["student_active"]:
+    acc = db.one("""SELECT ca.*, s.class_id, s.active AS student_active, s.alumni_year FROM comm_accounts ca
+                    LEFT JOIN students s ON s.id=ca.student_id WHERE ca.id=? AND ca.active=1""", (mid,))
+    # Pupils must be current (or alumni); parents are judged by their linked
+    # child, teachers by invitation. Unlinked accounts can still join a
+    # session they were personally invited to, but get no whole-class access.
+    linked_ok = bool(acc and (acc["student_active"] or acc["alumni_year"] or acc["role"] in ("parent", "teacher")))
+    if not acc:
         return False
+    if not linked_ok:
+        return db.one("SELECT 1 FROM comm_attendance WHERE session_id=? AND member_kind='account' AND member_id=?",
+                      (row["id"], mid)) is not None
     if db.one("SELECT 1 FROM comm_attendance WHERE session_id=? AND member_kind='account' AND member_id=?",
               (row["id"], mid)):
         return True
@@ -722,7 +723,7 @@ def render_session_page(row, kind, mid, layout):
 def media_scope(kind, mid):
     if kind == "staff":
         return None, None
-    acc = db.one("""SELECT ca.*, s.class_id FROM comm_accounts ca JOIN students s ON s.id=ca.student_id
+    acc = db.one("""SELECT ca.*, s.class_id FROM comm_accounts ca LEFT JOIN students s ON s.id=ca.student_id
                     WHERE ca.id=? AND ca.active=1""", (mid,))
     return (acc["class_id"] if acc else -1), acc
 
@@ -742,14 +743,16 @@ def media_visible(row, kind, mid):
 
 def visible_media(kind, mid, limit=60):
     if kind == "staff":
-        return db.query("""SELECT md.*, f.name AS folder_name, c.name AS class_name FROM comm_media md
+        return db.query("""SELECT md.*, f.name AS folder_name, c.name AS class_name, sub.name AS subject_name FROM comm_media md
                            LEFT JOIN comm_folders f ON f.id=md.folder_id LEFT JOIN classes c ON c.id=md.class_id
+                           LEFT JOIN subjects sub ON sub.id=md.subject_id
                            WHERE md.archived=0 ORDER BY md.created DESC LIMIT ?""", (limit,))
     class_id, acc = media_scope(kind, mid)
     if not acc:
         return []
-    return db.query("""SELECT md.*, f.name AS folder_name, c.name AS class_name FROM comm_media md
+    return db.query("""SELECT md.*, f.name AS folder_name, c.name AS class_name, sub.name AS subject_name FROM comm_media md
                        LEFT JOIN comm_folders f ON f.id=md.folder_id LEFT JOIN classes c ON c.id=md.class_id
+                       LEFT JOIN subjects sub ON sub.id=md.subject_id
                        WHERE md.archived=0 AND (md.visibility='family' OR (md.visibility='class' AND md.class_id=?))
                        ORDER BY md.created DESC LIMIT ?""", (class_id, limit))
 
@@ -1452,6 +1455,12 @@ def register(app):
             acc = portal_account(required=False)
             if acc:
                 kind, ident = "account", acc["id"]
+        if not kind:
+            # The one media endpoint for every portal: staff, family and pupil.
+            from . import student as _student
+            acc = _student.student_portal(required=False)
+            if acc and acc["approved"]:
+                kind, ident = "account", acc["id"]
         row = db.one("SELECT * FROM comm_media WHERE id=?", (mid,))
         if not kind or not media_visible(row, kind, ident):
             abort(404)
@@ -1652,7 +1661,7 @@ def register(app):
             return redirect(url_for("family_home"))
         error = ""
         username = ""
-        values = {"name": "", "admission_no": "", "date_of_birth": ""}
+        values = {"name": "", "email": "", "phone": "", "admission_no": "", "date_of_birth": ""}
         sent = False
         if request.method == "POST":
             key = "family-join:" + (request.remote_addr or "")
@@ -1797,24 +1806,10 @@ def register(app):
             found = find_direct("account", acc["id"], kind, chosen)
             if found:
                 tid = found["id"]
-                waiting = db.one("""SELECT 1 FROM comm_members WHERE thread_id=?
-                                    AND member_kind='account' AND member_id<>? AND accepted=0""",
-                                 (tid, acc["id"]))
-                if waiting:
-                    flash("This chat request is waiting for the pupil to accept.", "error")
-                    return redirect(url_for("family_thread", tid=tid))
             else:
                 tid = create_thread("direct", None, None,
                                     [("account", acc["id"], 1), (kind, chosen, 1)],
                                     "account", acc["id"])
-                if kind == "account" and target["role"] == "student" and acc["role"] != "student":
-                    db.execute("""UPDATE comm_members SET accepted=0 WHERE thread_id=?
-                                  AND member_kind='account' AND member_id=?""", (tid, chosen))
-                    social.notify("account", chosen, "chat",
-                                  f"{acc['display_name']} sent you a chat request.",
-                                  url_for("student_chat"))
-                    flash("Chat request sent. The pupil can reply once they accept.", "success")
-                    return redirect(url_for("family_messages"))
             if body:
                 insert_message(tid, "account", acc["id"], acc["display_name"], body)
             return redirect(url_for("family_thread", tid=tid))
@@ -1828,11 +1823,7 @@ def register(app):
         thread = thread_access(tid, "account", acc["id"])
         if not thread:
             abort(404)
-        pending = db.one("""SELECT 1 FROM comm_members WHERE thread_id=? AND member_kind='account'
-                            AND member_id<>? AND accepted=0""", (tid, acc["id"]))
-        if request.method == "POST" and pending:
-            flash("This chat request is waiting for the pupil to accept.", "error")
-            return redirect(url_for("family_thread", tid=tid))
+        pending = False
         members = thread_members(tid)
         if request.method == "POST":
             body = request.form.get("body", "").replace("\r", "").strip()[:4000]
@@ -1884,6 +1875,23 @@ def register(app):
         acc = portal_account()
         return render_template("family/sessions.html", acc=acc, sessions=family_sessions(acc))
 
+    @app.route("/family/assignments")
+    def family_assignments_page():
+        acc = portal_account()
+        pupil_acc = db.one("""SELECT id FROM comm_accounts
+                              WHERE student_id=? AND role='student' AND active=1 ORDER BY id LIMIT 1""",
+                           (acc["student_id"],))
+        pupil_id = pupil_acc["id"] if pupil_acc else -1
+        rows = db.query("""SELECT a.*, sub.name AS subject_name, am.title AS attachment_title,
+            (SELECT grade FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_account_id=?) AS child_grade,
+            (SELECT submitted FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_account_id=?) AS child_submitted,
+            (SELECT feedback FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_account_id=?) AS child_feedback
+            FROM assignments a LEFT JOIN subjects sub ON sub.id=a.subject_id
+            LEFT JOIN comm_media am ON am.id=a.attachment_id
+            WHERE a.class_id=? ORDER BY a.created DESC LIMIT 80""",
+            (pupil_id, pupil_id, pupil_id, acc["class_id"]))
+        return render_template("family/assignments.html", acc=acc, rows=rows)
+
     @app.route("/family/sessions/<int:sid>")
     def family_session(sid):
         acc = portal_account()
@@ -1912,6 +1920,139 @@ def register(app):
                    (now_iso(), sid, acc["id"]))
         return redirect(url_for("family_sessions_page"))
 
+    # --- Student portal (pupil/alumni) sessions: reuse family session view logic ---
+    def _student_portal_acc():
+        from . import student
+        try:
+            acc = student.student_portal(required=True)
+        except Exception:
+            abort(404)
+        if not acc["approved"]:
+            abort(404)
+        return acc
+
+    @app.route("/student/sessions")
+    def student_sessions():
+        acc = _student_portal_acc()
+        try:
+            sessions = family_sessions(acc)
+        except Exception:
+            sessions = db.query("""SELECT s.*, a.status AS my_status, a.role AS my_role
+                FROM comm_sessions s JOIN comm_attendance a ON a.session_id=s.id AND a.member_kind='account' AND a.member_id=?
+                WHERE s.kind IN ('class','live','meeting') AND s.status IN ('scheduled','live') ORDER BY s.starts_at""", (acc["id"],))
+        return render_template("student/sessions.html", acc=acc, sessions=sessions)
+
+    @app.route("/student/sessions/<int:sid>")
+    def student_session(sid):
+        acc = _student_portal_acc()
+        row = db.one("SELECT * FROM comm_sessions WHERE id=? AND kind IN ('meeting','class','live')", (sid,))
+        if not row or not session_access(row, "account", acc["id"]):
+            abort(404)
+        if row["status"] != "live":
+            return render_template("student/waiting.html", acc=acc, session=row, label=session_label(row),
+                                   mine=db.one("""SELECT * FROM comm_attendance WHERE session_id=? AND
+                                                  member_kind='account' AND member_id=?""", (sid, acc["id"])))
+        attendance_join(sid, "account", acc["id"], acc["display_name"], "participant")
+        room = providers.room_details(providers.config(), row, presenter=False,
+                                      allow_chat=bool(row["allow_chat"]), allow_screen=False,
+                                      broadcast=row["kind"] == "live",
+                                      identity=f"account-{acc['id']}", name=acc["display_name"])
+        return render_template("student/room.html", acc=acc, session=row, room=room,
+                               label=session_label(row), participants=session_participants(sid),
+                               live_count=live_viewers(sid))
+
+    @app.route("/student/sessions/<int:sid>/leave", methods=["POST"])
+    def student_session_leave(sid):
+        acc = _student_portal_acc()
+        db.execute("""UPDATE comm_attendance SET status='left', left=?
+                      WHERE session_id=? AND member_kind='account' AND member_id=?""",
+                   (now_iso(), sid, acc["id"]))
+        return redirect(url_for("student_sessions"))
+
+    @app.route("/student/calls")
+    def student_calls():
+        acc = _student_portal_acc()
+        # Students can view calls they are part of but cannot start calls (keeps it clean/safe)
+        cleanup_ringing()
+        recent = db.query("""SELECT s.*, c.status AS call_status, c.caller_name, c.callee_name
+                             FROM comm_sessions s JOIN comm_calls c ON c.session_id=s.id
+                             JOIN comm_attendance a ON a.session_id=s.id AND a.member_kind='account' AND a.member_id=?
+                             WHERE s.kind='call' ORDER BY s.created DESC LIMIT 20""", (acc["id"],))
+        # incoming_calls() builds family-portal URLs for account members; rebuild
+        # them for the student portal so Answer/Decline work while signed in here.
+        incoming = [{"session_id": c["session_id"], "caller": c["caller"], "created": c["created"],
+                     "accept": url_for("student_call_answer", sid=c["session_id"]),
+                     "decline": url_for("student_call_decline", sid=c["session_id"])}
+                    for c in incoming_calls("account", acc["id"])]
+        return render_template("student/calls.html", acc=acc, recent=recent, incoming=incoming,
+                               can_call=False)
+
+    @app.route("/student/calls/<int:sid>")
+    def student_call(sid):
+        acc = _student_portal_acc()
+        row = db.one("""SELECT s.*, c.status AS call_status, c.caller_kind, c.caller_id, c.caller_name,
+                        c.callee_kind, c.callee_id, c.callee_name, c.created AS call_created, c.answered
+                        FROM comm_sessions s JOIN comm_calls c ON c.session_id=s.id
+                        WHERE s.id=? AND s.kind='call'""", (sid,))
+        if not row or not call_access(row, "account", acc["id"]):
+            abort(404)
+        cleanup_ringing()
+        row = db.one("""SELECT s.*, c.status AS call_status, c.caller_kind, c.caller_id, c.caller_name,
+                        c.callee_kind, c.callee_id, c.callee_name, c.created AS call_created, c.answered
+                        FROM comm_sessions s JOIN comm_calls c ON c.session_id=s.id WHERE s.id=?""", (sid,))
+        room = None
+        if row["status"] == "live":
+            room = providers.room_details(providers.config(), row, presenter=True, allow_chat=True,
+                                          allow_screen=True, broadcast=False,
+                                          identity=f"account-{acc['id']}", name=acc["display_name"])
+            attendance_join(sid, "account", acc["id"], acc["display_name"], "participant")
+        return render_template("student/call.html", acc=acc, session=row, room=room,
+                               is_caller=(row["caller_kind"] == "account" and row["caller_id"] == acc["id"]),
+                               participants=session_participants(sid))
+
+    @app.route("/student/calls/<int:sid>/answer", methods=["POST"])
+    def student_call_answer(sid):
+        acc = _student_portal_acc()
+        row = call_own(sid, "account", acc["id"])
+        if row["callee_kind"] == "account" and row["callee_id"] == acc["id"] and row["call_status"] == "ringing":
+            answer_call(row, "account", acc["id"], acc["display_name"])
+        return redirect(url_for("student_call", sid=sid))
+
+    @app.route("/student/calls/<int:sid>/decline", methods=["POST"])
+    def student_call_decline(sid):
+        acc = _student_portal_acc()
+        row = call_own(sid, "account", acc["id"])
+        if row["callee_kind"] == "account" and row["callee_id"] == acc["id"] and row["call_status"] == "ringing":
+            decline_call(row, "account", acc["id"])
+        return redirect(url_for("student_calls"))
+
+    @app.route("/student/calls/<int:sid>/end", methods=["POST"])
+    def student_call_end(sid):
+        acc = _student_portal_acc()
+        row = call_own(sid, "account", acc["id"])
+        end_call(row, "account", acc["id"])
+        return redirect(url_for("student_calls"))
+
+    @app.route("/student/calls/<int:sid>/status")
+    def student_call_status(sid):
+        acc = _student_portal_acc()
+        call_own(sid, "account", acc["id"])
+        cleanup_ringing()
+        row = call_own(sid, "account", acc["id"])
+        return jsonify({"state": row["call_status"], "session": row["status"], "answered": bool(row["answered"])})
+
+    def family_sessions(acc):
+        # Everything this account may open: personal invites, their whole-class
+        # lessons, and school-wide live events (matching session_access()).
+        return db.query("""SELECT s.*, a.status AS my_status, a.role AS my_role,
+            (SELECT COUNT(*) FROM comm_attendance WHERE session_id=s.id AND status='joined') AS viewers
+            FROM comm_sessions s LEFT JOIN comm_attendance a ON a.session_id=s.id
+            AND a.member_kind='account' AND a.member_id=?
+            WHERE s.kind IN ('class','live','meeting') AND s.status IN ('scheduled','live')
+            AND (a.id IS NOT NULL OR (s.kind='class' AND s.class_id=?) OR (s.kind='live' AND s.access='school'))
+            ORDER BY CASE s.status WHEN 'live' THEN 0 ELSE 1 END, s.starts_at""",
+            (acc["id"], acc["class_id"] if acc["class_id"] is not None else -1))
+
     @app.route("/family/calls", methods=["GET", "POST"])
     def family_calls():
         acc = portal_account()
@@ -1923,7 +2064,7 @@ def register(app):
             chosen = request.form.get("person", "")
             allowed = {str(t["id"]) for t in family_teachers(acc)}
             if chosen not in allowed:
-                flash("Choose one of your child’s teachers or the school office.", "error")
+                flash("Choose one of your child's teachers or the school office.", "error")
             else:
                 teacher = db.one("SELECT * FROM admins WHERE id=?", (int(chosen),))
                 sid = start_call("account", acc["id"], acc["display_name"], "staff", teacher["id"], teacher["username"])
@@ -2201,14 +2342,16 @@ def provision_account(student, role):
 def create_parent_signup(values, password, confirm):
     name = re.sub(r"\s+", " ", (values.get("name") or "").strip())[:120]
     admission = (values.get("admission_no") or "").strip()[:40]
+    email = (values.get("email") or "").strip().lower()[:190]
+    phone = (values.get("phone") or "").strip()[:40]
     try:
         born = datetime.date.fromisoformat(values.get("date_of_birth") or "").isoformat()
     except ValueError:
-        return None, "Enter your child’s date of birth."
+        return None, "Enter your child's date of birth."
     if not name:
         return None, "Type your full name."
     if not admission:
-        return None, "Type your child’s admission number."
+        return None, "Type your child's admission number."
     if len(password) < 8 or len(password) > 128:
         return None, "Use a password of at least 8 characters."
     if password != confirm:
@@ -2225,8 +2368,8 @@ def create_parent_signup(values, password, confirm):
     username = slug_username("p", child["admission_no"])
     account_id = db.execute(
         """INSERT INTO comm_accounts(username,password_hash,role,student_id,display_name,
-                                     active,approved,must_change) VALUES(?,?,?,?,?,0,0,0)""",
-        (username, security.hash_pw(password), "parent", child["id"], name))
+                                     active,approved,must_change,email,phone) VALUES(?,?,?,?,?,0,0,0,?,?)""",
+        (username, security.hash_pw(password), "parent", child["id"], name, email, phone))
     thread_id = ensure_class_thread(child["class_id"])
     if thread_id:
         db.execute("INSERT OR IGNORE INTO comm_members(thread_id,member_kind,member_id,can_post) "

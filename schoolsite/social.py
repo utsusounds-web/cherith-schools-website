@@ -2,9 +2,11 @@
 who may see whom. Presence itself lives in presence.py."""
 import datetime
 import json
+import re
 import time
 
 from flask import abort, flash, jsonify, redirect, render_template, request, url_for
+from markupsafe import Markup, escape
 
 from . import db, media, presence, security, settings
 
@@ -132,12 +134,7 @@ def can_message(viewer, target_kind, target):
         return True
     if not target or target["role"] not in ("student", "alumni") or target["id"] == viewer["id"]:
         return False
-    if viewer["role"] == "alumni" or target["role"] == "alumni":
-        return True
-    mine = prefs("account", viewer["id"])
-    theirs = prefs("account", target["id"])
-    if (mine["chat"] == "class" or theirs["chat"] == "class") and viewer["class_id"] != target["class_id"]:
-        return False
+    # Open chat for approved school community (Facebook-like): any approved student/alumnus can message any other
     return True
 
 
@@ -249,8 +246,16 @@ def toggle_post_reaction(post_id, viewer, reaction):
     return summary["counts"], summary["mine"]
 
 
+def _linkify(text):
+    """Escape HTML, then turn #hashtags into tag-feed links (Facebook style)."""
+    html = str(escape(text or ""))
+    return Markup(re.sub(r"#([A-Za-z0-9_]+)",
+                         lambda m: f'<a href="{url_for("student_tag", tag=m.group(1))}">#{m.group(1)}</a>', html))
+
+
 def _decorate_post(row, viewer):
     post = dict(row)
+    post["body_html"] = _linkify(row["body"])
     post["reactions"] = reaction_summary(row["id"], viewer)
     post["shared"] = None
     if row["shared_post"]:
@@ -289,12 +294,18 @@ def post_card(viewer, post_id):
 
 
 def comment_rows(post_id):
-    return db.query("""SELECT c.*,
+    rows = db.query("""SELECT c.*,
         CASE c.author_kind WHEN 'staff' THEN a.username ELSE ca.display_name END AS author_name
         FROM social_comments c
         LEFT JOIN admins a ON c.author_kind='staff' AND a.id=c.author_id
         LEFT JOIN comm_accounts ca ON c.author_kind='account' AND ca.id=c.author_id
         WHERE c.post_id=? AND c.hidden=0 ORDER BY c.id""", (post_id,))
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["body_html"] = _linkify(r["body"])
+        out.append(d)
+    return out
 
 
 def group_row(gid):
@@ -337,7 +348,7 @@ def _back():
     root = request.url_root.rstrip("/")
     if parsed.scheme in ("http", "https") and f"{parsed.scheme}://{parsed.netloc}" == root:
         return redirect(ref)
-    return redirect(url_for("home"))
+    return redirect(url_for("student_home"))
 
 
 def register(app):
@@ -541,6 +552,18 @@ def register(app):
                       VALUES('post',?,?,?,?)""", (pid, "account", acc["id"], reason))
         flash("Thank you. The staff will look at this post.", "success")
         return _back()
+
+    @app.route("/student/tag/<tag>")
+    def student_tag(tag):
+        acc = hub_pupil()
+        require_approved(acc)
+        tag = (tag or "").lstrip("#").strip()[:60]
+        viewer = viewer_of(acc)
+        pattern = re.compile("#" + re.escape(tag) + r"\b", re.IGNORECASE)
+        posts = [p for p in feed_posts(viewer, limit=200) if pattern.search(p["body"] or "")]
+        return render_template("student/feed.html", posts=posts[:12], viewer=viewer, offset=0,
+                               news=[], online=[], stories=[], more=False, tag=tag, acc=acc,
+                               label=settings.all()["student_portal_label"])
 
     @app.route("/student/post/<int:pid>")
     def student_post_page(pid):

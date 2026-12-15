@@ -1,0 +1,14 @@
+{% extends "teacher/layout.html" %}
+{% block title %}My timetable · Teacher Portal{% endblock %}
+{% block teacher %}
+<div class="studpagehead"><h1>My timetable</h1><p class="meta">Lessons for the classes and subjects assigned to you.</p></div>
+{% for day in days %}
+<section class="card"><h2>{{ day }}</h2>
+  {% if by_day.get(day) %}
+  <div class="tablewrap"><table><thead><tr><th>Period</th><th>Class</th><th>Subject</th></tr></thead><tbody>
+    {% for t in by_day[day] %}<tr><td>{{ t.period }}</td><td>{{ t.class_name }}</td><td><strong>{{ t.subject }}</strong></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="empty">No lessons.</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

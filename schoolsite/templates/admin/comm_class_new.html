@@ -3,7 +3,6 @@
 {% block admin %}
 <h1>Schedule a virtual class</h1>
 <p class="lead">The class teachers and every family in the class are invited automatically. Materials you upload for the class appear with it.</p>
-{% include "admin/_comm_tabs.html" %}
 <form method="post" class="card formbox wideform">{{ csrf_field() }}
   <div class="field"><label for="class_id">Class <span class="req">*</span></label>
     <select id="class_id" name="class_id" required><option value="">Choose a class…</option>

@@ -3,7 +3,6 @@
 {% block admin %}
 <h1>Calls &amp; meetings</h1>
 <p class="lead">Private audio and video rooms, scheduled meetings, call history and missed calls. Only invited people can join.</p>
-{% include "admin/_comm_tabs.html" %}
 
 {% for call in incoming %}
 <div class="incoming-call"><div><span class="dotlive"></span><strong>{{ call.caller }}</strong> is calling you now.</div>

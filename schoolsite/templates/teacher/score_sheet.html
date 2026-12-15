@@ -1,0 +1,33 @@
+{% extends "teacher/layout.html" %}
+{% block title %}{{ cls.name }} {{ subject.name }} scores{% endblock %}
+{% block teacher %}
+<div class="studpagehead">
+  <h1>Score sheet — {{ cls.name }} · {{ subject.name }}</h1>
+  <p class="meta"><a href="{{ url_for('teacher_class_workspace', cid=cls.id) }}">← {{ cls.name }} workspace</a> · <a href="{{ url_for('teacher_scores') }}">All score sheets</a></p>
+</div>
+<form method="get" class="inlineform">
+  <label>Term
+    <select name="term_id" onchange="this.form.submit()">
+      {% for t in terms %}<option value="{{ t.id }}" {% if t.id == term.id %}selected{% endif %}>{{ t.session }} — {{ t.name }}{% if t.published %} (published/locked){% endif %}</option>{% endfor %}
+    </select></label>
+</form>
+{% if locked %}<div class="msg error">This term is published and locked. Scores can no longer be edited — ask management to reopen the term.</div>{% endif %}
+{% if not components %}<div class="card empty"><p>No assessment components are set up yet. Ask management to add them under Records → Assessment weights.</p></div>
+{% else %}
+<form method="post" class="card">{{ csrf_field() }}
+  <input type="hidden" name="term_id" value="{{ term.id }}">
+  <div class="tablewrap"><table>
+    <thead><tr><th>Pupil</th>{% for c in components %}<th>{{ c.name }}<br><small>max {{ c.max_score|round(2)|string|replace('.0','') }}</small></th>{% endfor %}<th>Total</th><th>Grade</th></tr></thead>
+    <tbody>
+    {% for d in display %}<tr>
+      <td><strong>{{ d.student.name }}</strong><br><span class="meta">{{ d.student.admission_no }}</span></td>
+      {% for ci in range(components|length) %}<td><input type="number" step="any" min="0" style="width:84px" name="s_{{ d.student.id }}_{{ components[ci].id }}" value="{{ d.cells[ci] if d.cells[ci] is not none else '' }}" {% if locked %}disabled{% endif %} aria-label="{{ d.student.name }}"></td>{% endfor %}
+      <td><strong>{{ d.total|round(2)|string|replace('.0','') if d.entered else '—' }}</strong></td>
+      <td>{{ d.grade.grade if d.grade else '—' }}</td>
+    </tr>{% endfor %}
+    </tbody></table></div>
+  <p class="meta">Leave a box empty to clear that score. Totals and grades update when you save{% if not locked %} — recompute here happens on save{% endif %}.</p>
+  {% if not locked %}<p><button class="btn">Save score sheet</button></p>{% endif %}
+</form>
+{% endif %}
+{% endblock %}

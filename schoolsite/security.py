@@ -40,6 +40,22 @@ def allowed_endpoint():
     if can("owner"):
         return True
     ep = request.endpoint or ""
+    me = current_admin()
+    if me and me["role"] == "teacher":
+        # Teachers live in the Teacher Portal. From the shared staff session
+        # they may only reach portal pages plus the specific classroom/call
+        # pages and file downloads the portal links to — never the management
+        # panel (settings, content, fees, admissions, records admin screens).
+        if ep.startswith("teacher_"):
+            return True
+        return ep in ("admin_logout", "admin_home", "media_file",
+                      "records_assignments_manage", "records_assignment_detail",
+                      "records_assignment_file", "records_submission_file", "records_assignment_mark",
+                      "comm_thread", "comm_thread_poll",
+                      "comm_session", "comm_session_start", "comm_session_end", "comm_session_join",
+                      "comm_classes", "comm_class_new", "comm_class_new_post",
+                      "comm_calls", "comm_call", "comm_call_answer", "comm_call_decline",
+                      "comm_call_end", "comm_call_status", "comm_meeting_new")
     if ep in ("admin_home", "admin_password", "admin_security", "admin_privacy",
               "admin_guide", "staff_alerts", "social_admin", "social_report_action") \
             or ep.startswith("admin_security_"):
@@ -57,6 +73,12 @@ def allowed_endpoint():
         return can("content")
     if ep.startswith("magazine_"):
         return can("magazine")
+    if ep == "admin_server_keys":
+        me = current_admin()
+        return bool(me and me["role"] == "owner")
+    if ep.startswith("teacher_"):
+        me = current_admin()
+        return bool(me and me["role"] in ("teacher", "owner"))
     if ep.startswith("records_"):
         return can("records")
     if ep.startswith("comm_"):
@@ -106,11 +128,26 @@ def record(key):
 
 
 def current_admin():
+    """The signed-in staff row, from either session door.
+
+    Management signs in at /admin (``admin_id`` session). Teachers sign in at
+    the Teacher Portal (``teacher_portal`` session, 12 hours). Both resolve to
+    the same admins row so existing role checks keep working; endpoint rules
+    in allowed_endpoint() still keep teachers out of the management panel.
+    """
     if "admin" not in g:
         aid = session.get("admin_id")
+        version = session.get("session_version")
+        if not aid:
+            tp = session.get("teacher_portal") or {}
+            if tp.get("id") and time.time() - tp.get("at", 0) < 12 * 3600:
+                aid = tp["id"]
+                version = tp.get("v")
         g.admin = db.one("SELECT * FROM admins WHERE id=?", (aid,)) if aid else None
-        if g.admin and session.get("session_version") != g.admin["session_version"]:
-            session.clear()
+        if g.admin and version != g.admin["session_version"]:
+            session.pop("admin_id", None)
+            session.pop("teacher_portal", None)
+            session.pop("session_version", None)
             g.admin = None
     return g.admin
 

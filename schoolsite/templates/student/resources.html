@@ -1,17 +1,51 @@
 {% extends "student/layout.html" %}
-{% block title %}Resources · {{ site.name }}{% endblock %}
+{% block title %}Resources & Assignments · {{ site.name }}{% endblock %}
 {% block student %}
-<div class="studpagehead"><h1>Resources</h1><p class="meta">{{ acc.class_name }} · shared by your teachers</p></div>
-{% if media %}
-<div class="resgrid">
-  {% for m in media %}
-  <a class="rescard" href="{{ url_for('student_media_file', mid=m.id) }}" target="_blank" rel="noopener">
-    <span class="fileicon">{{ {'photo':'▧','video':'▶','audio':'♪','document':'▤'}.get(m.kind, '▤') }}</span>
-    <span><strong>{{ m.title }}</strong><small>{{ m.kind|capitalize }}{% if m.class_name %} · {{ m.class_name }}{% endif %} · {{ m.created|comm_dt }}</small>
-      <small>{{ m.description or 'Open or download' }}</small></span>
-  </a>
-  {% endfor %}
-</div>
-{% else %}<p class="empty">No resources have been shared with your class yet.</p>{% endif %}
+<div class="studpagehead"><h1>Resources & Assignments</h1><p class="meta">{{ acc.class_name }} · shared by your teachers</p></div>
+
+<section class="card">
+  <h2>Assignments</h2>
+  {% if assignments %}
+    {% for a in assignments %}
+    <div class="card" style="margin:.75rem 0">
+      <h3 style="margin:.2rem 0">{{ a.title }}</h3>
+      <p class="meta">{% if a.subject_name %}{{ a.subject_name }} · {% endif %}{% if a.due_at %}Due {{ a.due_at }} · {% endif %}Posted {{ a.created|comm_dt }}</p>
+      {% if a.instructions %}<p style="white-space:pre-wrap">{{ a.instructions }}</p>{% endif %}
+      {% if a.attachment_id %}<p><a href="{{ url_for('student_assignment_file', aid=a.id) }}">📎 {{ a.attachment_title or 'Assignment file' }}</a></p>{% endif %}
+      {% if a.my_submitted %}
+        <p class="meta"><strong>Submitted:</strong> {{ a.my_submitted|comm_dt }}{% if a.my_grade %} · <strong>Grade:</strong> {{ a.my_grade }}{% endif %}</p>
+        {% if a.my_attachment_id %}<p><a href="{{ url_for('student_assignment_my_file', aid=a.id) }}">📎 Your file: {{ a.my_attachment_title or 'submitted file' }}</a></p>{% endif %}
+        {% if a.my_feedback %}<p><strong>Feedback:</strong> {{ a.my_feedback }}</p>{% endif %}
+        <details><summary>Update submission</summary>
+      {% endif %}
+      {% if acc.role == 'student' %}
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('student_assignment_submit', aid=a.id) }}" class="stack">{{ csrf_field() }}
+        <label>Your answer (you can write, attach a file, or both) <textarea name="body" rows="4" maxlength="5000" placeholder="Type your work/answer here...">{% if a.my_body %}{{ a.my_body }}{% endif %}</textarea></label>
+        <label>Attach your work (optional) <input type="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.mp4,.webm,.mp3,.m4a,.wav,.ogg"></label>
+        <button class="btn inline">Submit assignment</button>
+      </form>
+      {% elif not a.my_submitted %}<p class="meta">Only pupils submit work. Ask your child to complete this in their portal.</p>{% endif %}
+      {% if a.my_submitted %}</details>{% endif %}
+    </div>
+    {% endfor %}
+  {% else %}
+    <p class="empty">No assignments posted yet.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Class resources</h2>
+  {% if media %}
+  <div class="resgrid">
+    {% for m in media %}
+    <a class="rescard" href="{{ url_for('student_media_file', mid=m.id) }}" target="_blank" rel="noopener">
+      <span class="fileicon">{{ {'photo':'▧','video':'▶','audio':'♪','document':'▤'}.get(m.kind, '▤') }}</span>
+      <span><strong>{{ m.title }}</strong><small>{{ m.kind|capitalize }}{% if m.subject_name %} · {{ m.subject_name }}{% elif m.class_name %} · {{ m.class_name }}{% endif %} · {{ m.created|comm_dt }}</small>
+        <small>{{ m.description or 'Open or download' }}</small></span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">No resources have been shared with your class yet.</p>{% endif %}
+</section>
 <p class="meta">Class resources open for pupils in your class. Whole-school files open for every family and pupil.</p>
 {% endblock %}

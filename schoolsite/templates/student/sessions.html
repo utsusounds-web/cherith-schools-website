@@ -1,0 +1,25 @@
+﻿{% extends "student/layout.html" %}
+{% block title %}Classes & meetings · {{ site.name }}{% endblock %}
+{% block student %}
+<div class="studpagehead">
+  <h1>Classes & meetings</h1>
+  <p class="meta">Join live virtual classes and school meetings from your teachers.</p>
+</div>
+{% if sessions %}
+<div class="sessionlist">
+  {% for x in sessions %}<a class="sessioncard" href="{{ url_for('student_session', sid=x.id) }}">
+    <span class="sessionkind">{{ session_label(x) }}</span>
+    <strong>{{ x.title }}</strong>
+    <span class="meta">{{ x.starts_at|comm_dt if x.starts_at else 'Any time' }} · {{ x.duration_min }} minutes</span>
+    <span class="meta">Host: {{ x.host_name }}</span>
+    <span class="sessionfoot">
+      {% if x.status == 'live' %}<span class="pill live"><span class="dotlive"></span> Live now</span><span class="btn small inline">Join</span>
+      {% else %}<span class="pill scheduled">Scheduled</span><span class="btn ghostdark small inline">Details</span>{% endif %}
+    </span>
+  </a>{% endfor %}
+</div>
+{% else %}
+<div class="card empty"><p>No classes or meetings scheduled for you right now.</p>
+  <p class="meta">Your teachers will share virtual class links/schedules here when available.</p></div>
+{% endif %}
+{% endblock %}

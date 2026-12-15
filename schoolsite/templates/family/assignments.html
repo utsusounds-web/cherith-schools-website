@@ -1,0 +1,25 @@
+{% extends "family/layout.html" %}
+{% block title %}Assignments · {{ site.name }}{% endblock %}
+{% block family %}
+<div class="familyhead">
+  <div><h1>Assignments</h1><p class="lead">Work set for {{ acc.child or 'your child' }} in {{ acc.class_name }}. You can follow progress here; your child submits work in their own portal.</p></div>
+</div>
+{% if rows %}
+{% for a in rows %}
+<section class="card">
+  <h2 style="margin:.2rem 0">{{ a.title }}</h2>
+  <p class="meta">{% if a.subject_name %}{{ a.subject_name }} · {% endif %}{% if a.due_at %}Due {{ a.due_at }} · {% endif %}Posted {{ a.created|comm_dt }}</p>
+  {% if a.instructions %}<p style="white-space:pre-wrap">{{ a.instructions }}</p>{% endif %}
+  {% if a.attachment_id %}<p><a href="{{ url_for('media_file', mid=a.attachment_id) }}">📎 {{ a.attachment_title or 'Assignment file' }}</a></p>{% endif %}
+  {% if a.child_submitted %}
+    <p class="meta"><strong>Submitted:</strong> {{ a.child_submitted|comm_dt }}{% if a.child_grade %} · <strong>Grade:</strong> {{ a.child_grade }}{% endif %}</p>
+    {% if a.child_feedback %}<p><strong>Teacher feedback:</strong> {{ a.child_feedback }}</p>{% endif %}
+  {% else %}
+    <p class="meta"><strong>Not submitted yet.</strong></p>
+  {% endif %}
+</section>
+{% endfor %}
+{% else %}
+<div class="card empty"><p>No assignments have been posted for this class yet.</p></div>
+{% endif %}
+{% endblock %}

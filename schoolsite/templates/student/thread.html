@@ -5,7 +5,7 @@
 <div class="chathead">
   <a class="backlink" href="{{ url_for('student_chat') }}">← Chats</a>
   <div class="chat-title"><span class="avatar big">{{ title[:1]|upper }}</span><div><h1>{{ title }}</h1>
-    <p class="meta">{% if thread.kind == 'general' %}School common room · every approved pupil{% else %}Private chat · only you two can read it{% endif %}</p></div></div>
+    <p class="meta">{% if thread.kind == 'general' %}School common room · open to all approved students{% elif thread.kind == 'class' %}Class group · your class and your teachers{% elif thread.kind == 'group' %}Group conversation{% else %}Private chat · only you two{% endif %}</p></div></div>
   <div class="chat-tools">
     <form class="chatsearch" data-search="{{ url_for('chat_search', tid=thread.id) }}" role="search">{{ csrf_field() }}<input type="search" name="q" placeholder="Search this chat" aria-label="Search this chat"></form>
     <form method="post" action="{{ url_for('chat_mute', tid=thread.id) }}">{{ csrf_field() }}<input type="hidden" name="on" value="{{ '0' if thread.muted else '1' }}"><button class="link">{{ 'Unmute' if thread.muted else 'Mute' }}</button></form>
@@ -15,7 +15,7 @@
 <section class="card chat" data-thread="{{ thread.id }}" data-tid="{{ thread.id }}" data-poll="{{ url_for('student_thread_poll', tid=thread.id) }}" data-me="account:{{ acc.id }}" data-typing="{{ url_for('social_typing') }}">
   {% if pinned %}<div class="pinned-banner"><strong>Pinned</strong><span>{{ pinned.sender_name }}: {{ pinned.body[:140] }}</span></div>{% endif %}
   <div class="chatlog" id="chatlog">
-    {% for m in msgs %}{{ render_message(m, kind, mid, can_pin) }}{% else %}<p class="empty">No messages yet. Say hello.</p>{% endfor %}
+    {% for m in msgs %}{{ render_message(m, kind, mid, can_pin) }}{% else %}<p class="empty">No messages yet. Say hello 👋</p>{% endfor %}
   </div>
   <div class="typingrow" data-typingrow hidden></div>
   <form method="post" class="composer">{{ csrf_field() }}
@@ -23,8 +23,8 @@
     <div class="replybar" hidden><span></span><button type="button" data-reply-clear aria-label="Cancel reply">×</button></div>
     <label class="sr-only" for="msgbody">Message</label>
     <textarea id="msgbody" name="body" rows="2" maxlength="4000" placeholder="Write a message…"></textarea>
-    <div class="composerbar"><button class="btn inline">Send</button></div>
+    <div class="composerbar"><button class="btn inline accent">Send</button></div>
   </form>
 </section>
-<p class="meta">Private chats between pupils are not visible to other pupils or to teachers. Use the school office for anything urgent.</p>
+<p class="meta">Private chats are visible only to you and the other person. For urgent matters, contact the school office.</p>
 {% endblock %}

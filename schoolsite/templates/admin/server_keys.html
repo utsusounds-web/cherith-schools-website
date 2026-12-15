@@ -1,0 +1,53 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Server keys · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Server keys</h1>
+<p class="lead">Drop the school's service keys in here — video (LiveKit / JaaS), email (SMTP) — instead of editing files on the server. Owner only, PIN protected. Keys are saved in the private <code>data/school.env</code> file on the server, never in the database, and secret values are never displayed again.</p>
+
+{% if not unlocked %}
+<section class="card narrowcard">
+  <h2>Enter PIN</h2>
+  <form method="post" class="stack">{{ csrf_field() }}
+    <input type="hidden" name="action" value="unlock">
+    <label>PIN <input type="password" name="pin" inputmode="numeric" autocomplete="off" required autofocus></label>
+    <button class="btn">Unlock</button>
+  </form>
+  <p class="meta">Jitsi video and the website work without any keys. Add keys here only for LiveKit video, 8x8 JaaS, or email delivery.</p>
+</section>
+{% else %}
+<div class="actions">
+  <span class="pill answered">Unlocked</span>
+  <form method="post" class="inlineform">{{ csrf_field() }}<input type="hidden" name="action" value="lock"><button class="btn ghostdark small inline">Lock now</button></form>
+</div>
+<form method="post" class="stack">{{ csrf_field() }}
+  <input type="hidden" name="action" value="save">
+{% for section in sections %}
+<section class="card">
+  <h2>{{ section }}</h2>
+  {% for name, label, sec, secret, multi, help in fields if sec == section %}
+  <div class="field">
+    <label for="k_{{ name }}">{{ label }}
+      {% if sources.get(name) == 'env' %}<span class="pill answered">Set in server environment — it wins over this page</span>
+      {% elif sources.get(name) == 'file' %}<span class="pill answered">Saved here</span>
+      {% else %}<span class="pill missed">Not set</span>{% endif %}
+    </label>
+    {% if multi %}
+      <textarea id="k_{{ name }}" name="{{ name }}" rows="5" placeholder="Leave blank to keep the current key"></textarea>
+    {% elif secret %}
+      <input id="k_{{ name }}" type="password" name="{{ name }}" autocomplete="new-password" placeholder="Leave blank to keep the current key">
+    {% else %}
+      <input id="k_{{ name }}" type="text" name="{{ name }}" value="{{ values.get(name, '') }}">
+    {% endif %}
+    {% if help %}<p class="meta">{{ help }}</p>{% endif %}
+    {% if secret and sources.get(name) %}<label class="meta"><input type="checkbox" name="clear_{{ name }}" value="1"> Remove the saved key</label>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endfor %}
+<section class="card">
+  <div class="stickybar"><button class="btn">Save keys</button></div>
+  <p class="meta">Saving takes effect immediately (no restart). If the same key is also set as a real server environment variable, that value wins and is shown as “Set in server environment” above — remove it there to use the value saved here. HTTPS for camera/microphone and the choice of provider (Media settings) are handled by your hosting, not here.</p>
+</section>
+</form>
+{% endif %}
+{% endblock %}

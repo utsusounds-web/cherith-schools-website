@@ -1,0 +1,30 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Assign teachers · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Assign teachers</h1>
+<p class="lead">Pick a teacher, then tick the classes and subjects they own. Each ticked pair becomes one of their score sheets in the Teacher Portal — for example Physics ticked for SS1 and SS2 only gives that teacher exactly two Physics sheets; ticked for JSS1, JSS2 and JSS3 gives three. Untick to hand a class/subject back or to another teacher.</p>
+{% if teachers %}
+<form method="get" class="inlineform">
+  <label>Teacher
+    <select name="teacher_id" onchange="this.form.submit()">
+      {% for t in teachers %}<option value="{{ t.id }}" {% if t.id == selected %}selected{% endif %}>{{ t.username }} ({{ t.role }})</option>{% endfor %}
+    </select></label>
+</form>
+<form method="post" action="{{ url_for('admin_assign_teachers') }}">{{ csrf_field() }}
+  <input type="hidden" name="teacher_id" value="{{ selected }}">
+  <div class="scroll card"><table>
+    <thead><tr><th>Class \ Subject</th>{% for s in subjects %}<th>{{ s.name }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for c in classes %}<tr><td><strong>{{ c.name }}</strong></td>
+      {% for s in subjects %}
+      <td><input type="checkbox" name="pair_{{ c.id }}_{{ s.id }}" value="1" {% if (c.id, s.id) in assigned %}checked{% endif %} aria-label="{{ c.name }} {{ s.name }}"></td>
+      {% endfor %}</tr>
+    {% endfor %}
+    </tbody></table></div>
+  <p><button class="btn">Save assignments</button>
+     <span class="meta">The detailed per‑class list is still under <a href="{{ url_for('records_assignments_list') }}">Class subjects</a>.</span></p>
+</form>
+{% else %}
+<div class="msg">No teachers yet. Create staff accounts under <a href="{{ url_for('admins') }}">Staff access</a>, or approve a sign‑up under <a href="{{ url_for('teacher_signups_list') }}">Teacher sign‑ups</a>.</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "teacher/layout.html" %}
+{% block title %}Teacher Workspace · {{ site.name }}{% endblock %}
+{% block teacher %}
+<div class="studpagehead"><h1>Welcome, {{ me.username }}</h1>
+<p class="meta">Your classes, assignments to mark, class group chats and online classes — in one calm place.</p></div>
+
+<form method="post" action="{{ url_for('teacher_feed_post') }}" class="card composerpost">{{ csrf_field() }}
+  <div class="postwho"><span class="avatar">{{ me.username[:1]|upper }}</span><strong>{{ me.username }}</strong><span class="meta">Staff post</span></div>
+  <label class="sr-only" for="staffpostbody">Write a post for the pupil feed</label>
+  <textarea id="staffpostbody" name="body" rows="3" maxlength="4000" placeholder="Share something with the school…"></textarea>
+  <div class="postbar">
+    <select name="audience" aria-label="Who can see this post">
+      <option value="school">Everyone in the pupil feed</option>
+      {% for c in classes %}<option value="class:{{ c.id }}">Only {{ c.name }}</option>{% endfor %}
+    </select>
+    <button class="btn inline">Post</button>
+  </div>
+</form>
+
+{% if not classes %}
+<div class="card empty"><p>No classes are assigned to you yet.</p>
+<p class="meta">An owner assigns teachers under Records → Class subjects. Once assigned, your classes, pupil assignments and class group chats appear here.</p></div>
+{% else %}
+<section class="card">
+  <h2>Assignments waiting to be marked ({{ pending|length }})</h2>
+  {% if pending %}
+  <div class="tablewrap"><table><thead><tr><th>Pupil</th><th>Assignment</th><th>Submitted</th><th></th></tr></thead><tbody>
+    {% for s in pending %}<tr><td>{{ s.display_name }}</td><td>{{ s.title }}</td><td>{{ s.submitted|comm_dt }}</td>
+    <td><a class="btn small inline" href="{{ url_for('teacher_assignment_detail', aid=s.aid) }}">Mark</a></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="empty">All caught up — no unmarked submissions.</p>{% endif %}
+</section>
+
+<div class="resgrid">
+  <section class="card"><h2>My classes</h2>
+    {% for c in classes %}<p style="margin:.35rem 0"><strong>{{ c.name }}</strong></p>{% endfor %}
+    <p><a class="btn ghostdark small inline" href="{{ url_for('teacher_classes') }}">Open class group chats</a></p>
+  </section>
+  <section class="card"><h2>Online classes &amp; meetings</h2>
+    {% if sessions %}{% for s in sessions %}
+      <p style="margin:.35rem 0"><strong>{{ s.title }}</strong><br><span class="meta">{{ s.starts_at|comm_dt if s.starts_at else 'Any time' }} · {{ s.status|capitalize }}</span>
+      <a href="{{ url_for('teacher_session_detail', sid=s.id) }}">Open</a></p>
+    {% endfor %}{% else %}<p class="empty">No online classes scheduled yet. <a href="{{ url_for('comm_classes') }}">Schedule one in Virtual classrooms</a>.</p>{% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Recent assignments</h2>
+  {% if recent %}<div class="tablewrap"><table><thead><tr><th>Title</th><th>Class</th><th>Submissions</th><th>To mark</th><th></th></tr></thead><tbody>
+    {% for a in recent %}<tr><td>{{ a.title }}</td><td>{{ a.class_name }}</td><td>{{ a.subs }}</td><td>{{ a.unmarked }}</td>
+    <td><a class="btn ghostdark small inline" href="{{ url_for('teacher_assignment_detail', aid=a.id) }}">View &amp; mark</a></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="empty">No assignments posted yet. <a href="{{ url_for('teacher_assignments') }}">Post your first assignment</a>.</p>{% endif %}
+</section>
+
+{% if today %}
+<section class="card"><h2>Today's lessons</h2>
+  {% for t in today %}<p style="margin:.3rem 0"><strong>Period {{ t.period }}</strong> · {{ t.class_name }} — {{ t.subject }}</p>{% endfor %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

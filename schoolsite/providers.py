@@ -36,8 +36,8 @@ def clean_url(value):
 JAAS_KEYS = ("JAAS_APP_ID", "JAAS_KID", "JAAS_PRIVATE_KEY", "JAAS_PRIVATE_KEY_FILE", "JAAS_DOMAIN")
 
 
-def _server_env():
-    """Real environment variables win; data/school.env is the private fallback."""
+def _file_env(keys):
+    """Values from the private data/school.env file for the given key names."""
     values = {}
     try:
         from pathlib import Path
@@ -51,7 +51,7 @@ def _server_env():
                     continue
                 name, _, value = line.partition("=")
                 name = name.strip().removeprefix("export ").strip()
-                if name not in JAAS_KEYS:
+                if name not in keys:
                     continue
                 value = value.strip()
                 if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
@@ -59,7 +59,26 @@ def _server_env():
                 values[name] = value
     except (OSError, KeyError, RuntimeError):
         pass
+    return values
+
+
+def _server_env():
+    """Real environment variables win; data/school.env is the private fallback."""
+    values = _file_env(JAAS_KEYS)
     for name in JAAS_KEYS:
+        if os.environ.get(name):
+            values[name] = os.environ[name]
+    return values
+
+
+LIVEKIT_KEYS = ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET")
+
+
+def _livekit_env():
+    """LiveKit keys: real environment wins, then the private school.env file
+    (which the owner-only PIN page in the admin panel maintains)."""
+    values = _file_env(LIVEKIT_KEYS)
+    for name in LIVEKIT_KEYS:
         if os.environ.get(name):
             values[name] = os.environ[name]
     return values
@@ -124,9 +143,10 @@ def config():
     s = settings.all()
     provider = "livekit" if s.get("comm_provider") == "livekit" else "jitsi"
     domain = clean_domain(s.get("comm_video_domain") or os.environ.get("SCHOOL_VIDEO_DOMAIN") or "meet.jit.si")
-    url = clean_url(s.get("comm_livekit_url") or os.environ.get("LIVEKIT_URL") or "")
-    key = os.environ.get("LIVEKIT_API_KEY", "").strip()
-    secret = os.environ.get("LIVEKIT_API_SECRET", "").strip()
+    lk = _livekit_env()
+    url = clean_url(s.get("comm_livekit_url") or lk.get("LIVEKIT_URL", ""))
+    key = (lk.get("LIVEKIT_API_KEY") or "").strip()
+    secret = (lk.get("LIVEKIT_API_SECRET") or "").strip()
     ready = bool(url and key and secret)
     jaas = _jaas_env()
     jaas_ready = _jaas_ready(jaas)
@@ -178,8 +198,9 @@ def _b64(raw):
 
 
 def livekit_token(cfg, room, identity, name, *, presenter=True, allow_chat=True):
-    key = os.environ.get("LIVEKIT_API_KEY", "").strip()
-    secret = os.environ.get("LIVEKIT_API_SECRET", "").strip()
+    lk = _livekit_env()
+    key = (lk.get("LIVEKIT_API_KEY") or "").strip()
+    secret = (lk.get("LIVEKIT_API_SECRET") or "").strip()
     if not (cfg.get("livekit_ready") and key and secret):
         return ""
     now = int(time.time())

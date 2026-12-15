@@ -103,7 +103,7 @@ def create_app(data_dir=None):
             "logo_url": up(s["logo"]), "head_photo_url": up(s["head_photo"]),
             "theme": (f":root{{--primary:{primary};--on-primary:{settings.luminance_text(primary)};"
                       f"--accent:{accent};--on-accent:{settings.luminance_text(accent)};"
-                      f"--bg:{s['color_background']};--surface:{s['color_surface']};--paper:{settings.mix(s['color_background'], accent, .07)};--line:{settings.mix(s['color_background'], accent, .22)};--accent-soft:{settings.mix(s['color_background'], accent, .16)};--primary-soft:{settings.mix(s['color_surface'], primary, .09)};--primary-deep:{settings.shade(primary, .62)};--font:{FONTS.get(s['font_style'], FONTS['elegant'])[0]};--font-head:{FONTS.get(s['font_style'], FONTS['elegant'])[1]};"
+                      f"--bg:{s['color_background']};--surface:{s['color_surface']};--paper:{settings.mix('#ffffff', accent, .07)};--line:{settings.mix('#ffffff', accent, .22)};--accent-soft:{settings.mix('#ffffff', accent, .16)};--primary-soft:{settings.mix('#ffffff', primary, .30)};--primary-deep:{settings.shade(primary, .62)};--font:{FONTS.get(s['font_style'], FONTS['elegant'])[0]};--font-head:{FONTS.get(s['font_style'], FONTS['elegant'])[1]};"
                       f"--btn-radius:{radius};--btn-font:{btn_font};--btn-pad:{btn_pad};--btn-caps:{BTN_CASES.get(s['btn_case'], 'none')};--btn-lift:{lift};--btn-shade:{shade}}}"),
             "menu": menu,
             "nav": nav_groups(nav_items),
@@ -133,12 +133,14 @@ def create_app(data_dir=None):
         logo = settings.all()["logo"]
         return redirect(url_for("uploads", path=logo)) if logo else ("", 204)
 
-    from . import admin, alumni, comm, family_admin, magazine, public, records, social, student
+    from . import admin, alumni, comm, family_admin, magazine, public, records, serverkeys, social, student, teacher
     public.register(app)
     admin.register(app)
     records.register(app)
     comm.register(app)
     student.register(app)
+    teacher.register(app)
+    serverkeys.register(app)
     social.register(app)
     alumni.register(app)
     family_admin.register(app)

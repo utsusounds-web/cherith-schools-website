@@ -1,7 +1,8 @@
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP,
-  totp_secret TEXT, totp_enabled INTEGER NOT NULL DEFAULT 0, totp_last_counter INTEGER NOT NULL DEFAULT 0, recovery_hashes TEXT, prefs TEXT);
+  totp_secret TEXT, totp_enabled INTEGER NOT NULL DEFAULT 0, totp_last_counter INTEGER NOT NULL DEFAULT 0, recovery_hashes TEXT, prefs TEXT,
+  email TEXT, phone TEXT, declared_subjects TEXT, pending INTEGER NOT NULL DEFAULT 0, must_change INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS menu_items(id INTEGER PRIMARY KEY, label TEXT NOT NULL, url TEXT NOT NULL, sort INTEGER DEFAULT 0, visible INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS pages(id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, body TEXT, published INTEGER DEFAULT 1, builtin INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS news(id INTEGER PRIMARY KEY, title TEXT NOT NULL, summary TEXT, body TEXT, image TEXT, is_event INTEGER DEFAULT 0,
@@ -102,10 +103,11 @@ CREATE INDEX IF NOT EXISTS timetable_class ON timetable(class_id, day, period);
 -- Communication & Media Centre (schema v6) ---------------------------------
 CREATE TABLE IF NOT EXISTS comm_accounts(id INTEGER PRIMARY KEY,
   username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'parent',
-  student_id INTEGER REFERENCES students(id) ON DELETE CASCADE, display_name TEXT NOT NULL,
+  student_id INTEGER REFERENCES students(id) ON DELETE SET NULL, display_name TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1, must_change INTEGER NOT NULL DEFAULT 0,
   login_name TEXT, approved INTEGER NOT NULL DEFAULT 0,
   prefs TEXT, last_seen TEXT, bio TEXT, status TEXT,
+  date_of_birth TEXT, phone TEXT, gender TEXT, email TEXT,
   created TEXT DEFAULT CURRENT_TIMESTAMP, last_login TEXT);
 CREATE TABLE IF NOT EXISTS comm_folders(id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'album',
   class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL, created_by TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -113,8 +115,13 @@ CREATE TABLE IF NOT EXISTS comm_media(id INTEGER PRIMARY KEY, title TEXT NOT NUL
   filename TEXT NOT NULL, thumb TEXT, mime TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0,
   kind TEXT NOT NULL DEFAULT 'document', folder_id INTEGER REFERENCES comm_folders(id) ON DELETE SET NULL,
   class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL, event_date TEXT,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE SET NULL,
   visibility TEXT NOT NULL DEFAULT 'staff', uploaded_by_kind TEXT NOT NULL DEFAULT 'staff',
   uploaded_by_id INTEGER, created TEXT DEFAULT CURRENT_TIMESTAMP, archived INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS class_term_results(class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  term_id INTEGER NOT NULL REFERENCES terms(id) ON DELETE CASCADE,
+  published_by INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+  published_at TEXT, PRIMARY KEY(class_id, term_id));
 CREATE TABLE IF NOT EXISTS comm_threads(id INTEGER PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'direct',
   title TEXT, class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
   created_by_kind TEXT NOT NULL DEFAULT 'staff', created_by_id INTEGER, created TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -215,4 +222,22 @@ CREATE TABLE IF NOT EXISTS magazine_entries(id INTEGER PRIMARY KEY,
   sort INTEGER DEFAULT 0, published INTEGER NOT NULL DEFAULT 1,
   updated TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(magazine_id, student_id));
 CREATE INDEX IF NOT EXISTS magazine_entries_issue ON magazine_entries(magazine_id, published, sort);
+
+-- Assignments (schema v16) ---------------------------------------------------
+CREATE TABLE IF NOT EXISTS assignments(id INTEGER PRIMARY KEY,
+  class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE SET NULL,
+  title TEXT NOT NULL, instructions TEXT NOT NULL DEFAULT '',
+  due_at TEXT, attachment_id INTEGER REFERENCES comm_media(id) ON DELETE SET NULL,
+  created_by INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+  created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS assignment_submissions(id INTEGER PRIMARY KEY,
+  assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+  student_account_id INTEGER NOT NULL REFERENCES comm_accounts(id) ON DELETE CASCADE,
+  body TEXT NOT NULL DEFAULT '', attachment_id INTEGER REFERENCES comm_media(id) ON DELETE SET NULL,
+  submitted TEXT DEFAULT CURRENT_TIMESTAMP, grade TEXT, feedback TEXT,
+  marked_by INTEGER REFERENCES admins(id) ON DELETE SET NULL, marked_at TEXT,
+  UNIQUE(assignment_id, student_account_id));
+CREATE INDEX IF NOT EXISTS assignments_class ON assignments(class_id, created);
+CREATE INDEX IF NOT EXISTS submissions_assignment ON assignment_submissions(assignment_id, submitted);
 """

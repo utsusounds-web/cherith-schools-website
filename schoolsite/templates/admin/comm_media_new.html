@@ -3,7 +3,6 @@
 {% block admin %}
 <h1>Upload to the Media Library</h1>
 <p class="lead">Photos, videos, audio, lesson recordings and documents. Files are validated, stored outside the database and downloaded only through an access check.</p>
-{% include "admin/_comm_tabs.html" %}
 <form method="post" enctype="multipart/form-data" class="card formbox wideform">{{ csrf_field() }}
   <div class="field"><label for="file">File <span class="req">*</span></label>
     <input id="file" name="file" type="file" required>

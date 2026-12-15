@@ -1,0 +1,25 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Teacher sign-ups · {{ site.name }}{% endblock %}
+{% block admin %}
+<h1>Teacher sign-ups</h1>
+<p class="lead">New teachers who created an account in the Teacher Portal. Approve to let them sign in, then assign their classes and subjects under <a href="{{ url_for('records_assignments_list') }}">Class subjects</a>.</p>
+{% if rows %}
+<div class="scroll"><table>
+  <tr><th>Name</th><th>Username</th><th>Email</th><th>Phone</th><th>Subjects they teach</th><th>Applied</th><th></th></tr>
+  {% for s in rows %}<tr>
+    <td><strong>{{ s.username }}</strong></td>
+    <td>{{ s.username }}</td>
+    <td>{{ s.email or '—' }}</td>
+    <td>{{ s.phone or '—' }}</td>
+    <td>{{ s.declared_subjects or '—' }}</td>
+    <td>{{ s.created|comm_dt }}</td>
+    <td class="actions">
+      <form method="post" action="{{ url_for('teacher_signup_action', tid=s.id, action='approve') }}">{{ csrf_field() }}<button class="btn small inline">Approve</button></form>
+      <form method="post" action="{{ url_for('teacher_signup_action', tid=s.id, action='reject') }}" data-confirm="Reject this teacher sign-up? They will not be able to sign in.">{{ csrf_field() }}<button class="link">Reject</button></form>
+    </td>
+  </tr>{% endfor %}
+</table></div>
+{% else %}
+<div class="msg">No teacher sign-ups are waiting.</div>
+{% endif %}
+{% endblock %}

@@ -196,6 +196,61 @@ def init(schema):
                 if "photo" not in present:
                     c.execute("ALTER TABLE social_posts ADD COLUMN photo TEXT")
                 c.execute("PRAGMA user_version=14")
+        if version < 15:
+            with c:
+                present = {row[1] for row in c.execute("PRAGMA table_info(comm_accounts)")}
+                for name, definition in {
+                    "date_of_birth": "TEXT",
+                    "phone": "TEXT",
+                    "gender": "TEXT",
+                    "email": "TEXT",
+                }.items():
+                    if name not in present:
+                        c.execute(f"ALTER TABLE comm_accounts ADD COLUMN {name} {definition}")
+                c.execute("PRAGMA user_version=15")
+        if version < 16:
+            with c:
+                c.execute("""CREATE TABLE IF NOT EXISTS assignments(id INTEGER PRIMARY KEY,
+                  class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+                  subject_id INTEGER REFERENCES subjects(id) ON DELETE SET NULL,
+                  title TEXT NOT NULL, instructions TEXT NOT NULL DEFAULT '',
+                  due_at TEXT, attachment_id INTEGER REFERENCES comm_media(id) ON DELETE SET NULL,
+                  created_by INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+                  created TEXT DEFAULT CURRENT_TIMESTAMP)""")
+                c.execute("""CREATE TABLE IF NOT EXISTS assignment_submissions(id INTEGER PRIMARY KEY,
+                  assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+                  student_account_id INTEGER NOT NULL REFERENCES comm_accounts(id) ON DELETE CASCADE,
+                  body TEXT NOT NULL DEFAULT '', attachment_id INTEGER REFERENCES comm_media(id) ON DELETE SET NULL,
+                  submitted TEXT DEFAULT CURRENT_TIMESTAMP, grade TEXT, feedback TEXT,
+                  marked_by INTEGER REFERENCES admins(id) ON DELETE SET NULL, marked_at TEXT,
+                  UNIQUE(assignment_id, student_account_id))""")
+                c.execute("CREATE INDEX IF NOT EXISTS assignments_class ON assignments(class_id, created)")
+                c.execute("CREATE INDEX IF NOT EXISTS submissions_assignment ON assignment_submissions(assignment_id, submitted)")
+                c.execute("PRAGMA user_version=16")
+        if version < 17:
+            with c:
+                present = {row[1] for row in c.execute("PRAGMA table_info(admins)")}
+                for name, definition in {
+                    "email": "TEXT", "phone": "TEXT", "declared_subjects": "TEXT",
+                    "pending": "INTEGER NOT NULL DEFAULT 0", "must_change": "INTEGER NOT NULL DEFAULT 0",
+                }.items():
+                    if name not in present:
+                        c.execute(f"ALTER TABLE admins ADD COLUMN {name} {definition}")
+                media_cols = {row[1] for row in c.execute("PRAGMA table_info(comm_media)")}
+                if "subject_id" not in media_cols:
+                    c.execute("ALTER TABLE comm_media ADD COLUMN subject_id INTEGER REFERENCES subjects(id) ON DELETE SET NULL")
+                c.execute("""CREATE TABLE IF NOT EXISTS class_term_results(
+                  class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+                  term_id INTEGER NOT NULL REFERENCES terms(id) ON DELETE CASCADE,
+                  published_by INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+                  published_at TEXT, PRIMARY KEY(class_id, term_id))""")
+                c.execute("PRAGMA user_version=17")
+        if version < 18:
+            with c:
+                # The stored surface colour was a neutral grey, which made every
+                # soft tint on the site render grey instead of pink/blue.
+                c.execute("UPDATE settings SET value='#fff2f8' WHERE key='color_surface' AND value='#d7d6d6'")
+                c.execute("PRAGMA user_version=18")
         c.commit()
     finally:
         c.close()

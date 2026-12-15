@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block bodyclass %}studbody{% endblock %}
+{% block body %}
+<div class="studwrap">
+  <header class="studtop">
+    <a class="studbrand" href="{{ url_for('teacher_home') }}">
+      {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+      <span>{{ site.name }}<small>Teacher Portal</small></span></a>
+    {# One standard order in every portal: Home, classes/results first, then work, then account. #}
+    <nav class="studnav" aria-label="Teacher Portal">
+      <a href="{{ url_for('home') }}">← School website</a>
+      <a href="{{ url_for('teacher_home') }}" class="{{ 'on' if request.path == '/teacher' }}">Home</a>
+      <a href="{{ url_for('teacher_classes') }}" class="{{ 'on' if request.path.startswith('/teacher/classes') and '/results' not in request.path }}">My Classes</a>
+      <a href="{{ url_for('teacher_scores') }}" class="{{ 'on' if request.path.startswith('/teacher/scores') }}">Score sheets</a>
+      <a href="{{ url_for('teacher_assignments') }}" class="{{ 'on' if request.path.startswith('/teacher/assignments') }}">Assignments</a>
+      <a href="{{ url_for('teacher_sessions') }}" class="{{ 'on' if request.path.startswith('/teacher/sessions') }}">Online classes</a>
+      <a href="{{ url_for('teacher_chat') }}" class="{{ 'on' if request.path.startswith('/teacher/chat') }}">Chat</a>
+      <a href="{{ url_for('teacher_timetable') }}" class="{{ 'on' if request.path.startswith('/teacher/timetable') }}">Timetable</a>
+      <a href="{{ url_for('teacher_password') }}" class="{{ 'on' if request.path.startswith('/teacher/password') }}">My password</a>
+    </nav>
+    <form method="post" action="{{ url_for('teacher_logout') }}">{{ csrf_field() }}<button class="link">Sign out</button></form>
+  </header>
+  <main class="studmain">
+    {% for cat, m in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}" role="status">{{ m }}</div>{% endfor %}
+    {% block teacher %}{% endblock %}
+  </main>
+  <footer class="studfoot"><span>{{ site.name }} · Teacher Portal</span><span>Signed in as {{ me.username if me else '' }}</span></footer>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/comm.js') }}"></script>{% endblock %}
