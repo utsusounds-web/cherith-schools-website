@@ -132,7 +132,7 @@ button.btn{width:100%}button.btn.inline,button.btn.small{width:auto}
 .sechead::after{content:"";display:block;width:46px;height:3px;background:var(--accent);margin:18px auto 0;border-radius:2px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:20px}
 .cards.features{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
-.card{border:5px solid color-mix(in srgb,var(--primary) 45%,#7dd3fc);border-radius:var(--radius);padding:24px;background:#fff;color:var(--ink);text-decoration:none;display:block;transition:transform .18s,box-shadow .18s,border-color .18s}
+.card{border:5px solid color-mix(in srgb,var(--accent) 68%,#fff);border-radius:var(--radius);padding:24px;background:#fff;color:var(--ink);text-decoration:none;display:block;transition:transform .18s,box-shadow .18s,border-color .18s}
 .card.feature{padding:28px 24px;box-shadow:0 2px 3px rgba(16,35,66,.03)}
 .card.feature:hover{transform:translateY(-4px);box-shadow:0 24px 50px -32px rgba(16,35,66,.4);border-color:color-mix(in srgb,var(--accent) 30%,#fff)}
 .card.feature h3{font-size:1.12rem;margin:0 0 .4em}
@@ -311,7 +311,7 @@ details{border-bottom:1px solid var(--line);padding:16px 0;max-width:760px}summa
 /* Colourful inputs, driven only by the admin colour settings (pink/blue
    variables generated from Settings -> Colours): change the colours there
    and every input box on the site follows automatically. */
-input,select,textarea{width:100%;padding:12px;font:inherit;color:var(--ink);background:linear-gradient(180deg,var(--primary-soft),#fff);border:3px solid color-mix(in srgb,var(--primary) 45%,#7dd3fc);border-left:8px solid var(--accent);border-radius:10px;box-shadow:0 1px 3px color-mix(in srgb,var(--primary) 10%,transparent);transition:border-color .15s ease,background .15s ease,box-shadow .15s ease}
+input,select,textarea{width:100%;padding:12px;font:inherit;color:var(--ink);background:linear-gradient(180deg,var(--accent-soft),#fff);border:3px solid color-mix(in srgb,var(--accent) 68%,#fff);border-left:8px solid var(--accent);border-radius:10px;box-shadow:0 1px 3px color-mix(in srgb,var(--accent) 12%,transparent);transition:border-color .15s ease,background .15s ease,box-shadow .15s ease}
 input:hover,select:hover,textarea:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--primary))}
 input:focus,select:focus,textarea:focus{border-color:var(--accent);background:linear-gradient(180deg,var(--accent-soft),#fff);box-shadow:0 0 0 4px var(--primary-soft)}
 input::placeholder,textarea::placeholder{color:var(--muted);opacity:.85}
@@ -773,7 +773,7 @@ a.mediacard:hover{box-shadow:0 14px 30px -22px rgba(17,42,79,.5);border-color:va
 .narrow{max-width:640px;margin:0 auto}
 .narrowcard{max-width:640px}
 .authwrap{min-height:80vh;display:grid;place-items:center;padding:36px 16px;background:linear-gradient(180deg,var(--paper),var(--bg))}
-.authcard{width:100%;max-width:440px;background:linear-gradient(180deg,#fff,var(--accent-soft));border:7px solid color-mix(in srgb,var(--primary) 45%,#7dd3fc);border-radius:18px;padding:30px 26px;box-shadow:0 26px 70px -34px color-mix(in srgb,var(--primary) 55%,transparent)}
+.authcard{width:100%;max-width:440px;background:linear-gradient(180deg,#fff,var(--accent-soft));border:7px solid color-mix(in srgb,var(--accent) 68%,#fff);border-radius:18px;padding:30px 26px;box-shadow:0 26px 70px -34px color-mix(in srgb,var(--accent) 55%,transparent)}
 .authbrand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--primary);margin-bottom:18px;font:600 1.15rem var(--font-head)}
 .authbrand img{height:44px;width:auto;border-radius:6px}
 .authbrand small{display:block;font:400 .75rem var(--font);color:var(--muted)}
@@ -877,7 +877,7 @@ body.adminbody{background:linear-gradient(180deg,var(--accent-soft),var(--paper)
 .adminbody h1 + .lead{margin-top:0}
 .adminbody .lead{color:var(--primary)}
 .adminbody .meta{color:var(--primary)}
-.adminbody .card{background:#fff;border:5px solid color-mix(in srgb,var(--primary) 45%,#7dd3fc);border-radius:14px;box-shadow:0 1px 2px rgba(16,35,66,.05)}
+.adminbody .card{background:#fff;border:5px solid color-mix(in srgb,var(--accent) 68%,#fff);border-radius:14px;box-shadow:0 1px 2px rgba(16,35,66,.05)}
 .adminmain .scroll{background:#fff;border:1px solid var(--primary-soft);border-radius:14px;margin:16px 0}
 .adminmain .scroll table{border:0}
 .adminmain th{background:var(--primary-soft);color:var(--primary);border-color:var(--primary-soft);font:700 .72rem/1.25 var(--font);letter-spacing:.07em;text-transform:uppercase}
@@ -1135,7 +1135,7 @@ form.chatpick:hover{background:var(--primary-soft);border-radius:8px}
 
 /* Modern auth (student/family portals) */
 .authshell{display:grid;grid-template-columns:1.1fr .9fr;gap:28px;align-items:stretch;max-width:1060px;width:100%}
-.authside{background:linear-gradient(145deg,var(--primary-deep),var(--primary));color:#fff;border:6px solid color-mix(in srgb,var(--primary) 50%,#38bdf8);border-radius:24px;padding:40px 36px;box-shadow:0 30px 80px -40px rgba(0,0,0,.5)}
+.authside{background:linear-gradient(145deg,var(--primary-deep),var(--primary));color:#fff;border:6px solid color-mix(in srgb,var(--accent) 68%,#fff);border-radius:24px;padding:40px 36px;box-shadow:0 30px 80px -40px rgba(0,0,0,.5)}
 .authbrand.big img{height:52px}
 .authbrand.big span{font-size:1.3rem}
 .authbrand.big small{color:rgba(255,255,255,.75)}
