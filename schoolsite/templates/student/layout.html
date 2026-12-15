@@ -6,6 +6,9 @@
     <a class="studbrand" href="{{ url_for('student_home') }}">
       {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
       <span>{{ site.name }}<small>{{ label }}</small></span></a>
+    <form class="studsearch" method="get" action="{{ url_for('student_people') }}" role="search">
+      <input type="search" name="q" placeholder="Search people" aria-label="Search people">
+    </form>
     <nav class="studnav" aria-label="{{ label }}">
       <a href="{{ url_for('home') }}">← School website</a>
       <a href="{{ url_for('student_home') }}" class="{{ 'on' if request.path == '/student' }}">Home</a>

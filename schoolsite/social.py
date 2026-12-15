@@ -256,6 +256,7 @@ def _linkify(text):
 def _decorate_post(row, viewer):
     post = dict(row)
     post["body_html"] = _linkify(row["body"])
+    post["shares"] = db.one("SELECT COUNT(*) AS n FROM social_posts WHERE shared_post=?", (row["id"],))["n"]
     post["reactions"] = reaction_summary(row["id"], viewer)
     post["shared"] = None
     if row["shared_post"]:

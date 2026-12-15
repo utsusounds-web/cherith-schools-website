@@ -1179,3 +1179,54 @@ form.chatpick:hover{background:var(--primary-soft);border-radius:8px}
 .btn.accent:hover{filter:brightness(.96)}
 
 /* Floating chat button (top-right, always visible on public pages) */
+
+/* Facebook-style hub (structure researched from FB desktop: white top bar
+   with search, centre icon tabs, left shortcuts rail, ~620px centre feed,
+   right contacts rail; post cards with avatar/header, stats row and a
+   three-button Like/Comment/Share action bar). Brand pink/blue kept. */
+.hublayout{display:grid;grid-template-columns:300px minmax(0,620px) 320px;gap:24px;max-width:1320px;margin:14px auto 0;align-items:start}
+.hubmain{min-width:0}
+.fbrail{position:sticky;top:84px}
+.fbtabs{display:flex;gap:6px;max-width:1320px;margin:10px auto 0;padding:0 12px}
+.fbtabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:600;font-size:.82rem;position:relative}
+.fbtabs a svg{width:24px;height:24px}
+.fbtabs a:hover{background:var(--primary-soft)}
+.fbtabs a.on{color:var(--accent)}
+.fbtabs a.on:after{content:'';position:absolute;left:12px;right:12px;bottom:-2px;height:3px;border-radius:3px;background:var(--accent)}
+.fbrail-me{display:flex;gap:12px;align-items:center;padding:10px;border-radius:12px;text-decoration:none;color:var(--ink)}
+.fbrail-me:hover{background:var(--primary-soft)}
+.fbside{display:grid;gap:2px;margin-top:6px}
+.fbside a{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600}
+.fbside a:hover{background:var(--primary-soft)}
+.fbic{width:34px;height:34px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.fbic svg{width:19px;height:19px}
+.fbcontact{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600}
+.fbcontact:hover{background:var(--primary-soft)}
+.onlinedot{width:10px;height:10px;border-radius:50%;background:var(--primary);margin-left:auto;box-shadow:0 0 0 2px #fff}
+.studsearch{flex:1;max-width:340px;margin:0 14px}
+.studsearch input{border-radius:999px;padding:9px 16px}
+.fbcomposer .fbcomp-top{display:flex;gap:12px;align-items:flex-start}
+.fbcomp-field{flex:1}
+.fbcomposer textarea{border-radius:999px;padding:12px 18px;min-height:44px;width:100%}
+.fbcomp-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);margin-top:12px;padding-top:12px;flex-wrap:wrap}
+.fbaudience{display:flex;gap:8px;flex-wrap:wrap}
+.fbaudience label{background:var(--primary-soft);border:2px solid color-mix(in srgb,var(--primary) 30%,#fff);border-radius:999px;padding:6px 12px;font-weight:600;cursor:pointer}
+.fbaudience input{accent-color:var(--accent)}
+.fbpost .posthead{gap:10px}
+.fbpost .avatar{width:40px;height:40px;border-radius:50%}
+.fbpost-meta{display:flex;flex-direction:column}
+.fbpost-meta .meta svg{width:13px;height:13px;vertical-align:-2px}
+.fbstats{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 2px 4px}
+.fbacts{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1px solid var(--line);margin-top:6px;padding-top:4px}
+.fbacts form{margin:0}
+.fbbtn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:9px 4px;border:0;background:none;border-radius:8px;color:var(--muted);font:600 .92rem var(--font);cursor:pointer;text-decoration:none}
+.fbbtn svg{width:20px;height:20px}
+.fbbtn:hover{background:var(--primary-soft);color:var(--primary-deep)}
+.fbbtn.on{color:var(--accent)}
+.fbreactionrow{display:flex;flex-wrap:wrap;gap:5px;padding:4px 2px 0;align-items:center}
+.fbreactionrow form{margin:0}
+.fbreactionrow button{border:1px solid var(--line);background:var(--primary-soft);color:var(--primary-deep);border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:700;cursor:pointer}
+.fbreactionrow button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.fbreactionrow .fb-report{background:none;border:0;color:var(--muted);font-size:.78rem;font-weight:600;cursor:pointer;text-decoration:underline}
+@media(max-width:1180px){.hublayout{grid-template-columns:260px minmax(0,620px)}.hubright{display:none}}
+@media(max-width:900px){.hublayout{grid-template-columns:minmax(0,1fr)}.fbrail{position:static}.fbside{display:flex;overflow-x:auto;padding-bottom:6px}.fbside a{flex:0 0 auto}.studsearch{display:none}.fbtabs span{display:none}}

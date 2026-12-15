@@ -21,15 +21,21 @@
     <small>{{ st.author_name }}</small></a>{% endfor %}
 </section>
 {% endif %}
-<form method="post" action="{{ url_for('social_post_create') }}" enctype="multipart/form-data" class="card composerpost">{{ csrf_field() }}
-  <div class="postwho"><span class="avatar">{{ acc.display_name[:1]|upper }}</span><strong>{{ acc.display_name }}</strong></div>
-  <label class="sr-only" for="postbody">Share something</label>
-  <textarea id="postbody" name="body" rows="3" maxlength="4000" placeholder="Share something with the school…"></textarea>
+<form method="post" action="{{ url_for('social_post_create') }}" enctype="multipart/form-data" class="card composerpost fbcomposer">{{ csrf_field() }}
+  <div class="fbcomp-top">
+    <span class="avatar">{{ acc.display_name[:1]|upper }}</span>
+    <span class="fbcomp-field">
+      <label class="sr-only" for="postbody">Share something</label>
+      <textarea id="postbody" name="body" rows="2" maxlength="4000" placeholder="What's on your mind, {{ acc.display_name.split()[0] }}?"></textarea>
+    </span>
+  </div>
   {% if s.social_photos == '1' %}<label class="postphotoinput">Add a photo<input type="file" name="photo" accept="image/*"></label>{% endif %}
-  <div class="postbar">
-    <label class="chipradio"><input type="radio" name="audience" value="school" checked> Everyone</label>
-    {% if acc.class_id %}<label class="chipradio"><input type="radio" name="audience" value="class"> My class ({{ acc.class_name }})</label>{% endif %}
-    <button class="btn inline">Post</button>
+  <div class="fbcomp-actions">
+    <span class="fbaudience">
+      <label><input type="radio" name="audience" value="school" checked> Everyone</label>
+      {% if acc.class_id %}<label><input type="radio" name="audience" value="class"> My class ({{ acc.class_name }})</label>{% endif %}
+    </span>
+    <button class="btn accent inline">Post</button>
   </div>
 </form>
 {% for p in posts %}{% include "student/_post.html" %}{% else %}

@@ -375,8 +375,16 @@ def register(app):
         if settings.all().get("social_stories") == "1":
             social.prune_stories()
             stories = social.active_stories()
+        online_ids = [int(k.split(":", 1)[1]) for k in social.online_for(viewer)
+                      if k.startswith("account:") and k.split(":", 1)[1].isdigit()]
+        online_people = []
+        if online_ids:
+            marks = ",".join("?" for _ in online_ids)
+            online_people = [{"id": r["id"], "name": r["display_name"]} for r in db.query(
+                f"SELECT id, display_name FROM comm_accounts WHERE id IN ({marks}) AND id<>? ORDER BY display_name",
+                tuple(online_ids) + (acc["id"],))][:12]
         return portal_page("student/feed.html", posts=posts, viewer=viewer, offset=offset,
-                           news=latest_news(3), online=social.online_for(viewer),
+                           news=latest_news(3), online=social.online_for(viewer), online_people=online_people,
                            stories=stories, more=len(posts) == social.FEED_PAGE,
                            unread=chat_unread(acc["id"]))
 

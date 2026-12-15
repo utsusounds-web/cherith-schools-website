@@ -1,24 +1,33 @@
-<article class="card post" data-post="{{ p.id }}">
+<article class="card post fbpost" data-post="{{ p.id }}">
   <header class="posthead">
     {% if p.author_kind == 'account' %}<a class="avatar" href="{{ url_for('student_person', aid=p.author_id) }}">{{ (p.author_name or '?')[:1]|upper }}</a>
     {% else %}<span class="avatar">{{ (p.author_name or '?')[:1]|upper }}</span>{% endif %}
-    <div>{% if p.author_kind == 'account' %}<a href="{{ url_for('student_person', aid=p.author_id) }}"><strong>{{ p.author_name }}</strong></a>{% else %}<strong>{{ p.author_name }}</strong>{% endif %}
-      <span class="meta"><a href="{{ url_for('student_post_page', pid=p.id) }}">{{ p.created|comm_dt }}</a> · {% if p.group_id %}Group{% elif p.audience.startswith('class') %}Class only{% else %}School{% endif %}{% if p.pinned %} · <span class="pintag">Pinned</span>{% endif %}</span></div>
+    <div class="fbpost-meta">
+      {% if p.author_kind == 'account' %}<a href="{{ url_for('student_person', aid=p.author_id) }}"><strong>{{ p.author_name }}</strong></a>{% else %}<strong>{{ p.author_name }}</strong>{% endif %}
+      <span class="meta"><a href="{{ url_for('student_post_page', pid=p.id) }}">{{ p.created|comm_dt }}</a> ·
+        {% if p.group_id %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="3"/><path d="M2.8 20c.5-3.2 2.6-5 5.2-5s4.7 1.8 5.2 5"/><circle cx="17" cy="10" r="2.4"/><path d="M16 15.2c2.4.2 4 1.8 4.4 4.8"/></svg> Group
+        {% elif p.audience.startswith('class') %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="3"/><path d="M2.8 20c.5-3.2 2.6-5 5.2-5s4.7 1.8 5.2 5"/><circle cx="17" cy="10" r="2.4"/></svg> Class only
+        {% else %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z"/></svg> School{% endif %}{% if p.pinned %} · <span class="pintag">Pinned</span>{% endif %}</span>
+    </div>
   </header>
   {% if p.body %}<p class="postbody">{{ p.body_html|default(p.body) }}</p>{% endif %}
   {% if p.photo %}<img class="postphoto" src="{{ url_for('uploads', path=p.photo) }}" alt="Photo shared by {{ p.author_name }}">{% endif %}
   {% if p.shared %}
   <div class="sharedcard"><strong>{{ p.shared.author_name }}</strong><p>{{ p.shared.body }}</p></div>
   {% endif %}
-  <div class="poststats">
+  <div class="poststats fbstats">
     <span class="reactionpills">{% for k, n in p.reactions.counts.items() %}<span class="pill{% if k == p.reactions.mine %} mine{% endif %}">{{ k|capitalize }} {{ n }}</span>{% endfor %}</span>
-    <a href="{{ url_for('student_post_page', pid=p.id) }}">{{ p.comment_count }} comment{{ '' if p.comment_count == 1 else 's' }}</a>
+    <span class="fbcounts"><a href="{{ url_for('student_post_page', pid=p.id) }}">{{ p.comment_count }} comment{{ '' if p.comment_count == 1 else 's' }}</a>{% if p.shares %} · {{ p.shares }} share{{ '' if p.shares == 1 else 's' }}{% endif %}</span>
   </div>
-  <div class="postacts">
-    <form method="post" action="{{ url_for('social_post_react', pid=p.id) }}" data-post-react>{{ csrf_field() }}<input type="hidden" name="reaction" value="like"><button class="link">Like</button></form>
-    <form method="post" action="{{ url_for('social_post_react', pid=p.id) }}" data-post-react>{{ csrf_field() }}<input type="hidden" name="reaction" value="love"><button class="link">Love</button></form>
-    <a class="link" href="{{ url_for('student_post_page', pid=p.id) }}">Comment</a>
-    <form method="post" action="{{ url_for('social_post_share', pid=p.id) }}">{{ csrf_field() }}<button class="link">Share</button></form>
-    <form method="post" action="{{ url_for('social_post_report', pid=p.id) }}">{{ csrf_field() }}<input type="hidden" name="reason" value="Reported from the feed"><button class="link">Report</button></form>
+  <div class="postacts fbacts">
+    <form method="post" action="{{ url_for('social_post_react', pid=p.id) }}" data-post-react>{{ csrf_field() }}<input type="hidden" name="reaction" value="{{ p.reactions.mine or 'like' }}"><button class="fbbtn {{ 'on' if p.reactions.mine }}" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22V11M3 13v9h4v-9H3Z"/><path d="M7 11l4.2-7.2c1.4-.2 2.6.8 2.7 2.2L13.4 10H20c1.1 0 2 .9 1.9 2l-.9 7.2c-.1 1.1-1 1.8-2.1 1.8H7"/></svg><span>{{ (p.reactions.mine or 'like')|capitalize }}</span></button></form>
+    <a class="fbbtn" href="{{ url_for('student_post_page', pid=p.id) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-2.9-.4-4.1-1L3 20l1.1-5.4A8.5 8.5 0 1 1 21 11.5Z"/></svg><span>Comment</span></a>
+    <form method="post" action="{{ url_for('social_post_share', pid=p.id) }}">{{ csrf_field() }}<button class="fbbtn" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5l7 7-7 7v-4C7 15 4 17 3 20c0-7 4-11 11-11V5Z"/></svg><span>Share</span></button></form>
+  </div>
+  <div class="fbreactionrow" aria-label="React">
+    {% for r in ('like','love','haha','wow','sad','angry') %}
+    <form method="post" action="{{ url_for('social_post_react', pid=p.id) }}" data-post-react>{{ csrf_field() }}<input type="hidden" name="reaction" value="{{ r }}"><button type="submit" class="{{ 'on' if p.reactions.mine == r }}">{{ r|capitalize }} {{ p.reactions.counts.get(r, 0) }}</button></form>
+    {% endfor %}
+    <form method="post" action="{{ url_for('social_post_report', pid=p.id) }}">{{ csrf_field() }}<input type="hidden" name="reason" value="Reported from the feed"><button type="submit" class="fb-report">Report</button></form>
   </div>
 </article>
