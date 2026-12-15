@@ -121,8 +121,21 @@ def person_online(viewer, target):
     return presence.is_online(f"account:{target['id']}")
 
 
+def is_blocked(kind_a, id_a, kind_b, id_b):
+    """True if either side has blocked the other (account-to-account)."""
+    if kind_a != "account" or kind_b != "account" or id_a == id_b:
+        return False
+    return bool(db.one("""SELECT 1 FROM social_blocks WHERE
+        (blocker_kind=? AND blocker_id=? AND blocked_kind=? AND blocked_id=?)
+        OR (blocker_kind=? AND blocker_id=? AND blocked_kind=? AND blocked_id=?)""",
+        (kind_a, id_a, kind_b, id_b, kind_b, id_b, kind_a, id_a)))
+
+
 def can_message(viewer, target_kind, target):
     """Whether the signed-in pupil, alumnus or parent may start a conversation with this person."""
+    if viewer.get("kind") == "account" and target_kind == "account" and target and \
+            is_blocked("account", viewer["id"], "account", target["id"]):
+        return False
     if viewer["role"] == "parent":
         if target_kind == "staff":
             return True
@@ -257,6 +270,9 @@ def _decorate_post(row, viewer):
     post = dict(row)
     post["body_html"] = _linkify(row["body"])
     post["shares"] = db.one("SELECT COUNT(*) AS n FROM social_posts WHERE shared_post=?", (row["id"],))["n"]
+    post["saved"] = bool(viewer.get("kind") == "account" and db.one(
+        "SELECT 1 FROM social_saves WHERE saver_kind='account' AND saver_id=? AND post_id=?",
+        (viewer["id"], row["id"])))
     post["reactions"] = reaction_summary(row["id"], viewer)
     post["shared"] = None
     if row["shared_post"]:
@@ -283,6 +299,11 @@ def feed_posts(viewer, offset=0, group=None, author=None, limit=FEED_PAGE):
     if author:
         where.append("p.author_kind=? AND p.author_id=?")
         args.extend([author["kind"], author["id"]])
+    if viewer.get("kind") == "account":
+        where.append("""NOT EXISTS (SELECT 1 FROM social_blocks b WHERE
+            (b.blocker_kind='account' AND b.blocker_id=? AND b.blocked_kind=p.author_kind AND b.blocked_id=p.author_id)
+            OR (b.blocker_kind=p.author_kind AND b.blocker_id=p.author_id AND b.blocked_kind='account' AND b.blocked_id=?))""")
+        args.extend([viewer["id"], viewer["id"]])
     rows = db.query(_POST_SELECT + " WHERE " + " AND ".join(where) +
                     " ORDER BY p.pinned DESC, p.created DESC, p.id DESC LIMIT ? OFFSET ?",
                     tuple(args) + (limit, offset))
@@ -553,6 +574,60 @@ def register(app):
                       VALUES('post',?,?,?,?)""", (pid, "account", acc["id"], reason))
         flash("Thank you. The staff will look at this post.", "success")
         return _back()
+
+    @app.route("/student/block/<int:aid>", methods=["POST"])
+    def student_block_toggle(aid):
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        if aid == acc["id"]:
+            abort(404)
+        target = db.one("""SELECT * FROM comm_accounts WHERE id=? AND active=1 AND approved=1
+                           AND role IN ('student','alumni','parent')""", (aid,))
+        if not target:
+            abort(404)
+        existing = db.one("""SELECT 1 FROM social_blocks WHERE blocker_kind='account' AND blocker_id=?
+                             AND blocked_kind='account' AND blocked_id=?""", (acc["id"], aid))
+        if existing:
+            db.execute("""DELETE FROM social_blocks WHERE blocker_kind='account' AND blocker_id=?
+                          AND blocked_kind='account' AND blocked_id=?""", (acc["id"], aid))
+            flash(f"You unblocked {target['display_name']}.", "success")
+        else:
+            db.execute("""INSERT INTO social_blocks(blocker_kind,blocker_id,blocked_kind,blocked_id)
+                          VALUES('account',?,'account',?)""", (acc["id"], aid))
+            flash(f"You blocked {target['display_name']}. Their posts are hidden from your feed and they cannot message you.", "success")
+        return redirect(url_for("student_person", aid=aid))
+
+    @app.route("/social/post/<int:pid>/save", methods=["POST"])
+    def social_post_save(pid):
+        acc = hub_pupil()
+        if not require_approved(acc):
+            return redirect(url_for("student_home"))
+        visible_post(pid)
+        existing = db.one("SELECT 1 FROM social_saves WHERE saver_kind='account' AND saver_id=? AND post_id=?",
+                          (acc["id"], pid))
+        if existing:
+            db.execute("DELETE FROM social_saves WHERE saver_kind='account' AND saver_id=? AND post_id=?",
+                       (acc["id"], pid))
+            flash("Removed from your saved posts.", "success")
+        else:
+            db.execute("INSERT INTO social_saves(saver_kind,saver_id,post_id) VALUES('account',?,?)",
+                       (acc["id"], pid))
+            flash("Saved. Find it any time under Saved posts in the left menu.", "success")
+        return _back()
+
+    @app.route("/student/saved")
+    def student_saved():
+        acc = hub_pupil()
+        viewer = viewer_of(acc)
+        rows = db.query("""SELECT p.id FROM social_saves s JOIN social_posts p ON p.id=s.post_id
+                           WHERE s.saver_kind='account' AND s.saver_id=? AND p.hidden=0
+                           ORDER BY s.created DESC""", (acc["id"],))
+        posts = [post_card(viewer, r["id"]) for r in rows]
+        posts = [p for p in posts if p]
+        return render_template("student/feed.html", posts=posts, viewer=viewer, offset=0,
+                               news=[], online=[], stories=[], more=False, saved_page=True, acc=acc,
+                               label=settings.all()["student_portal_label"])
 
     @app.route("/student/tag/<tag>")
     def student_tag(tag):

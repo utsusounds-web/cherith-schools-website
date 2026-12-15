@@ -15,7 +15,7 @@
     </form>
     {% if join_open %}<p class="meta">New here? <a href="{{ url_for('family_join') }}">Create a family account</a>.</p>{% endif %}
     <p class="meta">Your username and temporary password come from the school office. You can type the username, or your child’s admission number.</p>
-    <p class="meta">Waiting for approval, or forgotten your password? <a href="{{ url_for('contact') }}">Contact the school office</a> and we will sort it out.</p>
+    <p class="meta">Waiting for approval? <a href="{{ url_for('contact') }}">Contact the school office</a>. Forgotten your password? <a href="{{ url_for('student_forgot') }}">Reset it by email</a>.</p>
     <p class="meta">Just visiting the school? <a href="{{ url_for('contact') }}">Contact the school</a> — no account needed.</p>
     <p class="meta">Checking exam results? <a href="{{ url_for('results_check') }}">Use the results page</a> instead.</p>
     <p class="meta">Pupil? <a href="{{ url_for('student_login') }}">Pupil sign in</a> · Teacher? <a href="{{ url_for('teacher_login') }}">Teacher Portal</a></p>

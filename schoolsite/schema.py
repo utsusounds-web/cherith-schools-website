@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS comm_accounts(id INTEGER PRIMARY KEY,
   active INTEGER NOT NULL DEFAULT 1, must_change INTEGER NOT NULL DEFAULT 0,
   login_name TEXT, approved INTEGER NOT NULL DEFAULT 0,
   prefs TEXT, last_seen TEXT, bio TEXT, status TEXT,
-  date_of_birth TEXT, phone TEXT, gender TEXT, email TEXT,
+  date_of_birth TEXT, phone TEXT, gender TEXT, email TEXT, session_version INTEGER NOT NULL DEFAULT 0,
   created TEXT DEFAULT CURRENT_TIMESTAMP, last_login TEXT);
 CREATE TABLE IF NOT EXISTS comm_folders(id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'album',
   class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL, created_by TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -122,6 +122,17 @@ CREATE TABLE IF NOT EXISTS class_term_results(class_id INTEGER NOT NULL REFERENC
   term_id INTEGER NOT NULL REFERENCES terms(id) ON DELETE CASCADE,
   published_by INTEGER REFERENCES admins(id) ON DELETE SET NULL,
   published_at TEXT, PRIMARY KEY(class_id, term_id));
+CREATE TABLE IF NOT EXISTS password_resets(id INTEGER PRIMARY KEY,
+  account_kind TEXT NOT NULL, account_id INTEGER NOT NULL, code_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0,
+  created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS pwresets_account ON password_resets(account_kind, account_id, used);
+CREATE TABLE IF NOT EXISTS social_blocks(blocker_kind TEXT NOT NULL, blocker_id INTEGER NOT NULL,
+  blocked_kind TEXT NOT NULL, blocked_id INTEGER NOT NULL,
+  created TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(blocker_kind, blocker_id, blocked_kind, blocked_id));
+CREATE TABLE IF NOT EXISTS social_saves(saver_kind TEXT NOT NULL, saver_id INTEGER NOT NULL,
+  post_id INTEGER NOT NULL REFERENCES social_posts(id) ON DELETE CASCADE,
+  created TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(saver_kind, saver_id, post_id));
 CREATE TABLE IF NOT EXISTS comm_threads(id INTEGER PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'direct',
   title TEXT, class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
   created_by_kind TEXT NOT NULL DEFAULT 'staff', created_by_id INTEGER, created TEXT DEFAULT CURRENT_TIMESTAMP,

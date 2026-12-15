@@ -16,7 +16,7 @@ from pathlib import Path
 
 from flask import abort, flash, redirect, render_template, request, session, url_for
 
-from . import comm, comm_media, db, security, social
+from . import comm, comm_media, db, pwreset, security, social
 from .records import (_accessible_classes, _class_allowed, _class_results, _components_for,
                       _grade, _grades_for, _subject_allowed)
 
@@ -226,6 +226,57 @@ def register(app):
                 return redirect(url_for("teacher_home"))
         return render_template("teacher/password.html", me=me, error=error,
                                forced=_must_change(me))
+
+    # ---------------- staff password reset by emailed code ----------------
+    def _staff_reset_lookup(who):
+        who = (who or "").strip()
+        if not who:
+            return None
+        if "@" in who:
+            row = db.one("""SELECT * FROM admins WHERE email=? COLLATE NOCASE ORDER BY id LIMIT 1""", (who,))
+        else:
+            row = db.one("SELECT * FROM admins WHERE username=? COLLATE NOCASE ORDER BY id LIMIT 1", (who,))
+        if not row or _pending(row):
+            return None
+        return row if row["email"] else None
+
+    @app.route("/admin/forgot-password", methods=["GET", "POST"])
+    @app.route("/teacher/forgot-password", methods=["GET", "POST"])
+    def admin_forgot():
+        sent = done = False
+        error = ""
+        if request.method == "POST":
+            who = (request.form.get("who") or "").strip()[:190]
+            if (request.form.get("action") or "") == "reset":
+                password = request.form.get("password", "")
+                verify_key = "pwreset-verify:" + (request.remote_addr or "")
+                if password != request.form.get("confirm", ""):
+                    error = "The two passwords do not match."
+                elif len(password) < 8 or len(password) > 128:
+                    error = "Use a password of at least 8 characters."
+                elif security.throttled(verify_key, 10, 900):
+                    error = "Too many attempts. Please request a new code and try again later."
+                else:
+                    row = _staff_reset_lookup(who)
+                    ok = False
+                    if row:
+                        ok, _why = pwreset.consume("admin", row["id"], (request.form.get("code") or "").strip(), password)
+                    if not ok:
+                        security.record(verify_key)
+                        error = "That code is not correct or has expired. Request a new code and try again."
+                    if ok:
+                        security.audit("Staff password reset by emailed code", row["username"])
+                        done = True
+            else:
+                key, ip_key = "pwreset:" + who.casefold(), "pwreset-ip:" + (request.remote_addr or "")
+                if not security.throttled(key, 3, 900) and not security.throttled(ip_key, 20, 900):
+                    security.record(key)
+                    security.record(ip_key)
+                    row = _staff_reset_lookup(who)
+                    if row:
+                        pwreset.issue("admin", row["id"], row["email"])
+                sent = True
+        return render_template("admin/forgot.html", sent=sent, error=error, done=done)
 
     # ---------------- management: teacher sign-up approvals ----------------
     @app.route("/admin/teacher-signups")

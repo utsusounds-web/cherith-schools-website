@@ -7,7 +7,7 @@ from pathlib import Path
 from flask import (abort, flash, jsonify, redirect, render_template, request, send_file,
                    session, url_for)
 
-from . import comm, comm_media, db, security, settings, social
+from . import comm, comm_media, db, pwreset, security, settings, social
 
 SESSION_HOURS = comm.FAMILY_HOURS
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
@@ -57,6 +57,17 @@ def student_portal(required=True):
             raise StudentAuthRequired()
         return None
     if row["role"] == "student" and row["student_id"] and not row["student_active"]:
+        session.pop("student_portal", None)
+        if required:
+            raise StudentAuthRequired()
+        return None
+    # A password reset bumps session_version: older signed-in sessions (those
+    # carrying a version) are ended. Legacy sessions without one are left be.
+    try:
+        current_version = row["session_version"] or 0
+    except (IndexError, KeyError):
+        current_version = 0
+    if p.get("v") is not None and p["v"] != current_version:
         session.pop("student_portal", None)
         if required:
             raise StudentAuthRequired()
@@ -292,7 +303,11 @@ def register(app):
                             break
                     if hit:
                         session.clear()
-                        session["student_portal"] = {"id": hit["id"], "at": time.time()}
+                        try:
+                            _v = hit["session_version"] or 0
+                        except (IndexError, KeyError):
+                            _v = 0
+                        session["student_portal"] = {"id": hit["id"], "at": time.time(), "v": _v}
                         session.permanent = True
                         db.execute("UPDATE comm_accounts SET last_login=? WHERE id=?",
                                    (comm.now_iso(), hit["id"]))
@@ -346,6 +361,64 @@ def register(app):
         if nxt.startswith("/family") and not nxt.startswith("//"):
             return redirect(nxt)
         return redirect(url_for("family_home"))
+
+    def _reset_lookup(who):
+        """Community account for a reset request: by email, username or full
+        login name. Only approved accounts with an email on file can reset."""
+        who = (who or "").strip()
+        if not who:
+            return None
+        if "@" in who:
+            row = db.one("""SELECT * FROM comm_accounts WHERE email=? COLLATE NOCASE
+                          AND active=1 AND approved=1 ORDER BY id LIMIT 1""", (who,))
+        else:
+            row = db.one("""SELECT * FROM comm_accounts WHERE (login_name=? OR username=?)
+                          AND active=1 AND approved=1 ORDER BY id LIMIT 1""",
+                         (norm_name(who), who))
+        return row if row and row["email"] else None
+
+    @app.route("/forgot-password")
+    @app.route("/student/forgot", methods=["GET", "POST"])
+    def student_forgot():
+        sent = False
+        if request.method == "POST":
+            who = (request.form.get("who") or "").strip()[:190]
+            key, ip_key = "pwreset:" + who.casefold(), "pwreset-ip:" + (request.remote_addr or "")
+            if not security.throttled(key, 3, 900) and not security.throttled(ip_key, 20, 900):
+                security.record(key)
+                security.record(ip_key)
+                row = _reset_lookup(who)
+                if row:
+                    pwreset.issue("account", row["id"], row["email"])
+            # Same answer whether or not the account exists (no enumeration).
+            sent = True
+        return render_template("student/forgot.html", sent=sent, error="", done=False)
+
+    @app.route("/student/reset", methods=["POST"])
+    def student_reset():
+        who = (request.form.get("who") or "").strip()[:190]
+        code = (request.form.get("code") or "").strip()
+        password = request.form.get("password", "")
+        verify_key = "pwreset-verify:" + (request.remote_addr or "")
+        error = ""
+        if password != request.form.get("confirm", ""):
+            error = "The two passwords do not match."
+        elif len(password) < 8 or len(password) > 128:
+            error = "Use a password of at least 8 characters."
+        elif security.throttled(verify_key, 10, 900):
+            error = "Too many attempts. Please request a new code and try again later."
+        else:
+            row = _reset_lookup(who)
+            ok = False
+            if row:
+                ok, _why = pwreset.consume("account", row["id"], code, password)
+            if not ok:
+                security.record(verify_key)
+                error = "That code is not correct or has expired. Request a new code and try again."
+            if ok:
+                security.audit("Password reset by emailed code", row["display_name"])
+                return render_template("student/forgot.html", sent=False, error="", done=True)
+        return render_template("student/forgot.html", sent=False, error=error, done=False)
 
     @app.route("/student")
     def student_home():
@@ -583,7 +656,9 @@ def register(app):
         return portal_page("student/person.html", person=person,
                            online=social.person_online(viewer, person),
                            show_last_seen=bool(social.prefs("account", person["id"])["last_seen"]),
-                           messageable=social.can_message(viewer, "account", target))
+                           messageable=social.can_message(viewer, "account", target),
+                           blocked=social.is_blocked("account", acc["id"], "account", person["id"]),
+                           posts=social.feed_posts(viewer, author={"kind": "account", "id": person["id"]}, limit=5))
 
     @app.route("/student/alerts")
     def student_alerts():
@@ -819,6 +894,18 @@ def register(app):
             _delete_media(existing["attachment_id"])
         flash("Assignment submitted.", "success")
         return redirect(url_for("student_resources"))
+
+    @app.route("/student/delete-account", methods=["POST"])
+    def student_delete_account():
+        acc = student_portal()
+        if not security.check_pw(acc["password_hash"], request.form.get("password", "")):
+            flash("That password is not correct, so your account was not deleted.", "error")
+            return redirect(url_for("student_settings"))
+        db.execute("UPDATE comm_accounts SET active=0, approved=0 WHERE id=?", (acc["id"],))
+        security.audit("Account deleted by its owner", acc["display_name"])
+        session.clear()
+        flash("Your account has been deleted. Your school records are kept by the school office.", "success")
+        return redirect(url_for("student_login"))
 
     @app.route("/student/logout", methods=["POST"])
     def student_logout():

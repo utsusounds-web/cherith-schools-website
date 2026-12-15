@@ -1719,7 +1719,11 @@ def register(app):
                          "Contact the school office for help.")
             elif hit:
                 session.clear()
-                session["comm_portal"] = {"id": hit["id"], "at": time.time()}
+                try:
+                    _v = hit["session_version"] or 0
+                except (IndexError, KeyError):
+                    _v = 0
+                session["comm_portal"] = {"id": hit["id"], "at": time.time(), "v": _v}
                 session.permanent = True
                 db.execute("UPDATE comm_accounts SET last_login=? WHERE id=?", (now_iso(), hit["id"]))
                 if hit["must_change"]:
@@ -2199,6 +2203,15 @@ def portal_account(required=True):
                     LEFT JOIN classes c ON c.id=s.class_id WHERE ca.id=? AND ca.active=1""", (p["id"],))
     # a family whose child has left can stay in touch once the child is marked alumni
     if not row or not (row["student_active"] or row["alumni_year"]):
+        session.pop("comm_portal", None)
+        if required:
+            raise PortalAuthRequired()
+        return None
+    try:
+        current_version = row["session_version"] or 0
+    except (IndexError, KeyError):
+        current_version = 0
+    if p.get("v") is not None and p["v"] != current_version:
         session.pop("comm_portal", None)
         if required:
             raise PortalAuthRequired()

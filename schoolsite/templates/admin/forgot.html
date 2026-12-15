@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Forgot password · {{ site.name }}{% endblock %}
+{% block body %}
+<div class="authwrap"><div class="authcard">
+  <a class="authbrand" href="{{ url_for('home') }}">
+    {% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}
+    <span>{{ site.name }}<small>Staff password reset</small></span></a>
+  <h1>Forgot your password?</h1>
+  <p class="lead">For teachers and management. We email a 6‑digit code to the address on your staff account; it expires in 15 minutes.</p>
+  {% if done %}
+    <div class="msg success" role="status">Your password has been changed and other signed‑in sessions were ended. <a href="{{ url_for('admin_login') }}">Sign in as management</a> · <a href="{{ url_for('teacher_login') }}">Teacher Portal</a>.</div>
+  {% elif sent %}
+    <div class="msg success" role="status">If that staff account has an email on file, a reset code is on its way. Check your inbox (and spam folder), then enter the code below.</div>
+    <form method="post" class="stack">{{ csrf_field() }}
+      <input type="hidden" name="action" value="reset">
+      <div class="field"><label for="who">Username or email</label><input id="who" name="who" required autocomplete="username"></div>
+      <div class="field"><label for="code">6‑digit code</label><input id="code" name="code" required inputmode="numeric" autocomplete="one-time-code"></div>
+      <div class="field"><label for="password">New password</label><input type="password" id="password" name="password" minlength="8" required autocomplete="new-password"></div>
+      <div class="field"><label for="confirm">Repeat new password</label><input type="password" id="confirm" name="confirm" minlength="8" required autocomplete="new-password"></div>
+      <button class="btn">Set new password</button>
+    </form>
+  {% else %}
+    {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
+    <p class="meta">Step 1 — request a code:</p>
+    <form method="post" class="stack">{{ csrf_field() }}
+      <input type="hidden" name="action" value="request">
+      <div class="field"><label for="who">Username or email</label><input id="who" name="who" required autocomplete="username"></div>
+      <button class="btn">Email me a reset code</button>
+    </form>
+    <p class="meta" style="margin-top:16px">Already have a code?</p>
+    <form method="post" class="stack">{{ csrf_field() }}
+      <input type="hidden" name="action" value="reset">
+      <div class="field"><label for="who2">Username or email</label><input id="who2" name="who" required autocomplete="username"></div>
+      <div class="field"><label for="code2">6‑digit code</label><input id="code2" name="code" required inputmode="numeric" autocomplete="one-time-code"></div>
+      <div class="field"><label for="password2">New password</label><input type="password" id="password2" name="password" minlength="8" required autocomplete="new-password"></div>
+      <div class="field"><label for="confirm2">Repeat new password</label><input type="password" id="confirm2" name="confirm" minlength="8" required autocomplete="new-password"></div>
+      <button class="btn ghostdark">Set new password</button>
+    </form>
+  {% endif %}
+  <p class="meta"><a href="{{ url_for('admin_login') }}">Management sign in</a> · <a href="{{ url_for('teacher_login') }}">Teacher Portal</a> · <a href="{{ url_for('home') }}">← School website</a></p>
+</div></div>
+{% endblock %}

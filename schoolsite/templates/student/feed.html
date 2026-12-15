@@ -2,6 +2,8 @@
 {% block title %}Home · {{ site.name }}{% endblock %}
 {% block hubmain %}
 {% if tag %}<div class="card"><strong>Posts tagged #{{ tag }}</strong> ·
+  <a href="{{ url_for('student_home') }}">← Back to your feed</a></div>
+{% elif saved_page %}<div class="card"><strong>Your saved posts</strong> ·
   <a href="{{ url_for('student_home') }}">← Back to your feed</a></div>{% endif %}
 {% if stories or s.social_stories == '1' %}
 <section class="card storyrail">

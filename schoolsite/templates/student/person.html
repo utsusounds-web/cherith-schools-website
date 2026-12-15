@@ -12,8 +12,15 @@
     {% if messageable %}
     <form method="post" action="{{ url_for('student_chat_start') }}">{{ csrf_field() }}
       <input type="hidden" name="to" value="{{ person.id }}"><button class="btn inline">Message</button></form>
-    {% else %}<p class="meta">Messaging isn’t available for this account right now.</p>{% endif %}
+    {% elif blocked %}<p class="meta">You blocked this person. Their posts are hidden and they cannot message you.</p>
+    {% else %}<p class="meta">Messaging isn't available for this account right now.</p>{% endif %}
+    <form method="post" action="{{ url_for('student_block_toggle', aid=person.id) }}" data-confirm="{{ 'Unblock this person?' if blocked else 'Block this person? Their posts will be hidden from your feed and they cannot message you.' }}">{{ csrf_field() }}
+      <button class="btn ghostdark inline">{{ 'Unblock' if blocked else 'Block' }}</button></form>
   </div>
 </section>
+{% if posts %}
+<h2 style="margin-top:18px">Recent posts</h2>
+{% for p in posts %}{% include "student/_post.html" %}{% endfor %}
+{% endif %}
 <p class="meta">Presence follows each pupil's privacy setting. Nothing else is shared here.</p>
 {% endblock %}

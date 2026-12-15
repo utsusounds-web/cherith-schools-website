@@ -251,6 +251,23 @@ def init(schema):
                 # soft tint on the site render grey instead of pink/blue.
                 c.execute("UPDATE settings SET value='#fff2f8' WHERE key='color_surface' AND value='#d7d6d6'")
                 c.execute("PRAGMA user_version=18")
+        if version < 19:
+            with c:
+                c.execute("""CREATE TABLE IF NOT EXISTS password_resets(id INTEGER PRIMARY KEY,
+                  account_kind TEXT NOT NULL, account_id INTEGER NOT NULL, code_hash TEXT NOT NULL,
+                  expires_at TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0,
+                  created TEXT DEFAULT CURRENT_TIMESTAMP)""")
+                c.execute("CREATE INDEX IF NOT EXISTS pwresets_account ON password_resets(account_kind, account_id, used)")
+                c.execute("""CREATE TABLE IF NOT EXISTS social_blocks(blocker_kind TEXT NOT NULL, blocker_id INTEGER NOT NULL,
+                  blocked_kind TEXT NOT NULL, blocked_id INTEGER NOT NULL,
+                  created TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(blocker_kind, blocker_id, blocked_kind, blocked_id))""")
+                c.execute("""CREATE TABLE IF NOT EXISTS social_saves(saver_kind TEXT NOT NULL, saver_id INTEGER NOT NULL,
+                  post_id INTEGER NOT NULL REFERENCES social_posts(id) ON DELETE CASCADE,
+                  created TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(saver_kind, saver_id, post_id))""")
+                present = {row[1] for row in c.execute("PRAGMA table_info(comm_accounts)")}
+                if "session_version" not in present:
+                    c.execute("ALTER TABLE comm_accounts ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
+                c.execute("PRAGMA user_version=19")
         c.commit()
     finally:
         c.close()

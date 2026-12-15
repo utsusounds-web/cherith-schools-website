@@ -24,4 +24,12 @@
     </select></label>
   <button class="btn" type="submit">Save settings</button>
 </form>
+<section class="card" style="margin-top:18px;border-color:var(--accent)">
+  <h2>Delete my account</h2>
+  <p class="meta">This permanently disables your pupil/parent sign‑in. Your school records (scores, attendance) are kept by the school office. This cannot be undone — to return, ask the office to reactivate you or sign up again.</p>
+  <form method="post" action="{{ url_for('student_delete_account') }}" data-confirm="Delete your account for good?">{{ csrf_field() }}
+    <label class="fieldrow">Your password <input type="password" name="password" required autocomplete="current-password"></label>
+    <button class="btn danger inline" type="submit">Delete my account</button>
+  </form>
+</section>
 {% endblock %}

@@ -28,6 +28,7 @@
     {% for r in ('like','love','haha','wow','sad','angry') %}
     <form method="post" action="{{ url_for('social_post_react', pid=p.id) }}" data-post-react>{{ csrf_field() }}<input type="hidden" name="reaction" value="{{ r }}"><button type="submit" class="{{ 'on' if p.reactions.mine == r }}">{{ r|capitalize }} {{ p.reactions.counts.get(r, 0) }}</button></form>
     {% endfor %}
+    <form method="post" action="{{ url_for('social_post_save', pid=p.id) }}">{{ csrf_field() }}<button type="submit" class="{{ 'on' if p.saved }}">{{ 'Saved' if p.saved else 'Save' }}</button></form>
     <form method="post" action="{{ url_for('social_post_report', pid=p.id) }}">{{ csrf_field() }}<input type="hidden" name="reason" value="Reported from the feed"><button type="submit" class="fb-report">Report</button></form>
   </div>
 </article>
