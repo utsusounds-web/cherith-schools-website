@@ -4,6 +4,13 @@
 {% block body %}
 {% set apps_new, msgs_new = admin_counts() %}
 {% set path = request.path %}
+{% set nav = namespace(group='') %}
+{% if path.startswith('/admin/comm') or path.startswith('/admin/alumni') or path.startswith('/admin/family') %}{% set nav.group = 'comm' %}
+{% elif path.startswith('/admin/records') or path == '/admin/settings/records' %}{% set nav.group = 'records' %}
+{% elif path.startswith('/admin/inbox') or path.startswith('/admin/fees') or path == '/admin/settings/admissions' or path == '/admin/settings/fees' %}{% set nav.group = 'money' %}
+{% elif path in ['/admin/guide', '/admin/admins', '/admin/activity', '/admin/operations', '/admin/backup', '/admin/security', '/admin/password', '/admin/settings/announce'] %}{% set nav.group = 'admin' %}
+{% elif path.startswith('/admin/') %}{% set nav.group = 'content' %}
+{% endif %}
 {% macro ic(name) -%}
 <span class="anav-ic {{ 'pink' if name in ['chat','money','assignments','live','key','alerts','fees'] else 'blue' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 {% if name == 'home' %}<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/>
@@ -49,14 +56,15 @@
   <nav class="anav" aria-label="Admin">
     <a href="{{ url_for('admin_home') }}" class="{{ 'on' if path == '/admin' }}">{{ ic('home') }}<span>Dashboard</span></a>
     {% if can('admissions') or can('owner') %}
-    <p class="anav-head">Admissions &amp; fees{% if can('admissions') and (apps_new + msgs_new) %}<span class="badge">{{ apps_new + msgs_new }}</span>{% endif %}</p>
+    <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="money" aria-expanded="{{ 'true' if nav.group == 'money' else 'false' }}"><span class="anav-head">Admissions &amp; fees{% if can('admissions') and (apps_new + msgs_new) %}<span class="badge">{{ apps_new + msgs_new }}</span>{% endif %}</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'money' }}>
       {% if can('admissions') %}<a href="{{ url_for('inbox') }}" class="{{ 'on' if path == '/admin/inbox' }}">{{ ic('inbox') }}<span>Applications and messages</span>{% if apps_new or msgs_new %}<span class="badge">{{ apps_new + msgs_new }}</span>{% endif %}</a>{% endif %}
       {% if can('owner') %}<a href="{{ url_for('fees_home') }}" class="{{ 'on' if path.startswith('/admin/fees') }}">{{ ic('money') }}<span>Fee ledger</span></a>{% endif %}
       {% if can('admissions') or can('owner') %}<a href="{{ url_for('settings_group', group='admissions') }}" class="{{ 'on' if path == '/admin/settings/admissions' }}">{{ ic('checklist') }}<span>Admissions</span></a>{% endif %}
       {% if can('owner') %}<a href="{{ url_for('settings_group', group='fees') }}" class="{{ 'on' if path == '/admin/settings/fees' }}">{{ ic('money') }}<span>Fees and invoices</span></a>{% endif %}
+    </div></div>
     {% endif %}
     {% if can('content') or can('magazine') %}
-    <p class="anav-head">Website content</p>
+    <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="content" aria-expanded="{{ 'true' if nav.group == 'content' else 'false' }}"><span class="anav-head">Website content</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'content' }}>
       {% if can('magazine') %}<a href="{{ url_for('magazine_admin') }}" class="{{ 'on' if path.startswith('/admin/magazine') }}">{{ ic('book') }}<span>SS3 Magazine</span></a>{% endif %}
       {% if can('content') %}
       <p class="anav-sub">Pages and pictures</p>
@@ -72,9 +80,10 @@
       <a href="{{ url_for('settings_group', group=key) }}" class="{{ 'on' if path == '/admin/settings/' ~ key }}">{{ ic(icon) }}<span>{{ label }}</span></a>{% endif %}{% endfor %}
       <a href="{{ url_for('branches_list') }}" class="{{ 'on' if path.startswith('/admin/branches') }}">{{ ic('layers') }}<span>Branches and campuses</span></a>
       {% endif %}
+    </div></div>
     {% endif %}
     {% if can('records') %}
-    <p class="anav-head">School records</p>
+    <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="records" aria-expanded="{{ 'true' if nav.group == 'records' else 'false' }}"><span class="anav-head">School records</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'records' }}>
       <a href="{{ url_for('records_home') }}" class="{{ 'on' if path == '/admin/records' }}">{{ ic('home') }}<span>Overview</span></a>
       <a href="{{ url_for('records_register') }}" class="{{ 'on' if path == '/admin/records/register' }}">{{ ic('checklist') }}<span>Class register</span></a>
       <a href="{{ url_for('records_scores') }}" class="{{ 'on' if path == '/admin/records/scores' }}">{{ ic('chart') }}<span>Assessment scores</span></a>
@@ -94,10 +103,11 @@
       <a href="{{ url_for('records_grades_list') }}" class="{{ 'on' if path.startswith('/admin/records/grades') }}">{{ ic('star') }}<span>Grade scale</span></a>
       <a href="{{ url_for('settings_group', group='records') }}" class="{{ 'on' if path == '/admin/settings/records' }}">{{ ic('gear') }}<span>Assessment and reports</span></a>
       {% endif %}
+    </div></div>
     {% endif %}
     {% if can('comm') %}
     {% set comm_unread, comm_missed = comm_counts() %}
-    <p class="anav-head">Communication &amp; media{% if comm_unread + comm_missed %}<span class="badge">{{ comm_unread + comm_missed }}</span>{% endif %}</p>
+    <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="comm" aria-expanded="{{ 'true' if nav.group == 'comm' else 'false' }}"><span class="anav-head">Communication &amp; media{% if comm_unread + comm_missed %}<span class="badge">{{ comm_unread + comm_missed }}</span>{% endif %}</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'comm' }}>
       <a href="{{ url_for('comm_home') }}" class="{{ 'on' if path == '/admin/comm' }}">{{ ic('home') }}<span>Overview</span></a>
       <a href="{{ url_for('comm_messages') }}" class="{{ 'on' if path.startswith('/admin/comm/messages') }}">{{ ic('chat') }}<span>{{ s.comm_chat_name }}</span>{% if comm_unread %}<span class="badge">{{ comm_unread }}</span>{% endif %}</a>
       <a href="{{ url_for('comm_calls') }}" class="{{ 'on' if path.startswith('/admin/comm/calls') or path.startswith('/admin/comm/meetings') }}">{{ ic('phone') }}<span>Calls &amp; meetings</span>{% if comm_missed %}<span class="badge">{{ comm_missed }}</span>{% endif %}</a>
@@ -109,8 +119,9 @@
       {% if can('owner') %}<a href="{{ url_for('admin_alumni') }}" class="{{ 'on' if path.startswith('/admin/alumni') }}">{{ ic('cap') }}<span>Alumni</span></a>{% endif %}
       {% if can('owner') %}<a href="{{ url_for('admin_family') }}" class="{{ 'on' if path.startswith('/admin/family') }}">{{ ic('users') }}<span>Family accounts</span>{% set fp = family_pending() %}{% if fp %}<span class="badge">{{ fp }}</span>{% endif %}</a>{% endif %}
       {% if can('owner') %}<a href="{{ url_for('comm_settings') }}" class="{{ 'on' if path.startswith('/admin/comm/settings') }}">{{ ic('gear') }}<span>Media settings</span></a>{% endif %}
+    </div></div>
     {% endif %}
-    <p class="anav-head">Admin &amp; help</p>
+    <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="admin" aria-expanded="{{ 'true' if nav.group == 'admin' else 'false' }}"><span class="anav-head">Admin &amp; help</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'admin' }}>
       <a href="{{ url_for('admin_guide') }}" class="{{ 'on' if path == '/admin/guide' }}">{{ ic('book') }}<span>How to use the admin</span></a>
       {% if can('owner') %}
       <p class="anav-sub">School administration</p>
@@ -124,11 +135,12 @@
       {% endif %}
       <p class="anav-sub">My account</p>
       <a href="{{ url_for('admin_security') }}" class="{{ 'on' if path == '/admin/security' }}">{{ ic('shield') }}<span>My security</span></a>
-      <a href="{{ url_for('staff_alerts') }}" class="{{ 'on' if path == '/admin/alerts' }}">{{ ic('bell') }}<span>Notifications</span></a>
+      <a href="{{ url_for('staff_alerts') }}" class="{{ 'on' if path == '/admin/alerts' }}">{{ ic('bell') }}<span>Notifications</span>{% set _nc = my_alert_count() %}<span class="badge notif-badge" data-notif-count="/social/status" {% if not _nc %}hidden{% endif %}>{{ _nc }}</span></a>
       <a href="{{ url_for('admin_privacy') }}" class="{{ 'on' if path == '/admin/privacy' }}">{{ ic('lock') }}<span>Privacy</span></a>
       <a href="{{ url_for('admin_password') }}" class="{{ 'on' if path == '/admin/password' }}">{{ ic('key') }}<span>My password</span></a>
       <a href="{{ url_for('home') }}">{{ ic('globe') }}<span>← School website</span></a>
       <form method="post" action="{{ url_for('admin_logout') }}">{{ csrf_field() }}<button class="navbtn anav-logout">{{ ic('logout') }}<span>Log out</span></button></form>
+    </div></div>
   </nav>
 </aside>
 <section class="adminmain">

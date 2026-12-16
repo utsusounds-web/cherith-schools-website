@@ -1,0 +1,15 @@
+{% extends "teacher/layout.html" %}
+{% block title %}Alerts · Teacher Portal{% endblock %}
+{% block teacher %}
+<div class="studpagehead"><h1>Alerts</h1><p class="meta">Mentions, reactions, invitations and replies from the last 30 days.</p></div>
+{% if rows %}
+<div class="alertlist">
+  {% for n in rows %}{% set href = n.url if n.url and n.url.startswith('/') else url_for('teacher_home') %}
+  <a class="alertrow{{ ' fresh' if not n.seen }}" href="{{ href }}">
+    <span class="alertdot" aria-hidden="true"></span>
+    <span><strong>{{ n.text }}</strong><small>{{ n.created|comm_dt }}</small></span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}<p class="empty">No alerts yet. When someone messages, calls or invites you, it appears here — and the bell badge counts it.</p>{% endif %}
+{% endblock %}

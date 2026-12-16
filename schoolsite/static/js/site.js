@@ -195,3 +195,22 @@ document.addEventListener("click", function (e) {
   });
   window.addEventListener("unload", clear);
 })();
+
+// notification bell poller: keep every [data-notif-count] badge in step
+// with the server (20s), using the existing /social/status endpoint.
+(function () {
+  var badges = document.querySelectorAll("[data-notif-count]");
+  if (!badges.length) return;
+  var url = badges[0].getAttribute("data-notif-count") || "/social/status";
+  function poll() {
+    fetch(url, { headers: { "Accept": "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        var n = d.alerts || 0;
+        badges.forEach(function (b) { b.textContent = n; b.hidden = !n; });
+      })
+      .catch(function () {});
+  }
+  setInterval(poll, 20000);
+})();

@@ -20,7 +20,7 @@
       <a href="{{ url_for('student_calls') }}" class="{{ 'on' if request.path.startswith('/student/calls') }}">Calls</a>
       <a href="{{ url_for('student_people') }}" class="{{ 'on' if request.path.startswith('/student/people') }}">People</a>
       <a href="{{ url_for('student_groups') }}" class="{{ 'on' if request.path.startswith('/student/groups') or request.path.startswith('/student/group') }}">Groups</a>
-      <a href="{{ url_for('student_alerts') }}" class="{{ 'on' if request.path.startswith('/student/alerts') }}">Alerts{% if alert_count|default(0) %}<span class="badge">{{ alert_count }}</span>{% endif %}</a>
+      <a href="{{ url_for('student_alerts') }}" class="{{ 'on' if request.path.startswith('/student/alerts') }}"><svg class="navbell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>Alerts<span class="badge notif-badge" data-notif-count="/social/status" {% if not alert_count|default(0) %}hidden{% endif %}>{{ alert_count|default(0) }}</span></a>
       <a href="{{ url_for('student_profile') }}" class="{{ 'on' if request.path.startswith('/student/profile') }}">Profile</a>
       <a href="{{ url_for('student_settings') }}" class="{{ 'on' if request.path.startswith('/student/settings') }}">Settings</a>
     </nav>

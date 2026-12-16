@@ -1811,6 +1811,15 @@ def register(app):
                 return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("family_home"))
         return render_template("family/password.html", acc=acc, error=error)
 
+    @app.route("/family/alerts")
+    def family_alerts_page():
+        acc = portal_account()
+        member = {"kind": "account", "id": acc["id"]}
+        social.prune_notifications()
+        rows = social.notifications(member)
+        social.mark_seen(member)
+        return render_template("family/alerts.html", acc=acc, rows=rows)
+
     @app.route("/family/settings", methods=["GET", "POST"])
     def family_settings():
         acc = portal_account()

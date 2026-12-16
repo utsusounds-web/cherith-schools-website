@@ -374,6 +374,11 @@ def _back():
 
 
 def register(app):
+    def _my_alert_count():
+        member = member_now()
+        return alert_count(member) if member else 0
+    app.jinja_env.globals["my_alert_count"] = _my_alert_count
+
     def thread_member(tid):
         member = member_now()
         if not member:

@@ -1,0 +1,15 @@
+{% extends "family/layout.html" %}
+{% block title %}Alerts · {{ site.name }}{% endblock %}
+{% block family %}
+<div class="familyhead"><div><h1>Alerts</h1><p class="lead">Invitations, messages and replies from the last 30 days.</p></div></div>
+{% if rows %}
+<div class="alertlist">
+  {% for n in rows %}{% set href = n.url if n.url and n.url.startswith('/') else url_for('family_home') %}
+  <a class="alertrow{{ ' fresh' if not n.seen }}" href="{{ href }}">
+    <span class="alertdot" aria-hidden="true"></span>
+    <span><strong>{{ n.text }}</strong><small>{{ n.created|comm_dt }}</small></span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}<p class="empty">No alerts yet. When the school sends you a message or invites you to a meeting, it appears here.</p>{% endif %}
+{% endblock %}

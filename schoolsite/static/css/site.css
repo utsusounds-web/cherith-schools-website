@@ -1247,3 +1247,20 @@ form.chatpick:hover{background:var(--primary-soft);border-radius:8px}
 .side nav.anav a.on .anav-ic.blue{background:var(--primary);color:#fff}
 .anav-logout{display:flex;align-items:center;gap:11px;width:100%;padding:7px 10px;border:0;background:none;border-radius:999px;color:var(--ink);font:600 1rem var(--font);cursor:pointer;text-align:left}
 .anav-logout:hover{background:var(--accent-soft);color:var(--accent)}
+
+/* Collapsible admin sidebar headings + light-pink rectangular icons. */
+.anav-group{margin-top:4px}
+.anav-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:none;border:0;padding:0;cursor:pointer;font:inherit;text-align:left}
+.anav-toggle .anav-head{margin:16px 0 6px 10px}
+.anav-toggle .anav-head .badge{margin-left:8px}
+.anav-chev{color:var(--accent);font-size:.8rem;margin-right:12px;transition:transform .18s ease}
+.anav-toggle[aria-expanded="false"] .anav-chev{transform:rotate(-90deg)}
+.anav-panel[hidden]{display:none}
+.anav-ic{width:38px;height:28px;border-radius:9px;background:color-mix(in srgb,var(--accent) 16%,#fff);color:var(--accent)}
+.anav-ic.pink{background:color-mix(in srgb,var(--accent) 16%,#fff);color:var(--accent)}
+.side nav.anav a.on .anav-ic{background:var(--accent);color:#fff}
+
+/* Notification bell in portal top bars + live badge. */
+.navbell{width:19px;height:19px;vertical-align:-4px;margin-right:6px}
+.notif-badge{margin-left:6px}
+.notif-badge[hidden]{display:none}

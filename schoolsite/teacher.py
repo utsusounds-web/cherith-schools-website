@@ -489,6 +489,17 @@ def register(app):
         return render_template("teacher/register.html", me=me, cls=cls, pupils=pupils,
                                taken=taken, day=day)
 
+    # ---------------- alerts (notifications) ----------------
+    @app.route("/teacher/alerts")
+    @portal_required
+    def teacher_alerts():
+        me = _me()
+        member = {"kind": "staff", "id": me["id"]}
+        social.prune_notifications()
+        rows = social.notifications(member)
+        social.mark_seen(member)
+        return render_template("teacher/alerts.html", me=me, rows=rows)
+
     # ---------------- timetable ----------------
     @app.route("/teacher/timetable")
     @portal_required
