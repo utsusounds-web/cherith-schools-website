@@ -15,7 +15,7 @@ from pathlib import Path
 from flask import (abort, current_app, flash, jsonify, redirect, render_template, request,
                    send_file, session, url_for)
 
-from . import comm_media, db, forms, providers, security, settings, social
+from . import comm_media, db, forms, providers, security, settings, social, workflow
 
 STAFF_ROLES = ("owner", "admissions", "teacher")
 CALL_RING_SECONDS = 120
@@ -630,6 +630,42 @@ def session_access(row, kind, mid):
     return False
 
 
+def _notify_session_invite(sid, account_id):
+    """Tell an invited pupil/parent about a scheduled session straight away:
+    an in-portal alert plus an email with the title, date/time and join link.
+    Never raises — inviting must not fail because notification did."""
+    try:
+        sess = db.one("SELECT * FROM comm_sessions WHERE id=?", (sid,))
+        if not sess or sess["kind"] not in ("meeting", "class", "live"):
+            return
+        acc = db.one("SELECT * FROM comm_accounts WHERE id=? AND active=1", (account_id,))
+        if not acc:
+            return
+        endpoint = "family_session" if acc["role"] == "parent" else "student_session"
+        path = url_for(endpoint, sid=sid)
+        when = fmt_dt(sess["starts_at"]) if sess["starts_at"] else "the scheduled time"
+        label = session_label(sess)
+        social.notify("account", account_id, "session",
+                      f"Invitation: {sess['title']} ({label}) at {when}. Open Classes & meetings to join.", path)
+        if acc["email"]:
+            try:
+                link = url_for(endpoint, sid=sid, _external=True)
+            except Exception:
+                link = path
+            c = db.conn()
+            with c:
+                workflow.enqueue(c, acc["email"], f"{sess['title']} — {label} invitation",
+                                 f"You are invited to: {sess['title']}\n"
+                                 f"Type: {label}\n"
+                                 f"When: {when} ({sess['duration_min']} minutes)\n"
+                                 f"Hosted by: {sess['host_name']}\n\n"
+                                 f"At that time, sign in to the school portal and open "
+                                 f"Classes & meetings to join:\n{link}\n\n"
+                                 f"If you did not expect this, you can ignore this email.")
+    except Exception:
+        pass
+
+
 def attendance_invite(sid, kind, mid, name, role="participant", invited_by="", status="invited"):
     row = db.one("""SELECT * FROM comm_attendance WHERE session_id=? AND member_kind=? AND member_id=?
                     ORDER BY id LIMIT 1""", (sid, kind, mid))
@@ -637,8 +673,11 @@ def attendance_invite(sid, kind, mid, name, role="participant", invited_by="", s
         db.execute("UPDATE comm_attendance SET role=?, display_name=?, status=?, invited_by=? WHERE id=?",
                    (role, name, status, invited_by, row["id"]))
         return row["id"]
-    return db.execute("""INSERT INTO comm_attendance(session_id,role,member_kind,member_id,display_name,status,
+    new_id = db.execute("""INSERT INTO comm_attendance(session_id,role,member_kind,member_id,display_name,status,
                          invited_by) VALUES(?,?,?,?,?,?,?)""", (sid, role, kind, mid, name, status, invited_by))
+    if kind == "account":
+        _notify_session_invite(sid, mid)
+    return new_id
 
 
 def attendance_join(sid, kind, mid, name, role=None, status="joined", joined=True):
@@ -898,6 +937,17 @@ def register(app):
                                         [("staff", me["id"], 1)] + members, "staff", me["id"])
                 if values["body"]:
                     insert_message(tid, "staff", me["id"], me["username"], values["body"])
+                # Tell account members straight away (parents: family portal;
+                # pupils/alumni: pupil portal) so a new conversation is seen.
+                for mk, mi, _cp in members:
+                    if mk == "account":
+                        try:
+                            acc = db.one("SELECT role FROM comm_accounts WHERE id=?", (mi,))
+                            url = url_for("family_thread", tid=tid) if acc and acc["role"] == "parent" \
+                                else url_for("student_thread", tid=tid)
+                            social.notify("account", mi, "chat", "The school sent you a message.", url)
+                        except Exception:
+                            pass
                 security.audit("Started a conversation", f"thread/{tid}")
                 return redirect(url_for("comm_thread", tid=tid))
         return render_template("admin/comm_compose.html", choices=choices, grouped=opts, errors=errors,

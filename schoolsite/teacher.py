@@ -328,11 +328,13 @@ def register(app):
                 FROM assignment_submissions s JOIN assignments a ON a.id=s.assignment_id
                 JOIN comm_accounts ca ON ca.id=s.student_account_id
                 WHERE a.class_id IN ({marks}) AND s.grade IS NULL ORDER BY s.submitted DESC LIMIT 20""", args)
-            sessions = db.query(f"""SELECT * FROM comm_sessions
-                WHERE (class_id IN ({marks}) OR (host_kind='staff' AND host_id=?))
-                AND kind IN ('class','live','meeting') AND status IN ('scheduled','live')
-                ORDER BY CASE status WHEN 'live' THEN 0 ELSE 1 END, starts_at LIMIT 10""",
-                args + (me["id"],))
+            sessions = db.query(f"""SELECT * FROM comm_sessions s
+                WHERE (s.class_id IN ({marks}) OR (s.host_kind='staff' AND s.host_id=?)
+                       OR EXISTS(SELECT 1 FROM comm_attendance a WHERE a.session_id=s.id
+                                 AND a.member_kind='staff' AND a.member_id=?))
+                AND s.kind IN ('class','live','meeting') AND s.status IN ('scheduled','live')
+                ORDER BY CASE s.status WHEN 'live' THEN 0 ELSE 1 END, s.starts_at LIMIT 10""",
+                args + (me["id"], me["id"]))
             recent = db.query(f"""SELECT a.*, c.name AS class_name,
                 (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id=a.id) AS subs,
                 (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.grade IS NULL) AS unmarked
@@ -505,6 +507,48 @@ def register(app):
         for r in rows:
             by_day.setdefault(r["day"], []).append(r)
         return render_template("teacher/timetable.html", me=me, by_day=by_day, days=WEEKDAYS[:5])
+
+    # ---------------- people picker (chat / calls / meetings) ----------------
+    def _people_picker(me):
+        """Everyone a teacher may start a chat, call or meeting with:
+        management, fellow teachers, parents of pupils in their classes
+        (for a form teacher, every parent in the form class), and pupils in
+        the classes they teach."""
+        class_ids = [c["id"] for c in _accessible_classes(me)]
+        form_ids = [r["id"] for r in db.query("SELECT id FROM classes WHERE form_teacher_id=?", (me["id"],))]
+        all_ids = sorted(set(class_ids) | set(form_ids))
+        staff = db.query("""SELECT id, username, role FROM admins
+                            WHERE role IN ('owner','teacher','admissions') AND pending=0 AND id<>?
+                            ORDER BY role, username""", (me["id"],))
+        management = [{"kind": "staff", "id": r["id"], "label": r["username"]} for r in staff if r["role"] in ("owner", "admissions")]
+        teachers = [{"kind": "staff", "id": r["id"], "label": r["username"]} for r in staff if r["role"] == "teacher"]
+        parents, pupils = [], []
+        if all_ids:
+            marks, args = _in(all_ids)
+            pupils = [{"kind": "account", "id": r["id"], "label": r["display_name"]} for r in db.query(
+                f"""SELECT DISTINCT ca.id, ca.display_name FROM comm_accounts ca
+                    JOIN students s ON s.id=ca.student_id
+                    WHERE s.class_id IN ({marks}) AND ca.role='student' AND ca.active=1 AND ca.approved=1
+                    ORDER BY ca.display_name""", args)]
+            parents = [{"kind": "account", "id": r["id"], "label": r["display_name"]} for r in db.query(
+                f"""SELECT DISTINCT ca.id, ca.display_name FROM comm_accounts ca
+                    JOIN students s ON s.id=ca.student_id
+                    WHERE s.class_id IN ({marks}) AND ca.role='parent' AND ca.active=1 AND ca.approved=1
+                    ORDER BY ca.display_name""", args)]
+        return [("Management", management), ("Teachers", teachers),
+                ("Parents in my classes", parents), ("Pupils in my classes", pupils)]
+
+    def _picker_allowed(me):
+        allowed = {}
+        for _title, people in _people_picker(me):
+            for p in people:
+                allowed[f"{p['kind']}:{p['id']}"] = p
+        return allowed
+
+    def _parse_person(raw, allowed):
+        if not raw or ":" not in raw:
+            return None
+        return allowed.get(raw)
 
     # ---------------- chat ----------------
     @app.route("/teacher/chat")
@@ -907,7 +951,237 @@ def register(app):
                                kind="staff", mid=me["id"], members=members,
                                pinned=next((m for m in msgs if m.get("pinned")), None))
 
+    def _notify_chat_person(me, person, tid):
+        try:
+            if person["kind"] == "account":
+                acc = db.one("SELECT role FROM comm_accounts WHERE id=?", (person["id"],))
+                url = url_for("family_thread", tid=tid) if acc and acc["role"] == "parent" \
+                    else url_for("student_thread", tid=tid)
+                social.notify("account", person["id"], "chat", f"{me['username']} sent you a message.", url)
+            else:
+                social.notify("staff", person["id"], "chat", f"{me['username']} sent you a message.",
+                              url_for("comm_thread", tid=tid))
+        except Exception:
+            pass
+
+    @app.route("/teacher/chat/new", methods=["GET", "POST"])
+    @portal_required
+    def teacher_compose():
+        """Start a direct or group chat with management, a fellow teacher,
+        a pupil, or a parent of a pupil in my classes (form teachers: every
+        parent in their form class)."""
+        me = _me()
+        groups = _people_picker(me)
+        allowed = _picker_allowed(me)
+        if request.method == "POST":
+            body = (request.form.get("body") or "").replace("\r", "").strip()[:4000]
+            kind = request.form.get("kind") or "direct"
+            if kind == "group":
+                title = (request.form.get("title") or "").strip()[:160]
+                chosen, seen = [], set()
+                for raw in request.form.getlist("members"):
+                    p = allowed.get(raw)
+                    if p and (p["kind"], p["id"]) not in seen:
+                        seen.add((p["kind"], p["id"]))
+                        chosen.append(p)
+                if not title:
+                    flash("Give the group a name.", "error")
+                    return redirect(url_for("teacher_compose"))
+                if not chosen:
+                    flash("Choose at least one person for the group.", "error")
+                    return redirect(url_for("teacher_compose"))
+                tid = comm.create_thread("group", title, None,
+                                         [("staff", me["id"], 1)] + [(p["kind"], p["id"], 1) for p in chosen],
+                                         "staff", me["id"])
+                if body:
+                    comm.insert_message(tid, "staff", me["id"], me["username"], body)
+                for p in chosen:
+                    _notify_chat_person(me, p, tid)
+                security.audit("Started a group chat (teacher portal)", f"thread/{tid}")
+                return redirect(url_for("teacher_thread", tid=tid))
+            person = _parse_person(request.form.get("person") or "", allowed)
+            if not person:
+                flash("Choose a person from the list.", "error")
+                return redirect(url_for("teacher_compose"))
+            found = comm.find_direct("staff", me["id"], person["kind"], person["id"])
+            if found:
+                tid = found["id"]
+            else:
+                tid = comm.create_thread("direct", None, None,
+                                         [("staff", me["id"], 1), (person["kind"], person["id"], 1)],
+                                         "staff", me["id"])
+                _notify_chat_person(me, person, tid)
+            if body:
+                comm.insert_message(tid, "staff", me["id"], me["username"], body)
+            return redirect(url_for("teacher_thread", tid=tid))
+        return render_template("teacher/compose.html", me=me, groups=groups)
+
+    # ---------------- video/voice calls (inside the portal) ----------------
+    @app.route("/teacher/calls")
+    @portal_required
+    def teacher_calls():
+        me = _me()
+        comm.cleanup_ringing()
+        recent = db.query("""SELECT s.*, c.status AS call_status, c.caller_name, c.callee_name
+                             FROM comm_sessions s JOIN comm_calls c ON c.session_id=s.id
+                             JOIN comm_attendance a ON a.session_id=s.id AND a.member_kind='staff' AND a.member_id=?
+                             WHERE s.kind='call' ORDER BY s.created DESC LIMIT 20""", (me["id"],))
+        incoming = [{"session_id": c["session_id"], "caller": c["caller"], "created": c["created"],
+                     "accept": url_for("teacher_call_answer", sid=c["session_id"]),
+                     "decline": url_for("teacher_call_decline", sid=c["session_id"])}
+                    for c in comm.incoming_calls("staff", me["id"])]
+        return render_template("teacher/calls.html", me=me, recent=recent, incoming=incoming,
+                               groups=_people_picker(me))
+
+    @app.route("/teacher/calls/start", methods=["POST"])
+    @portal_required
+    def teacher_call_start():
+        me = _me()
+        person = _parse_person(request.form.get("person") or "", _picker_allowed(me))
+        if not person:
+            flash("Choose who to call from the list.", "error")
+            return redirect(url_for("teacher_calls"))
+        sid = comm.start_call("staff", me["id"], me["username"], person["kind"], person["id"], person["label"])
+        security.audit("Started a call (teacher portal)", f"session/{sid} to {person['label']}")
+        return redirect(url_for("teacher_call", sid=sid))
+
+    def _teacher_call_row(sid):
+        return db.one("""SELECT s.*, c.status AS call_status, c.caller_kind, c.caller_id, c.caller_name,
+                        c.callee_kind, c.callee_id, c.callee_name, c.created AS call_created, c.answered
+                        FROM comm_sessions s JOIN comm_calls c ON c.session_id=s.id
+                        WHERE s.id=? AND s.kind='call'""", (sid,))
+
+    @app.route("/teacher/calls/<int:sid>")
+    @portal_required
+    def teacher_call(sid):
+        me = _me()
+        row = _teacher_call_row(sid)
+        if not row or not comm.call_access(row, "staff", me["id"]):
+            abort(404)
+        comm.cleanup_ringing()
+        row = _teacher_call_row(sid)
+        room = None
+        if row["status"] == "live":
+            room = comm.providers.room_details(comm.providers.config(), row, presenter=True,
+                                               allow_chat=True, allow_screen=True, broadcast=False,
+                                               identity=f"staff-{me['id']}", name=me["username"])
+            comm.attendance_join(sid, "staff", me["id"], me["username"], "participant")
+        return render_template("teacher/call.html", me=me, session=row, room=room,
+                               is_caller=(row["caller_kind"] == "staff" and row["caller_id"] == me["id"]),
+                               participants=comm.session_participants(sid))
+
+    @app.route("/teacher/calls/<int:sid>/answer", methods=["POST"])
+    @portal_required
+    def teacher_call_answer(sid):
+        me = _me()
+        row = comm.call_own(sid, "staff", me["id"])
+        if row["callee_kind"] == "staff" and row["callee_id"] == me["id"] and row["call_status"] == "ringing":
+            comm.answer_call(row, "staff", me["id"], me["username"])
+        return redirect(url_for("teacher_call", sid=sid))
+
+    @app.route("/teacher/calls/<int:sid>/decline", methods=["POST"])
+    @portal_required
+    def teacher_call_decline(sid):
+        me = _me()
+        row = comm.call_own(sid, "staff", me["id"])
+        if row["callee_kind"] == "staff" and row["callee_id"] == me["id"] and row["call_status"] == "ringing":
+            comm.decline_call(row, "staff", me["id"])
+        return redirect(url_for("teacher_calls"))
+
+    @app.route("/teacher/calls/<int:sid>/end", methods=["POST"])
+    @portal_required
+    def teacher_call_end(sid):
+        me = _me()
+        row = comm.call_own(sid, "staff", me["id"])
+        comm.end_call(row, "staff", me["id"])
+        return redirect(url_for("teacher_calls"))
+
+    @app.route("/teacher/calls/<int:sid>/status")
+    @portal_required
+    def teacher_call_status(sid):
+        me = _me()
+        comm.call_own(sid, "staff", me["id"])
+        comm.cleanup_ringing()
+        row = comm.call_own(sid, "staff", me["id"])
+        from flask import jsonify
+        return jsonify({"state": row["call_status"], "session": row["status"], "answered": bool(row["answered"])})
+
+    # ---------------- meetings (inside the portal) ----------------
+    @app.route("/teacher/meetings/new", methods=["GET", "POST"])
+    @portal_required
+    def teacher_meeting_new():
+        """Schedule a meeting and invite management, teachers, pupils or
+        parents — account invitees are emailed the time + join link at once
+        (via comm.attendance_invite) and alerted in their portal."""
+        me = _me()
+        groups = _people_picker(me)
+        if request.method == "POST":
+            title = (request.form.get("title") or "").strip()[:120]
+            if not title:
+                flash("Give the meeting a short name.", "error")
+                return redirect(url_for("teacher_meeting_new"))
+            raw_when = (request.form.get("starts_at") or "").strip()
+            try:
+                when = datetime.datetime.fromisoformat(raw_when) if raw_when else comm.now() + datetime.timedelta(hours=1)
+            except ValueError:
+                when = comm.now() + datetime.timedelta(hours=1)
+            try:
+                minutes = max(15, min(240, int(request.form.get("duration", "45") or 45)))
+            except ValueError:
+                minutes = 45
+            allowed = _picker_allowed(me)
+            invitees, seen = [], set()
+            for raw in request.form.getlist("members"):
+                p = allowed.get(raw)
+                if p and (p["kind"], p["id"]) not in seen:
+                    seen.add((p["kind"], p["id"]))
+                    invitees.append(p)
+            sid = comm.create_session("meeting", title, (request.form.get("description") or "").strip()[:2000],
+                                      "staff", me["id"], me["username"], when, minutes, access="invite",
+                                      waiting=request.form.get("waiting") == "1")
+            comm.invite_staff(sid, "staff", me["id"])
+            for p in invitees:
+                comm.attendance_invite(sid, p["kind"], p["id"], p["label"], "participant", f"staff:{me['id']}")
+            security.audit("Scheduled a meeting (teacher portal)", f"session/{sid} ({len(invitees)} invited)")
+            flash(f"Meeting scheduled — {len(invitees)} people invited by alert/email.", "success")
+            return redirect(url_for("teacher_session_detail", sid=sid))
+        default_start = (comm.now() + datetime.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
+        return render_template("teacher/meeting_new.html", me=me, groups=groups, default_start=default_start)
+
     # ---------------- online classes (inside the portal) ----------------
+    @app.route("/teacher/classes/<int:cid>/online/start", methods=["POST"])
+    @portal_required
+    def teacher_online_start(cid):
+        """Start a live video class for this class right now.
+
+        Every pupil account in the class is invited automatically (alert +
+        email with the join link via comm.attendance_invite), and the class
+        group chat is ensured. The teacher can end it from the session page
+        (turning the call off for everyone)."""
+        me = _me()
+        cls = _class_or_404(me, cid)
+        title = (request.form.get("title") or "").strip()[:120] or f"{cls['name']} online class"
+        try:
+            minutes = max(15, min(240, int(request.form.get("duration", "45") or 45)))
+        except ValueError:
+            minutes = 45
+        sid = comm.create_session("class", title, (request.form.get("description") or "").strip()[:2000],
+                                  "staff", me["id"], me["username"], comm.now(), minutes,
+                                  class_id=cid, access="class", waiting=False)
+        comm.invite_staff(sid, "staff", me["id"])
+        for row in comm.class_teachers(cid):
+            if row["id"] != me["id"]:
+                comm.attendance_invite(sid, "staff", row["id"], row["username"], "participant", "system")
+        invited = 0
+        for row in comm.class_accounts(cid):
+            comm.attendance_invite(sid, "account", row["id"], row["display_name"], "participant", "system")
+            invited += 1
+        comm.ensure_class_thread(cid, "staff", me["id"])
+        row = db.one("SELECT * FROM comm_sessions WHERE id=?", (sid,))
+        comm.start_session(row)
+        security.audit("Started an online class (teacher portal)", f"session/{sid} class {cid}")
+        flash(f"Online class started — {invited} pupil account(s) in {cls['name']} were invited by alert and email.", "success")
+        return redirect(url_for("teacher_session_detail", sid=sid))
     def _session_or_404(me, sid):
         row = db.one("SELECT * FROM comm_sessions WHERE id=? AND kind<>'call'", (sid,))
         if not row or not comm.session_access(row, "staff", me["id"]):
@@ -984,8 +1258,10 @@ def register(app):
         sessions = []
         if ids:
             marks, args = _in(ids)
-            sessions = db.query(f"""SELECT * FROM comm_sessions
-                WHERE (class_id IN ({marks}) OR (host_kind='staff' AND host_id=?))
-                AND kind IN ('class','live','meeting') ORDER BY CASE status WHEN 'live' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END, starts_at DESC LIMIT 30""",
-                args + (me["id"],))
+            sessions = db.query(f"""SELECT * FROM comm_sessions s
+                WHERE (s.class_id IN ({marks}) OR (s.host_kind='staff' AND s.host_id=?)
+                       OR EXISTS(SELECT 1 FROM comm_attendance a WHERE a.session_id=s.id
+                                 AND a.member_kind='staff' AND a.member_id=?))
+                AND s.kind IN ('class','live','meeting') ORDER BY CASE s.status WHEN 'live' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END, s.starts_at DESC LIMIT 30""",
+                args + (me["id"], me["id"]))
         return render_template("teacher/sessions.html", me=me, sessions=sessions, classes=classes)

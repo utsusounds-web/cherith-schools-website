@@ -36,7 +36,14 @@
     <span class="meta">{{ s.starts_at|comm_dt if s.starts_at else 'Any time' }}</span>
     <a href="{{ url_for('teacher_session_detail', sid=s.id) }}">Open</a></p>
   {% endfor %}{% else %}<p class="empty">No online class scheduled for this class yet.</p>{% endif %}
-  <p><a class="btn ghostdark small inline" href="{{ url_for('comm_class_new', class_id=cls.id) }}">Schedule an online class</a></p>
+  <form method="post" action="{{ url_for('teacher_online_start', cid=cls.id) }}" class="stack narrowcard">{{ csrf_field() }}
+    <h3 style="margin:.4rem 0">Start a video class now</h3>
+    <label>Lesson title (optional) <input name="title" maxlength="120" placeholder="e.g. {{ cls.name }} — Fractions"></label>
+    <label>Minutes <input type="number" name="duration" value="45" min="15" max="240" style="max-width:110px"></label>
+    <button class="btn inline">▶ Start online class</button>
+    <p class="meta">Every pupil in this class with an account is invited automatically by alert and email and can join from Classes &amp; meetings. You can end the call any time from the session page.</p>
+  </form>
+  <p><a class="btn ghostdark small inline" href="{{ url_for('comm_class_new', class_id=cls.id) }}">Schedule for later</a></p>
 </section>
 
 <section class="card" id="assignments">

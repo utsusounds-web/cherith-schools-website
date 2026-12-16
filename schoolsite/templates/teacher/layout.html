@@ -14,6 +14,7 @@
       <a href="{{ url_for('teacher_scores') }}" class="{{ 'on' if request.path.startswith('/teacher/scores') }}">Score sheets</a>
       <a href="{{ url_for('teacher_assignments') }}" class="{{ 'on' if request.path.startswith('/teacher/assignments') }}">Assignments</a>
       <a href="{{ url_for('teacher_sessions') }}" class="{{ 'on' if request.path.startswith('/teacher/sessions') }}">Online classes</a>
+      <a href="{{ url_for('teacher_calls') }}" class="{{ 'on' if request.path.startswith('/teacher/calls') }}">Calls</a>
       <a href="{{ url_for('teacher_chat') }}" class="{{ 'on' if request.path.startswith('/teacher/chat') }}">Chat</a>
       <a href="{{ url_for('teacher_timetable') }}" class="{{ 'on' if request.path.startswith('/teacher/timetable') }}">Timetable</a>
       <a href="{{ url_for('teacher_password') }}" class="{{ 'on' if request.path.startswith('/teacher/password') }}">My password</a>

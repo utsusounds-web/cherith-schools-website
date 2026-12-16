@@ -1,0 +1,43 @@
+{% extends "teacher/layout.html" %}
+{% block title %}New chat · Teacher Portal{% endblock %}
+{% block teacher %}
+<div class="studpagehead"><h1>New chat</h1>
+<p class="meta">Message management, a fellow teacher, a pupil, or a parent from your classes. They are alerted straight away.</p></div>
+<form method="post" class="card stack">{{ csrf_field() }}
+  <label>Chat type
+    <select name="kind" id="compose-kind">
+      <option value="direct">Direct message (one person)</option>
+      <option value="group">Group chat (several people)</option>
+    </select></label>
+  <div id="compose-direct">
+    <label>Who do you want to message?
+      <select name="person">
+        <option value="">— choose a person —</option>
+        {% for title, people in groups if people %}
+        <optgroup label="{{ title }}">
+          {% for p in people %}<option value="{{ p.kind }}:{{ p.id }}">{{ p.label }}</option>{% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select></label>
+  </div>
+  <div id="compose-group" hidden>
+    <label>Group name <input name="title" maxlength="160" placeholder="e.g. SS1 parents meeting"></label>
+    <p class="meta">Tick everyone in the group:</p>
+    {% for title, people in groups if people %}
+    <fieldset><legend>{{ title }}</legend>
+      {% for p in people %}<label class="meta" style="display:block"><input type="checkbox" name="members" value="{{ p.kind }}:{{ p.id }}"> {{ p.label }}</label>{% endfor %}
+    </fieldset>
+    {% endfor %}
+  </div>
+  <label>First message (optional) <textarea name="body" rows="3" maxlength="4000" placeholder="Write a message…"></textarea></label>
+  <p><button class="btn">Start chat</button> <a class="btn ghostdark inline" href="{{ url_for('teacher_chat') }}">Back to chats</a></p>
+</form>
+<script>
+  var kindSel = document.getElementById('compose-kind');
+  function syncKind(){
+    document.getElementById('compose-direct').hidden = kindSel.value !== 'direct';
+    document.getElementById('compose-group').hidden = kindSel.value === 'direct';
+  }
+  kindSel.addEventListener('change', syncKind); syncKind();
+</script>
+{% endblock %}

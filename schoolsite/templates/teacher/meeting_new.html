@@ -1,0 +1,23 @@
+{% extends "teacher/layout.html" %}
+{% block title %}Schedule a meeting · Teacher Portal{% endblock %}
+{% block teacher %}
+<div class="studpagehead"><h1>Schedule a meeting</h1>
+<p class="meta">Invite management, fellow teachers, pupils or parents. Account invitees are emailed the date, time and join link straight away, and alerted in their portal.</p></div>
+<form method="post" class="card stack">{{ csrf_field() }}
+  <label>Meeting name <input name="title" required maxlength="120" placeholder="e.g. SS1 parents meeting"></label>
+  <label>Description (optional) <textarea name="description" rows="3" maxlength="2000"></textarea></label>
+  <div class="progrid2">
+    <label>Date and time <input type="datetime-local" name="starts_at" value="{{ default_start }}" required></label>
+    <label>Duration (minutes) <input type="number" name="duration" value="45" min="15" max="240"></label>
+  </div>
+  <label class="meta"><input type="checkbox" name="waiting" value="1"> Use a waiting room (you admit people when they arrive)</label>
+  <h3 style="margin:.6rem 0 .3rem">Invite people</h3>
+  {% for title, people in groups if people %}
+  <fieldset><legend>{{ title }}</legend>
+    {% for p in people %}<label class="meta" style="display:block"><input type="checkbox" name="members" value="{{ p.kind }}:{{ p.id }}"> {{ p.label }}</label>{% endfor %}
+  </fieldset>
+  {% endfor %}
+  <p><button class="btn">Schedule meeting &amp; send invites</button>
+  <a class="btn ghostdark inline" href="{{ url_for('teacher_sessions') }}">Back to online classes</a></p>
+</form>
+{% endblock %}

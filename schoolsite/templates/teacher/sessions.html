@@ -13,7 +13,9 @@
     </tr>{% endfor %}
   </tbody></table></div>
   {% else %}<p class="empty">No online classes yet.</p>{% endif %}
-  <p><a class="btn inline" href="{{ url_for('comm_classes') }}">Schedule a virtual classroom</a>
-     <a class="btn ghostdark inline" href="{{ url_for('comm_calls') }}">Calls &amp; meetings</a></p>
+  <p><a class="btn inline" href="{{ url_for('teacher_meeting_new') }}">Schedule a meeting</a>
+     <a class="btn ghostdark inline" href="{{ url_for('teacher_calls') }}">Calls</a>
+     <a class="btn ghostdark inline" href="{{ url_for('comm_classes') }}">Schedule a class online</a></p>
+  <p class="meta">Meetings you are invited to by management also appear here automatically.</p>
 </section>
 {% endblock %}

@@ -1,7 +1,8 @@
 {% extends "teacher/layout.html" %}
 {% block title %}Chat · Teacher Portal{% endblock %}
 {% block teacher %}
-<div class="studpagehead"><h1>Chat</h1><p class="meta">Class group chats and direct conversations.</p></div>
+<div class="studpagehead"><h1>Chat</h1><p class="meta">Class group chats and direct conversations.</p>
+<p><a class="btn inline" href="{{ url_for('teacher_compose') }}">+ New chat</a></p></div>
 {% if cards %}
 <div class="resgrid">
 {% for c in cards %}

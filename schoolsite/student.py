@@ -568,11 +568,12 @@ def register(app):
         if not thread or thread["kind"] not in ("general", "direct", "group", "class"):
             return None
         members = comm.thread_members(tid)
-        # Direct pupil chats stay pupil-to-pupil only. Class groups and the
-        # common room may include staff (teachers), which is the point of the
-        # class forum/chat; membership itself is already checked above.
+        # Direct chats are two people: pupil↔pupil, or pupil↔one staff member
+        # (a teacher messaging a pupil directly). Class groups and the common
+        # room may include staff; membership itself is already checked above.
         if thread["kind"] == "direct":
-            if len(members) != 2 or any(m["member_kind"] != "account" for m in members):
+            others = [m for m in members if not (m["member_kind"] == "account" and m["member_id"] == acc["id"])]
+            if len(members) != 2 or len(others) != 1 or others[0]["member_kind"] not in ("account", "staff"):
                 return None
         if thread["kind"] == "class" and acc["class_id"] and thread["class_id"] \
                 and thread["class_id"] != acc["class_id"]:
