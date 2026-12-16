@@ -194,6 +194,36 @@
     requestAnimationFrame(reveal);
     window.addEventListener("pageshow", function (e) { if (e.persisted) requestAnimationFrame(reveal); });
 
+    // Collapsible sidebar headings: one section open at a time, remembered
+    // per heading (localStorage), server renders the active section open.
+    each(side.querySelectorAll("[data-anav-toggle]"), function (btn) {
+      var panel = btn.nextElementSibling;
+      if (!panel) return;
+      try {
+        var saved = localStorage.getItem("anav:" + btn.getAttribute("data-group"));
+        if (saved !== null) {
+          var isOpen = saved === "1";
+          btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+          panel.hidden = !isOpen;
+        }
+      } catch (_) {}
+      btn.addEventListener("click", function () {
+        var open = panel.hidden;
+        each(side.querySelectorAll("[data-anav-toggle]"), function (other) {
+          if (other !== btn) {
+            other.setAttribute("aria-expanded", "false");
+            if (other.nextElementSibling) other.nextElementSibling.hidden = true;
+            try { localStorage.setItem("anav:" + other.getAttribute("data-group"), "0"); } catch (_) {}
+          }
+        });
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+        panel.hidden = !open;
+        try { localStorage.setItem("anav:" + btn.getAttribute("data-group"), open ? "1" : "0"); } catch (_) {}
+        remember();
+        requestAnimationFrame(reveal);
+      });
+    });
+
     var mobile = document.querySelector("[data-side-toggle]");
     if (mobile) mobile.addEventListener("click", function () {
       var open = side.classList.toggle("open");

@@ -1247,6 +1247,7 @@ form.chatpick:hover{background:var(--primary-soft);border-radius:8px}
 .side nav.anav a.on .anav-ic.blue{background:var(--primary);color:#fff}
 .anav-logout{display:flex;align-items:center;gap:11px;width:100%;padding:7px 10px;border:0;background:none;border-radius:999px;color:var(--ink);font:600 1rem var(--font);cursor:pointer;text-align:left}
 .anav-logout:hover{background:var(--accent-soft);color:var(--accent)}
+.anav-pinned{margin-top:18px;border-top:2px solid var(--line);padding-top:10px}
 
 /* Collapsible admin sidebar headings + light-pink rectangular icons. */
 .anav-group{margin-top:4px}

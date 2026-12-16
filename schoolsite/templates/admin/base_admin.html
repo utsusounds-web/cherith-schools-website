@@ -6,9 +6,10 @@
 {% set path = request.path %}
 {% set nav = namespace(group='') %}
 {% if path.startswith('/admin/comm') or path.startswith('/admin/alumni') or path.startswith('/admin/family') %}{% set nav.group = 'comm' %}
-{% elif path.startswith('/admin/records') or path == '/admin/settings/records' %}{% set nav.group = 'records' %}
-{% elif path.startswith('/admin/inbox') or path.startswith('/admin/fees') or path == '/admin/settings/admissions' or path == '/admin/settings/fees' %}{% set nav.group = 'money' %}
-{% elif path in ['/admin/guide', '/admin/admins', '/admin/activity', '/admin/operations', '/admin/backup', '/admin/security', '/admin/password', '/admin/settings/announce'] %}{% set nav.group = 'admin' %}
+{% elif path.startswith('/admin/records') or path == '/admin/settings/records' or path == '/admin/assign-teachers' %}{% set nav.group = 'records' %}
+{% elif path.startswith('/admin/fees') or path == '/admin/settings/fees' %}{% set nav.group = 'fees' %}
+{% elif path.startswith('/admin/inbox') or path == '/admin/settings/admissions' %}{% set nav.group = 'admissions' %}
+{% elif path in ['/admin/guide', '/admin/admins', '/admin/teacher-signups', '/admin/activity', '/admin/operations', '/admin/backup', '/admin/security', '/admin/alerts', '/admin/privacy', '/admin/password', '/admin/server-keys', '/admin/settings/announce'] %}{% set nav.group = 'admin' %}
 {% elif path.startswith('/admin/') %}{% set nav.group = 'content' %}
 {% endif %}
 {% macro ic(name) -%}
@@ -55,33 +56,6 @@
   <a class="sidebrand" href="{{ url_for('admin_home') }}">{% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}<span>{{ site.name }}<small>Admin panel</small></span></a>
   <nav class="anav" aria-label="Admin">
     <a href="{{ url_for('admin_home') }}" class="{{ 'on' if path == '/admin' }}">{{ ic('home') }}<span>Dashboard</span></a>
-    {% if can('admissions') or can('owner') %}
-    <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="money" aria-expanded="{{ 'true' if nav.group == 'money' else 'false' }}"><span class="anav-head">Admissions &amp; fees{% if can('admissions') and (apps_new + msgs_new) %}<span class="badge">{{ apps_new + msgs_new }}</span>{% endif %}</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'money' }}>
-      {% if can('admissions') %}<a href="{{ url_for('inbox') }}" class="{{ 'on' if path == '/admin/inbox' }}">{{ ic('inbox') }}<span>Applications and messages</span>{% if apps_new or msgs_new %}<span class="badge">{{ apps_new + msgs_new }}</span>{% endif %}</a>{% endif %}
-      {% if can('owner') %}<a href="{{ url_for('fees_home') }}" class="{{ 'on' if path.startswith('/admin/fees') }}">{{ ic('money') }}<span>Fee ledger</span></a>{% endif %}
-      {% if can('admissions') or can('owner') %}<a href="{{ url_for('settings_group', group='admissions') }}" class="{{ 'on' if path == '/admin/settings/admissions' }}">{{ ic('checklist') }}<span>Admissions</span></a>{% endif %}
-      {% if can('owner') %}<a href="{{ url_for('settings_group', group='fees') }}" class="{{ 'on' if path == '/admin/settings/fees' }}">{{ ic('money') }}<span>Fees and invoices</span></a>{% endif %}
-    </div></div>
-    {% endif %}
-    {% if can('content') or can('magazine') %}
-    <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="content" aria-expanded="{{ 'true' if nav.group == 'content' else 'false' }}"><span class="anav-head">Website content</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'content' }}>
-      {% if can('magazine') %}<a href="{{ url_for('magazine_admin') }}" class="{{ 'on' if path.startswith('/admin/magazine') }}">{{ ic('book') }}<span>SS3 Magazine</span></a>{% endif %}
-      {% if can('content') %}
-      <p class="anav-sub">Pages and pictures</p>
-      {% for ep, label, icon in [('gallery_books','Image books','image'),('gallery_admin','Gallery','image'),('news_list','News and events','news'),('banners_list','School life','image'),('pages_list','Pages','news'),('videos_admin','Videos','video')] %}
-      {% set nav_on = (path == url_for(ep)) if ep == 'gallery_admin' else (path.startswith('/admin/gallery/book') if ep == 'gallery_books' else (path == url_for(ep) or path.startswith(url_for(ep) + '/'))) %}
-      <a href="{{ url_for(ep) }}" class="{{ 'on' if nav_on }}">{{ ic(icon) }}<span>{{ label }}</span></a>{% endfor %}
-      <p class="anav-sub">People and home</p>
-      {% for ep, label, icon in [('staff_list','Staff','users'),('faqs_list','FAQ','question'),('downloads_list','Downloads','download'),('features_list','Home features','star'),('testimonials_list','Testimonials','chat'),('menu_list','Menu','menu')] %}
-      <a href="{{ url_for(ep) }}" class="{{ 'on' if path == url_for(ep) or path.startswith(url_for(ep) + '/') }}">{{ ic(icon) }}<span>{{ label }}</span></a>{% endfor %}
-      <p class="anav-sub">Site settings</p>
-      {% for key, label, icon in [('identity','Name and logo','user'),('look','Colours and look','image'),('contact','Contact and social','phone'),('home','Home page','home'),('intros','Section introductions','news'),('seo','Footer, links and search','globe')] %}
-      {% if can('owner') or (can('content') and key in ['identity','look','contact','home','intros','seo']) %}
-      <a href="{{ url_for('settings_group', group=key) }}" class="{{ 'on' if path == '/admin/settings/' ~ key }}">{{ ic(icon) }}<span>{{ label }}</span></a>{% endif %}{% endfor %}
-      <a href="{{ url_for('branches_list') }}" class="{{ 'on' if path.startswith('/admin/branches') }}">{{ ic('layers') }}<span>Branches and campuses</span></a>
-      {% endif %}
-    </div></div>
-    {% endif %}
     {% if can('records') %}
     <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="records" aria-expanded="{{ 'true' if nav.group == 'records' else 'false' }}"><span class="anav-head">School records</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'records' }}>
       <a href="{{ url_for('records_home') }}" class="{{ 'on' if path == '/admin/records' }}">{{ ic('home') }}<span>Overview</span></a>
@@ -121,6 +95,37 @@
       {% if can('owner') %}<a href="{{ url_for('comm_settings') }}" class="{{ 'on' if path.startswith('/admin/comm/settings') }}">{{ ic('gear') }}<span>Media settings</span></a>{% endif %}
     </div></div>
     {% endif %}
+    {% if can('admissions') or can('owner') %}
+    <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="admissions" aria-expanded="{{ 'true' if nav.group == 'admissions' else 'false' }}"><span class="anav-head">Admissions{% if can('admissions') and (apps_new + msgs_new) %}<span class="badge">{{ apps_new + msgs_new }}</span>{% endif %}</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'admissions' }}>
+      {% if can('admissions') %}<a href="{{ url_for('inbox') }}" class="{{ 'on' if path == '/admin/inbox' }}">{{ ic('inbox') }}<span>Applications and messages</span>{% if apps_new or msgs_new %}<span class="badge">{{ apps_new + msgs_new }}</span>{% endif %}</a>{% endif %}
+      <a href="{{ url_for('settings_group', group='admissions') }}" class="{{ 'on' if path == '/admin/settings/admissions' }}">{{ ic('checklist') }}<span>Admissions settings</span></a>
+    </div></div>
+    {% endif %}
+    {% if can('content') or can('magazine') %}
+    <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="content" aria-expanded="{{ 'true' if nav.group == 'content' else 'false' }}"><span class="anav-head">Website content</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'content' }}>
+      {% if can('magazine') %}<a href="{{ url_for('magazine_admin') }}" class="{{ 'on' if path.startswith('/admin/magazine') }}">{{ ic('book') }}<span>SS3 Magazine</span></a>{% endif %}
+      {% if can('content') %}
+      <p class="anav-sub">Pages and pictures</p>
+      {% for ep, label, icon in [('gallery_books','Image books','image'),('gallery_admin','Gallery','image'),('news_list','News and events','news'),('banners_list','School life','image'),('pages_list','Pages','news'),('videos_admin','Videos','video')] %}
+      {% set nav_on = (path == url_for(ep)) if ep == 'gallery_admin' else (path.startswith('/admin/gallery/book') if ep == 'gallery_books' else (path == url_for(ep) or path.startswith(url_for(ep) + '/'))) %}
+      <a href="{{ url_for(ep) }}" class="{{ 'on' if nav_on }}">{{ ic(icon) }}<span>{{ label }}</span></a>{% endfor %}
+      <p class="anav-sub">People and home</p>
+      {% for ep, label, icon in [('staff_list','Staff','users'),('faqs_list','FAQ','question'),('downloads_list','Downloads','download'),('features_list','Home features','star'),('testimonials_list','Testimonials','chat'),('menu_list','Menu','menu')] %}
+      <a href="{{ url_for(ep) }}" class="{{ 'on' if path == url_for(ep) or path.startswith(url_for(ep) + '/') }}">{{ ic(icon) }}<span>{{ label }}</span></a>{% endfor %}
+      <p class="anav-sub">Site settings</p>
+      {% for key, label, icon in [('identity','Name and logo','user'),('look','Colours and look','image'),('contact','Contact and social','phone'),('home','Home page','home'),('intros','Section introductions','news'),('seo','Footer, links and search','globe')] %}
+      {% if can('owner') or (can('content') and key in ['identity','look','contact','home','intros','seo']) %}
+      <a href="{{ url_for('settings_group', group=key) }}" class="{{ 'on' if path == '/admin/settings/' ~ key }}">{{ ic(icon) }}<span>{{ label }}</span></a>{% endif %}{% endfor %}
+      <a href="{{ url_for('branches_list') }}" class="{{ 'on' if path.startswith('/admin/branches') }}">{{ ic('layers') }}<span>Branches and campuses</span></a>
+      {% endif %}
+    </div></div>
+    {% endif %}
+    {% if can('owner') %}
+    <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="fees" aria-expanded="{{ 'true' if nav.group == 'fees' else 'false' }}"><span class="anav-head">Fees &amp; payments</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'fees' }}>
+      <a href="{{ url_for('fees_home') }}" class="{{ 'on' if path.startswith('/admin/fees') }}">{{ ic('money') }}<span>Fee ledger</span></a>
+      <a href="{{ url_for('settings_group', group='fees') }}" class="{{ 'on' if path == '/admin/settings/fees' }}">{{ ic('money') }}<span>Fees and invoices</span></a>
+    </div></div>
+    {% endif %}
     <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="admin" aria-expanded="{{ 'true' if nav.group == 'admin' else 'false' }}"><span class="anav-head">Admin &amp; help</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'admin' }}>
       <a href="{{ url_for('admin_guide') }}" class="{{ 'on' if path == '/admin/guide' }}">{{ ic('book') }}<span>How to use the admin</span></a>
       {% if can('owner') %}
@@ -138,9 +143,11 @@
       <a href="{{ url_for('staff_alerts') }}" class="{{ 'on' if path == '/admin/alerts' }}">{{ ic('bell') }}<span>Notifications</span>{% set _nc = my_alert_count() %}<span class="badge notif-badge" data-notif-count="/social/status" {% if not _nc %}hidden{% endif %}>{{ _nc }}</span></a>
       <a href="{{ url_for('admin_privacy') }}" class="{{ 'on' if path == '/admin/privacy' }}">{{ ic('lock') }}<span>Privacy</span></a>
       <a href="{{ url_for('admin_password') }}" class="{{ 'on' if path == '/admin/password' }}">{{ ic('key') }}<span>My password</span></a>
+    </div></div>
+    <div class="anav-pinned">
       <a href="{{ url_for('home') }}">{{ ic('globe') }}<span>← School website</span></a>
       <form method="post" action="{{ url_for('admin_logout') }}">{{ csrf_field() }}<button class="navbtn anav-logout">{{ ic('logout') }}<span>Log out</span></button></form>
-    </div></div>
+    </div>
   </nav>
 </aside>
 <section class="adminmain">
