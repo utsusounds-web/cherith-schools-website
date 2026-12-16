@@ -9,7 +9,7 @@
 <meta name="theme-color" content="{{ s.color_primary }}">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 {% if site.logo_url %}<link rel="icon" href="{{ site.logo_url }}">{% endif %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/site.css', v='20261216-pinkblue') }}">
 <noscript><style>.loader{display:none!important}</style></noscript>
 <style>{{ site.theme|safe }}</style>
 {% block head %}{% endblock %}
