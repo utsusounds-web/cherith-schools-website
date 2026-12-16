@@ -8,7 +8,7 @@
     <nav class="familynav" aria-label="Family portal">
       <a href="{{ url_for('home') }}">← School website</a>
       <a href="{{ url_for('family_home') }}" class="{{ 'on' if request.path == '/family' }}">Home</a>
-      <a href="{{ url_for('family_messages') }}" class="{{ 'on' if request.path.startswith('/family/messages') }}">{{ s.comm_chat_name }}{% set fu = family_unread() %}{% if fu %}<span class="badge">{{ fu }}</span>{% endif %}</a>
+      <a href="{{ url_for('family_messages') }}" class="{{ 'on' if request.path.startswith('/family/messages') }}">{{ s.comm_chat_name }}{% set fu = family_unread() %}<span class="badge notif-badge" data-chat-count="/social/status" {% if not fu %}hidden{% endif %}>{{ fu }}</span></a>
       <a href="{{ url_for('family_sessions_page') }}" class="{{ 'on' if request.path.startswith('/family/sessions') }}">Classes &amp; meetings</a>
       <a href="{{ url_for('family_calls') }}" class="{{ 'on' if request.path.startswith('/family/calls') }}">Calls</a>
       <a href="{{ url_for('family_assignments_page') }}" class="{{ 'on' if request.path.startswith('/family/assignments') }}">Assignments</a>

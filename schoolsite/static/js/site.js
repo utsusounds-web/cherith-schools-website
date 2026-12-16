@@ -196,21 +196,67 @@ document.addEventListener("click", function (e) {
   window.addEventListener("unload", clear);
 })();
 
-// notification bell poller: keep every [data-notif-count] badge in step
-// with the server (20s), using the existing /social/status endpoint.
+// Notification bell + WhatsApp-style chat toast poller.
+// Every 8s: refresh alert/chat count badges from /social/status, and when a
+// NEW incoming chat message appears, pop a toast with the sender and a
+// snippet of their message (first poll only sets the baseline, no popup).
 (function () {
-  var badges = document.querySelectorAll("[data-notif-count]");
-  if (!badges.length) return;
-  var url = badges[0].getAttribute("data-notif-count") || "/social/status";
+  var alertBadges = document.querySelectorAll("[data-notif-count]");
+  var chatBadges = document.querySelectorAll("[data-chat-count]");
+  if (!alertBadges.length && !chatBadges.length && !document.getElementById("chat-toasts")) return;
+  var lastId = 0, primed = false;
+  try { lastId = parseInt(sessionStorage.getItem("chatToastLast") || "0", 10) || 0; } catch (e) {}
+  function setBadges(list, n) {
+    list.forEach(function (b) { b.textContent = n; b.hidden = !n; });
+  }
+  function showToast(latest) {
+    var box = document.getElementById("chat-toasts");
+    if (!box) return;
+    box.innerHTML = "";
+    var a = document.createElement("a");
+    a.className = "chat-toast";
+    a.href = latest.url || "#";
+    var av = document.createElement("span");
+    av.className = "avatar sm";
+    av.textContent = (latest.sender || "?").slice(0, 1).toUpperCase();
+    var main = document.createElement("span");
+    main.className = "ct-main";
+    var who = document.createElement("strong");
+    who.textContent = latest.sender || "Someone";
+    var snippet = document.createElement("small");
+    snippet.textContent = latest.body || "Sent a message";
+    main.appendChild(who);
+    main.appendChild(snippet);
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "ct-close";
+    close.setAttribute("aria-label", "Dismiss");
+    close.textContent = "\u00d7";
+    close.addEventListener("click", function (e) { e.preventDefault(); box.innerHTML = ""; });
+    a.appendChild(av); a.appendChild(main); a.appendChild(close);
+    box.appendChild(a);
+    setTimeout(function () { if (box.contains(a)) a.remove(); }, 9000);
+  }
   function poll() {
-    fetch(url, { headers: { "Accept": "application/json" } })
+    fetch("/social/status", { headers: { "Accept": "application/json" } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d) return;
-        var n = d.alerts || 0;
-        badges.forEach(function (b) { b.textContent = n; b.hidden = !n; });
+        setBadges(alertBadges, d.alerts || 0);
+        setBadges(chatBadges, d.unread || 0);
+        var latest = d.latest || null;
+        if (!primed) {
+          primed = true;
+          if (latest && !lastId) lastId = latest.id;
+        }
+        if (latest && latest.id > lastId) {
+          lastId = latest.id;
+          try { sessionStorage.setItem("chatToastLast", String(lastId)); } catch (e) {}
+          showToast(latest);
+        }
       })
       .catch(function () {});
   }
-  setInterval(poll, 20000);
+  poll();
+  setInterval(poll, 8000);
 })();

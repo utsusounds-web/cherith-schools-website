@@ -109,7 +109,7 @@
     {% set comm_unread, comm_missed = comm_counts() %}
     <div class="anav-group"><button type="button" class="anav-toggle" data-anav-toggle data-group="comm" aria-expanded="{{ 'true' if nav.group == 'comm' else 'false' }}"><span class="anav-head">Communication &amp; media{% if comm_unread + comm_missed %}<span class="badge">{{ comm_unread + comm_missed }}</span>{% endif %}</span><span class="anav-chev" aria-hidden="true">▾</span></button><div class="anav-panel" {{ 'hidden' if nav.group != 'comm' }}>
       <a href="{{ url_for('comm_home') }}" class="{{ 'on' if path == '/admin/comm' }}">{{ ic('home') }}<span>Overview</span></a>
-      <a href="{{ url_for('comm_messages') }}" class="{{ 'on' if path.startswith('/admin/comm/messages') }}">{{ ic('chat') }}<span>{{ s.comm_chat_name }}</span>{% if comm_unread %}<span class="badge">{{ comm_unread }}</span>{% endif %}</a>
+      <a href="{{ url_for('comm_messages') }}" class="{{ 'on' if path.startswith('/admin/comm/messages') }}">{{ ic('chat') }}<span>{{ s.comm_chat_name }}</span><span class="badge notif-badge" data-chat-count="/social/status" {% if not comm_unread %}hidden{% endif %}>{{ comm_unread }}</span></a>
       <a href="{{ url_for('comm_calls') }}" class="{{ 'on' if path.startswith('/admin/comm/calls') or path.startswith('/admin/comm/meetings') }}">{{ ic('phone') }}<span>Calls &amp; meetings</span>{% if comm_missed %}<span class="badge">{{ comm_missed }}</span>{% endif %}</a>
       <a href="{{ url_for('comm_classes') }}" class="{{ 'on' if path.startswith('/admin/comm/classes') }}">{{ ic('video') }}<span>Online classes</span></a>
       <a href="{{ url_for('comm_live') }}" class="{{ 'on' if path.startswith('/admin/comm/live') }}">{{ ic('live') }}<span>Live events</span></a>

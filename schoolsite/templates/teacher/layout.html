@@ -15,7 +15,7 @@
       <a href="{{ url_for('teacher_assignments') }}" class="{{ 'on' if request.path.startswith('/teacher/assignments') }}">Assignments</a>
       <a href="{{ url_for('teacher_sessions') }}" class="{{ 'on' if request.path.startswith('/teacher/sessions') }}">Online classes</a>
       <a href="{{ url_for('teacher_calls') }}" class="{{ 'on' if request.path.startswith('/teacher/calls') }}">Calls</a>
-      <a href="{{ url_for('teacher_chat') }}" class="{{ 'on' if request.path.startswith('/teacher/chat') }}">Chat</a>
+      <a href="{{ url_for('teacher_chat') }}" class="{{ 'on' if request.path.startswith('/teacher/chat') }}">Chat<span class="badge notif-badge" data-chat-count="/social/status" {% if not my_unread() %}hidden{% endif %}>{{ my_unread() }}</span></a>
       <a href="{{ url_for('teacher_alerts') }}" class="{{ 'on' if request.path.startswith('/teacher/alerts') }}"><svg class="navbell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>Alerts<span class="badge notif-badge" data-notif-count="/social/status" {% if not my_alert_count() %}hidden{% endif %}>{{ my_alert_count() }}</span></a>
       <a href="{{ url_for('teacher_timetable') }}" class="{{ 'on' if request.path.startswith('/teacher/timetable') }}">Timetable</a>
       <a href="{{ url_for('teacher_password') }}" class="{{ 'on' if request.path.startswith('/teacher/password') }}">My password</a>

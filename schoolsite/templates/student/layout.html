@@ -15,7 +15,7 @@
       <a href="{{ url_for('student_announcements') }}" class="{{ 'on' if request.path.startswith('/student/announcements') }}">Announcements</a>
       <a href="{{ url_for('student_timetable') }}" class="{{ 'on' if request.path.startswith('/student/timetable') }}">Timetable</a>
       <a href="{{ url_for('student_resources') }}" class="{{ 'on' if request.path.startswith('/student/resources') }}">Resources & assignments</a>
-      <a href="{{ url_for('student_chat') }}" class="{{ 'on' if request.path.startswith('/student/chat') }}">{{ s.comm_chat_name }}</a>
+      <a href="{{ url_for('student_chat') }}" class="{{ 'on' if request.path.startswith('/student/chat') }}">{{ s.comm_chat_name }}<span class="badge notif-badge" data-chat-count="/social/status" {% if not my_unread() %}hidden{% endif %}>{{ my_unread() }}</span></a>
       <a href="{{ url_for('student_sessions') }}" class="{{ 'on' if request.path.startswith('/student/sessions') }}">Classes</a>
       <a href="{{ url_for('student_calls') }}" class="{{ 'on' if request.path.startswith('/student/calls') }}">Calls</a>
       <a href="{{ url_for('student_people') }}" class="{{ 'on' if request.path.startswith('/student/people') }}">People</a>

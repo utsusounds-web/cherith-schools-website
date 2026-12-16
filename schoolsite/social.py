@@ -897,8 +897,32 @@ def register(app):
         presence.touch(key(member))
         touch_last_seen(member)
         from . import comm
+        # Latest unread incoming chat message, for the WhatsApp-style toast:
+        # sender + a short snippet + where to open it.
+        latest = None
+        row = db.one("""SELECT m.id, m.sender_name, m.body, m.thread_id, m.created, t.kind AS thread_kind
+                      FROM comm_messages m JOIN comm_threads t ON t.id=m.thread_id
+                      JOIN comm_members mm ON mm.thread_id=m.thread_id AND mm.member_kind=? AND mm.member_id=?
+                      LEFT JOIN comm_reads r ON r.thread_id=m.thread_id AND r.member_kind=? AND r.member_id=?
+                      WHERE m.deleted=0 AND mm.muted=0 AND mm.accepted=1
+                      AND NOT (m.sender_kind=? AND m.sender_id=?) AND m.id>COALESCE(r.last_id,0)
+                      ORDER BY m.id DESC LIMIT 1""",
+                     (member["kind"], member["id"], member["kind"], member["id"],
+                      member["kind"], member["id"]))
+        if row:
+            if member["kind"] == "staff":
+                url = url_for("comm_thread", tid=row["thread_id"])
+            elif member.get("role") == "parent":
+                url = url_for("family_thread", tid=row["thread_id"])
+            else:
+                url = url_for("student_thread", tid=row["thread_id"])
+            snippet = (row["body"] or "").replace("\r", " ").strip()
+            latest = {"id": row["id"], "sender": row["sender_name"] or "Someone",
+                      "body": (snippet[:110] + "…") if len(snippet) > 110 else (snippet or "Sent an attachment"),
+                      "thread_id": row["thread_id"], "kind": row["thread_kind"],
+                      "created": row["created"], "url": url}
         return jsonify({"online": online_for(member), "alerts": alert_count(member),
-                        "unread": comm.unread_total(member["kind"], member["id"])})
+                        "unread": comm.unread_total(member["kind"], member["id"]), "latest": latest})
 
     @app.route("/social/typing", methods=["POST"])
     def social_typing():

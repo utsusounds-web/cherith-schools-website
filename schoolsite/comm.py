@@ -817,6 +817,11 @@ def register(app):
     app.jinja_env.globals["comm_me_id"] = me_staff_id
     app.jinja_env.globals["family_unread"] = family_unread
 
+    def _my_unread():
+        member = social.member_now()
+        return unread_total(member["kind"], member["id"]) if member else 0
+    app.jinja_env.globals["my_unread"] = _my_unread
+
     @app.errorhandler(PortalAuthRequired)
     def _portal_login(_):
         return redirect(url_for("family_login", next=request.path))

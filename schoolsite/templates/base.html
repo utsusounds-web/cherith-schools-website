@@ -90,6 +90,7 @@
   <p class="legal">© {{ now_year }} {{ site.name }}. All rights reserved. · <a href="{{ url_for('results_check') }}">Check results</a>{% if s.privacy_url %} · <a href="{{ s.privacy_url }}">Privacy policy</a>{% endif %} · <a href="{{ url_for('admin_login') }}">Staff login</a></p>
 </div></footer>
 {% endblock %}
+<div id="chat-toasts" aria-live="polite"></div>
 <script src="{{ url_for('static', filename='js/site.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body></html>

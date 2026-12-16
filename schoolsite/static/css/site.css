@@ -1264,3 +1264,12 @@ form.chatpick:hover{background:var(--primary-soft);border-radius:8px}
 .navbell{width:19px;height:19px;vertical-align:-4px;margin-right:6px}
 .notif-badge{margin-left:6px}
 .notif-badge[hidden]{display:none}
+
+/* WhatsApp-style incoming chat toast (bottom corner, pink frame, sky inside). */
+#chat-toasts{position:fixed;right:16px;bottom:16px;z-index:120;display:flex;flex-direction:column;gap:8px;max-width:min(360px,calc(100vw - 32px))}
+.chat-toast{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--primary-deep);background:linear-gradient(180deg,var(--sky-soft),#fff);border:3px solid color-mix(in srgb,var(--accent) 68%,#fff);border-radius:14px;padding:10px 12px;box-shadow:0 18px 40px -18px color-mix(in srgb,var(--primary) 55%,transparent);animation:toast-in .25s ease}
+.chat-toast .ct-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.chat-toast .ct-main small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-toast .ct-close{flex:0 0 auto;border:0;background:none;color:var(--muted);font-size:1.15rem;cursor:pointer;padding:2px 4px}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.chat-toast{animation:none}}
