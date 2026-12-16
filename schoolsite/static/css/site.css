@@ -1274,3 +1274,20 @@ form.chatpick:hover{background:var(--primary-soft);border-radius:8px}
 .chat-toast .ct-close{flex:0 0 auto;border:0;background:none;color:var(--muted);font-size:1.15rem;cursor:pointer;padding:2px 4px}
 @keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.chat-toast{animation:none}}
+
+/* Full-screen pink outer frame + thick blue inner frames; content stretches
+   edge-to-edge (no dead background margins). */
+.outer-frame{position:fixed;inset:0;border:7px solid color-mix(in srgb,var(--accent) 72%,#fff);pointer-events:none;z-index:95}
+@media print{.outer-frame{display:none!important}}
+:root{--sky-soft:color-mix(in srgb,color-mix(in srgb,var(--primary) 30%,#38bdf8 70%) 50%,#fff 50%);--sky-deep:color-mix(in srgb,color-mix(in srgb,var(--primary) 48%,#0ea5e9 52%) 62%,#fff 38%)}
+.card{outline:3px solid color-mix(in srgb,var(--accent) 60%,#fff);outline-offset:2px}
+.authcard{outline:4px solid color-mix(in srgb,var(--accent) 60%,#fff);outline-offset:3px}
+.wrap,.topbar .in,.bar,footer.site .in,.callwrap,.guestroom{max-width:none}
+main{max-width:none;padding-left:28px;padding-right:28px}
+.adminmain{max-width:none}
+.familymain{max-width:none}
+.studmain{max-width:none;width:100%}
+.authwrap{padding:28px 22px;min-height:calc(100vh - 14px)}
+.authshell{max-width:none;flex:1}
+.hublayout{max-width:none;margin:14px 18px 0}
+.fbtabs{max-width:none;margin:10px 18px 0}
