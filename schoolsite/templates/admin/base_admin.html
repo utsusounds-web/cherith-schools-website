@@ -4,129 +4,131 @@
 {% block body %}
 {% set apps_new, msgs_new = admin_counts() %}
 {% set path = request.path %}
-{% set nav = namespace(group='') %}
-{% if path.startswith('/admin/comm') or path.startswith('/admin/alumni') or path.startswith('/admin/family') %}{% set nav.group = 'comm' %}
-{% elif path.startswith('/admin/records') or path == '/admin/settings/records' %}{% set nav.group = 'records' %}
-{% elif path.startswith('/admin/inbox') or path.startswith('/admin/fees') or path == '/admin/settings/admissions' or path == '/admin/settings/fees' %}{% set nav.group = 'money' %}
-{% elif path in ['/admin/guide', '/admin/admins', '/admin/activity', '/admin/operations', '/admin/backup', '/admin/security', '/admin/password', '/admin/settings/announce'] %}{% set nav.group = 'admin' %}
-{% elif path.startswith('/admin/') %}{% set nav.group = 'content' %}
-{% endif %}
-{% macro navgroup(key, label, is_open, badge=0) -%}
-<div class="navgroup{{ ' open' if is_open }}" data-nav-group="{{ key }}">
-  <button type="button" class="navgroup-btn" data-nav-toggle aria-expanded="{{ 'true' if is_open else 'false' }}" aria-controls="nav-{{ key }}">
-    <span>{{ label }}{% if badge %}<span class="badge">{{ badge }}</span>{% endif %}</span>
-    <span class="chev" aria-hidden="true">⌄</span>
-  </button>
-  <div class="navgroup-panel" id="nav-{{ key }}">{{ caller() }}</div>
-</div>
+{% macro ic(name) -%}
+<span class="anav-ic {{ 'pink' if name in ['chat','money','assignments','live','key','alerts','fees'] else 'blue' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+{% if name == 'home' %}<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/>
+{% elif name == 'inbox' %}<path d="M3 13.5h5l1.7 2.3h4.6L16 13.5h5M4 6h16v13H4Z"/>
+{% elif name == 'money' %}<rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.8h.01M17.5 14.2h.01"/>
+{% elif name == 'book' %}<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5Z"/><path d="M8 3v15.5"/>
+{% elif name == 'image' %}<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m3 17 5-4 4 4 3-3 6 6"/>
+{% elif name == 'news' %}<path d="M7 3h7l5 5v13H7Z"/><path d="M14 3v6h6M9.5 13h5M9.5 17h5"/>
+{% elif name == 'video' %}<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>
+{% elif name == 'users' %}<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.2.3 3.6 1.7 4 4.4"/>
+{% elif name == 'question' %}<circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.8.3-1 .8-1 1.7"/><path d="M12 17h.01"/>
+{% elif name == 'download' %}<path d="M12 3v11M7 10l5 5 5-5M4 20h16"/>
+{% elif name == 'star' %}<path d="m12 3 2.7 5.8 6.3.9-4.6 4.3 1.2 6.3L12 17.3l-5.6 3 1.2-6.3L3 9.7l6.3-.9Z"/>
+{% elif name == 'menu' %}<path d="M4 7h16M4 12h16M4 17h16"/>
+{% elif name == 'calendar' %}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v4M16 3v4"/>
+{% elif name == 'chat' %}<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-2.9-.4-4.1-1L3 20l1.1-5.4A8.5 8.5 0 1 1 21 11.5Z"/>
+{% elif name == 'phone' %}<path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2Z"/>
+{% elif name == 'folder' %}<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>
+{% elif name == 'clock' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+{% elif name == 'shield' %}<path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6Z"/><path d="m9 12 2 2 4-4"/>
+{% elif name == 'gear' %}<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>
+{% elif name == 'key' %}<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>
+{% elif name == 'bell' %}<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>
+{% elif name == 'lock' %}<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+{% elif name == 'user' %}<circle cx="12" cy="8" r="3.4"/><path d="M5 20c.7-3.4 3.4-5 7-5s6.3 1.6 7 5"/>
+{% elif name == 'logout' %}<path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3M16 17l5-5-5-5M21 12H9"/>
+{% elif name == 'globe' %}<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z"/>
+{% elif name == 'checklist' %}<path d="M9.5 6H20M9.5 12H20M9.5 18H20"/><path d="m3.5 6 1.7 1.7L8.5 4.5M3.5 12l1.7 1.7 3.3-3.2M3.5 18l1.7 1.7 3.3-3.2"/>
+{% elif name == 'chart' %}<path d="M4 20h16M7 20v-6M12 20V5M17 20v-9"/>
+{% elif name == 'report' %}<path d="M7 3h7l5 5v13H7Z"/><path d="M14 3v6h6M9.5 13.5l2 2 3.5-4"/>
+{% elif name == 'layers' %}<path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/>
+{% elif name == 'cap' %}<path d="M2 9l10-5 10 5-10 5Z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5M22 9v5"/>
+{% elif name == 'mega' %}<path d="m3 11 18-6v14L3 13v-2Z"/><path d="M7 13v5a2 2 0 0 0 4 0v-4"/>
+{% elif name == 'db' %}<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>
+{% elif name == 'assignments' %}<path d="M9 5H6a2 2 0 0 0-2 2v13h16V7a2 2 0 0 0-2-2h-3"/><path d="M9 3h6v4H9Z"/><path d="m9 15 2 2 4-4"/>
+{% elif name == 'live' %}<circle cx="12" cy="12" r="2.4"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.8 4.8a10.4 10.4 0 0 0 0 14.4M19.2 4.8a10.4 10.4 0 0 1 0 14.4"/>
+{% else %}<circle cx="12" cy="12" r="8"/>
+{% endif %}</svg></span>
 {%- endmacro %}
 <div class="adminwrap">
 <aside class="side" id="sidebar">
   <a class="sidebrand" href="{{ url_for('admin_home') }}">{% if site.logo_url %}<img src="{{ site.logo_url }}" alt="">{% endif %}<span>{{ site.name }}<small>Admin panel</small></span></a>
-  <nav aria-label="Admin">
-    <a href="{{ url_for('admin_home') }}" class="{{ 'on' if path == '/admin' }}">Dashboard</a>
+  <nav class="anav" aria-label="Admin">
+    <a href="{{ url_for('admin_home') }}" class="{{ 'on' if path == '/admin' }}">{{ ic('home') }}<span>Dashboard</span></a>
     {% if can('admissions') or can('owner') %}
-    {% call navgroup('money', 'Admissions & fees', nav.group == 'money', (apps_new + msgs_new) if can('admissions') else 0) %}
-      {% if can('admissions') %}<a href="{{ url_for('inbox') }}" class="{{ 'on' if path == '/admin/inbox' }}">Applications and messages {% if apps_new or msgs_new %}<span class="badge">{{ apps_new + msgs_new }}</span>{% endif %}</a>{% endif %}
-      {% if can('owner') %}<a href="{{ url_for('fees_home') }}" class="{{ 'on' if path.startswith('/admin/fees') }}">Fee ledger</a>{% endif %}
-      {% if can('admissions') or can('owner') %}<a href="{{ url_for('settings_group', group='admissions') }}" class="{{ 'on' if path == '/admin/settings/admissions' }}">Admissions</a>{% endif %}
-      {% if can('owner') %}<a href="{{ url_for('settings_group', group='fees') }}" class="{{ 'on' if path == '/admin/settings/fees' }}">Fees and invoices</a>{% endif %}
-    {% endcall %}
+    <p class="anav-head">Admissions &amp; fees{% if can('admissions') and (apps_new + msgs_new) %}<span class="badge">{{ apps_new + msgs_new }}</span>{% endif %}</p>
+      {% if can('admissions') %}<a href="{{ url_for('inbox') }}" class="{{ 'on' if path == '/admin/inbox' }}">{{ ic('inbox') }}<span>Applications and messages</span>{% if apps_new or msgs_new %}<span class="badge">{{ apps_new + msgs_new }}</span>{% endif %}</a>{% endif %}
+      {% if can('owner') %}<a href="{{ url_for('fees_home') }}" class="{{ 'on' if path.startswith('/admin/fees') }}">{{ ic('money') }}<span>Fee ledger</span></a>{% endif %}
+      {% if can('admissions') or can('owner') %}<a href="{{ url_for('settings_group', group='admissions') }}" class="{{ 'on' if path == '/admin/settings/admissions' }}">{{ ic('checklist') }}<span>Admissions</span></a>{% endif %}
+      {% if can('owner') %}<a href="{{ url_for('settings_group', group='fees') }}" class="{{ 'on' if path == '/admin/settings/fees' }}">{{ ic('money') }}<span>Fees and invoices</span></a>{% endif %}
     {% endif %}
     {% if can('content') or can('magazine') %}
-    {% call navgroup('content', 'Website content', nav.group == 'content') %}
-      {% if can('magazine') %}<a href="{{ url_for('magazine_admin') }}" class="{{ 'on' if path.startswith('/admin/magazine') }}">SS3 Magazine</a>{% endif %}
+    <p class="anav-head">Website content</p>
+      {% if can('magazine') %}<a href="{{ url_for('magazine_admin') }}" class="{{ 'on' if path.startswith('/admin/magazine') }}">{{ ic('book') }}<span>SS3 Magazine</span></a>{% endif %}
       {% if can('content') %}
-      {% set pages_open = path.startswith('/admin/banners') or path.startswith('/admin/pages') or path.startswith('/admin/news') or path.startswith('/admin/gallery') or path.startswith('/admin/videos') %}
-      {% set people_open = path.startswith('/admin/staff') or path.startswith('/admin/faqs') or path.startswith('/admin/downloads') or path.startswith('/admin/features') or path.startswith('/admin/testimonials') or path.startswith('/admin/menu') %}
-      {% set look_open = path in ['/admin/settings/identity', '/admin/settings/look', '/admin/settings/contact', '/admin/settings/home', '/admin/settings/intros', '/admin/settings/seo'] or path.startswith('/admin/branches') %}
-      <details class="navfold" data-subgroup="pages" {{ 'open' if pages_open }}>
-        <summary>Pages and pictures</summary>
-        {% for ep, label in [('gallery_books','Image books'),('gallery_admin','Gallery'),('news_list','News and events'),('banners_list','School life'),('pages_list','Pages'),('videos_admin','Videos')] %}
-        {% set nav_on = (path == url_for(ep)) if ep == 'gallery_admin' else (path.startswith('/admin/gallery/book') if ep == 'gallery_books' else (path == url_for(ep) or path.startswith(url_for(ep) + '/'))) %}
-        <a href="{{ url_for(ep) }}" class="{{ 'on' if nav_on }}">{{ label }}</a>{% endfor %}
-      </details>
-      <details class="navfold" data-subgroup="people" {{ 'open' if people_open }}>
-        <summary>People and home</summary>
-        {% for ep, label in [('staff_list','Staff'),('faqs_list','FAQ'),('downloads_list','Downloads'),('features_list','Home features'),('testimonials_list','Testimonials'),('menu_list','Menu')] %}
-        <a href="{{ url_for(ep) }}" class="{{ 'on' if path == url_for(ep) or path.startswith(url_for(ep) + '/') }}">{{ label }}</a>{% endfor %}
-      </details>
-      <details class="navfold" data-subgroup="settings" {{ 'open' if look_open }}>
-        <summary>Site settings</summary>
-        {% for key, label in [('identity','Name and logo'),('look','Colours and look'),('contact','Contact and social'),('home','Home page'),('intros','Section introductions'),('seo','Footer, links and search')] %}
-        {% if can('owner') or (can('content') and key in ['identity','look','contact','home','intros','seo']) %}
-        <a href="{{ url_for('settings_group', group=key) }}" class="{{ 'on' if path == '/admin/settings/' ~ key }}">{{ label }}</a>{% endif %}{% endfor %}
-        <a href="{{ url_for('branches_list') }}" class="{{ 'on' if path.startswith('/admin/branches') }}">Branches and campuses</a>
-      </details>
+      <p class="anav-sub">Pages and pictures</p>
+      {% for ep, label, icon in [('gallery_books','Image books','image'),('gallery_admin','Gallery','image'),('news_list','News and events','news'),('banners_list','School life','image'),('pages_list','Pages','news'),('videos_admin','Videos','video')] %}
+      {% set nav_on = (path == url_for(ep)) if ep == 'gallery_admin' else (path.startswith('/admin/gallery/book') if ep == 'gallery_books' else (path == url_for(ep) or path.startswith(url_for(ep) + '/'))) %}
+      <a href="{{ url_for(ep) }}" class="{{ 'on' if nav_on }}">{{ ic(icon) }}<span>{{ label }}</span></a>{% endfor %}
+      <p class="anav-sub">People and home</p>
+      {% for ep, label, icon in [('staff_list','Staff','users'),('faqs_list','FAQ','question'),('downloads_list','Downloads','download'),('features_list','Home features','star'),('testimonials_list','Testimonials','chat'),('menu_list','Menu','menu')] %}
+      <a href="{{ url_for(ep) }}" class="{{ 'on' if path == url_for(ep) or path.startswith(url_for(ep) + '/') }}">{{ ic(icon) }}<span>{{ label }}</span></a>{% endfor %}
+      <p class="anav-sub">Site settings</p>
+      {% for key, label, icon in [('identity','Name and logo','user'),('look','Colours and look','image'),('contact','Contact and social','phone'),('home','Home page','home'),('intros','Section introductions','news'),('seo','Footer, links and search','globe')] %}
+      {% if can('owner') or (can('content') and key in ['identity','look','contact','home','intros','seo']) %}
+      <a href="{{ url_for('settings_group', group=key) }}" class="{{ 'on' if path == '/admin/settings/' ~ key }}">{{ ic(icon) }}<span>{{ label }}</span></a>{% endif %}{% endfor %}
+      <a href="{{ url_for('branches_list') }}" class="{{ 'on' if path.startswith('/admin/branches') }}">{{ ic('layers') }}<span>Branches and campuses</span></a>
       {% endif %}
-    {% endcall %}
     {% endif %}
     {% if can('records') %}
-    {% set daily_open = path.startswith('/admin/records/register') or path.startswith('/admin/records/timetable') or path.startswith('/admin/records/scores') or path.startswith('/admin/records/reports') %}
-    {% set setup_open = path.startswith('/admin/records/classes') or path.startswith('/admin/records/assignments') or path.startswith('/admin/records/terms') or path.startswith('/admin/records/components') or path.startswith('/admin/records/grades') or path == '/admin/settings/records' %}
-    {% call navgroup('records', 'School records', nav.group == 'records') %}
-      <details class="navfold" data-subgroup="daily" {{ 'open' if daily_open }}>
-        <summary>Every day</summary>
-        <a href="{{ url_for('records_register') }}" class="{{ 'on' if path == '/admin/records/register' }}">Class register</a>
-        <a href="{{ url_for('records_scores') }}" class="{{ 'on' if path == '/admin/records/scores' }}">Assessment scores</a>
-        <a href="{{ url_for('records_timetable') }}" class="{{ 'on' if path.startswith('/admin/records/timetable') }}">Timetable</a>
-        <a href="{{ url_for('records_reports') }}" class="{{ 'on' if path.startswith('/admin/records/reports') }}">Report cards</a>
-      </details>
-      <a href="{{ url_for('records_home') }}" class="{{ 'on' if path == '/admin/records' }}">Overview</a>
-      {% if can('owner') or site.is_form_teacher %}<a href="{{ url_for('records_students') }}" class="{{ 'on' if path.startswith('/admin/records/students') }}">Students</a>{% endif %}
+    <p class="anav-head">School records</p>
+      <a href="{{ url_for('records_home') }}" class="{{ 'on' if path == '/admin/records' }}">{{ ic('home') }}<span>Overview</span></a>
+      <a href="{{ url_for('records_register') }}" class="{{ 'on' if path == '/admin/records/register' }}">{{ ic('checklist') }}<span>Class register</span></a>
+      <a href="{{ url_for('records_scores') }}" class="{{ 'on' if path == '/admin/records/scores' }}">{{ ic('chart') }}<span>Assessment scores</span></a>
+      <a href="{{ url_for('records_timetable') }}" class="{{ 'on' if path.startswith('/admin/records/timetable') }}">{{ ic('calendar') }}<span>Timetable</span></a>
+      <a href="{{ url_for('records_reports') }}" class="{{ 'on' if path.startswith('/admin/records/reports') }}">{{ ic('report') }}<span>Report cards</span></a>
+      {% if can('owner') or site.is_form_teacher %}<a href="{{ url_for('records_students') }}" class="{{ 'on' if path.startswith('/admin/records/students') }}">{{ ic('users') }}<span>Students</span></a>{% endif %}
       {% set signups_new = student_signup_count() %}
-      <a href="{{ url_for('records_signups') }}" class="{{ 'on' if path.startswith('/admin/records/signups') }}">Pupil sign-ups{% if signups_new %}<span class="badge">{{ signups_new }}</span>{% endif %}</a>
+      <a href="{{ url_for('records_signups') }}" class="{{ 'on' if path.startswith('/admin/records/signups') }}">{{ ic('user') }}<span>Pupil sign-ups</span>{% if signups_new %}<span class="badge">{{ signups_new }}</span>{% endif %}</a>
       {% if can('owner') %}
-      <details class="navfold" data-subgroup="setup" {{ 'open' if setup_open }}>
-        <summary>Set up</summary>
-        <a href="{{ url_for('records_classes_list') }}" class="{{ 'on' if path.startswith('/admin/records/classes') }}">Classes and subjects</a>
-        <a href="{{ url_for('teacher_assignments') }}" class="{{ 'on' if path.startswith('/teacher/assignments') }}">Assignments</a>
-        <a href="{{ url_for('records_assignments_list') }}" class="{{ 'on' if path == '/admin/records/assignments' }}">Class subjects</a>
-        <a href="{{ url_for('admin_assign_teachers') }}" class="{{ 'on' if path == '/admin/assign-teachers' }}">Assign teachers</a>
-        <a href="{{ url_for('records_terms_list') }}" class="{{ 'on' if path.startswith('/admin/records/terms') }}">Terms</a>
-        <a href="{{ url_for('records_components_list') }}" class="{{ 'on' if path.startswith('/admin/records/components') }}">Assessment weights</a>
-        <a href="{{ url_for('records_grades_list') }}" class="{{ 'on' if path.startswith('/admin/records/grades') }}">Grade scale</a>
-        <a href="{{ url_for('settings_group', group='records') }}" class="{{ 'on' if path == '/admin/settings/records' }}">Assessment and reports</a>
-      </details>
+      <p class="anav-sub">Set up</p>
+      <a href="{{ url_for('records_classes_list') }}" class="{{ 'on' if path.startswith('/admin/records/classes') }}">{{ ic('layers') }}<span>Classes and subjects</span></a>
+      <a href="{{ url_for('teacher_assignments') }}" class="{{ 'on' if path.startswith('/teacher/assignments') }}">{{ ic('assignments') }}<span>Assignments</span></a>
+      <a href="{{ url_for('records_assignments_list') }}" class="{{ 'on' if path == '/admin/records/assignments' }}">{{ ic('book') }}<span>Class subjects</span></a>
+      <a href="{{ url_for('admin_assign_teachers') }}" class="{{ 'on' if path == '/admin/assign-teachers' }}">{{ ic('users') }}<span>Assign teachers</span></a>
+      <a href="{{ url_for('records_terms_list') }}" class="{{ 'on' if path.startswith('/admin/records/terms') }}">{{ ic('calendar') }}<span>Terms</span></a>
+      <a href="{{ url_for('records_components_list') }}" class="{{ 'on' if path.startswith('/admin/records/components') }}">{{ ic('chart') }}<span>Assessment weights</span></a>
+      <a href="{{ url_for('records_grades_list') }}" class="{{ 'on' if path.startswith('/admin/records/grades') }}">{{ ic('star') }}<span>Grade scale</span></a>
+      <a href="{{ url_for('settings_group', group='records') }}" class="{{ 'on' if path == '/admin/settings/records' }}">{{ ic('gear') }}<span>Assessment and reports</span></a>
       {% endif %}
-    {% endcall %}
     {% endif %}
     {% if can('comm') %}
     {% set comm_unread, comm_missed = comm_counts() %}
-    {% call navgroup('comm', 'Communication & Media', nav.group == 'comm', comm_unread + comm_missed) %}
-      <a href="{{ url_for('comm_messages') }}" class="{{ 'on' if path.startswith('/admin/comm/messages') }}">{{ s.comm_chat_name }}{% if comm_unread %}<span class="badge">{{ comm_unread }}</span>{% endif %}</a>
-      <a href="{{ url_for('comm_calls') }}" class="{{ 'on' if path.startswith('/admin/comm/calls') or path.startswith('/admin/comm/meetings') }}">Calls &amp; meetings{% if comm_missed %}<span class="badge">{{ comm_missed }}</span>{% endif %}</a>
-      <a href="{{ url_for('comm_home') }}" class="{{ 'on' if path == '/admin/comm' }}">Overview</a>
-      <a href="{{ url_for('comm_classes') }}" class="{{ 'on' if path.startswith('/admin/comm/classes') }}">Online classes</a>
-      <a href="{{ url_for('comm_live') }}" class="{{ 'on' if path.startswith('/admin/comm/live') }}">Live events</a>
-      <a href="{{ url_for('comm_media_page') }}" class="{{ 'on' if path.startswith('/admin/comm/media') }}">Media library</a>
-      <a href="{{ url_for('comm_history') }}" class="{{ 'on' if path.startswith('/admin/comm/history') }}">Communication history</a>
-      <a href="{{ url_for('social_admin') }}" class="{{ 'on' if path == '/admin/social' }}">Social moderation</a>
-      {% if can('owner') %}<a href="{{ url_for('admin_alumni') }}" class="{{ 'on' if path.startswith('/admin/alumni') }}">Alumni</a>{% endif %}
-      {% if can('owner') %}<a href="{{ url_for('admin_family') }}" class="{{ 'on' if path.startswith('/admin/family') }}">Family accounts{% set fp = family_pending() %}{% if fp %}<span class="badge">{{ fp }}</span>{% endif %}</a>{% endif %}
-      {% if can('owner') %}<a href="{{ url_for('comm_settings') }}" class="{{ 'on' if path.startswith('/admin/comm/settings') }}">Media settings</a>{% endif %}
-    {% endcall %}
+    <p class="anav-head">Communication &amp; media{% if comm_unread + comm_missed %}<span class="badge">{{ comm_unread + comm_missed }}</span>{% endif %}</p>
+      <a href="{{ url_for('comm_home') }}" class="{{ 'on' if path == '/admin/comm' }}">{{ ic('home') }}<span>Overview</span></a>
+      <a href="{{ url_for('comm_messages') }}" class="{{ 'on' if path.startswith('/admin/comm/messages') }}">{{ ic('chat') }}<span>{{ s.comm_chat_name }}</span>{% if comm_unread %}<span class="badge">{{ comm_unread }}</span>{% endif %}</a>
+      <a href="{{ url_for('comm_calls') }}" class="{{ 'on' if path.startswith('/admin/comm/calls') or path.startswith('/admin/comm/meetings') }}">{{ ic('phone') }}<span>Calls &amp; meetings</span>{% if comm_missed %}<span class="badge">{{ comm_missed }}</span>{% endif %}</a>
+      <a href="{{ url_for('comm_classes') }}" class="{{ 'on' if path.startswith('/admin/comm/classes') }}">{{ ic('video') }}<span>Online classes</span></a>
+      <a href="{{ url_for('comm_live') }}" class="{{ 'on' if path.startswith('/admin/comm/live') }}">{{ ic('live') }}<span>Live events</span></a>
+      <a href="{{ url_for('comm_media_page') }}" class="{{ 'on' if path.startswith('/admin/comm/media') }}">{{ ic('folder') }}<span>Media library</span></a>
+      <a href="{{ url_for('comm_history') }}" class="{{ 'on' if path.startswith('/admin/comm/history') }}">{{ ic('clock') }}<span>Communication history</span></a>
+      <a href="{{ url_for('social_admin') }}" class="{{ 'on' if path == '/admin/social' }}">{{ ic('shield') }}<span>Social moderation</span></a>
+      {% if can('owner') %}<a href="{{ url_for('admin_alumni') }}" class="{{ 'on' if path.startswith('/admin/alumni') }}">{{ ic('cap') }}<span>Alumni</span></a>{% endif %}
+      {% if can('owner') %}<a href="{{ url_for('admin_family') }}" class="{{ 'on' if path.startswith('/admin/family') }}">{{ ic('users') }}<span>Family accounts</span>{% set fp = family_pending() %}{% if fp %}<span class="badge">{{ fp }}</span>{% endif %}</a>{% endif %}
+      {% if can('owner') %}<a href="{{ url_for('comm_settings') }}" class="{{ 'on' if path.startswith('/admin/comm/settings') }}">{{ ic('gear') }}<span>Media settings</span></a>{% endif %}
     {% endif %}
-    {% call navgroup('admin', 'Admin & help', nav.group == 'admin') %}
-      <a href="{{ url_for('admin_guide') }}" class="{{ 'on' if path == '/admin/guide' }}">How to use the admin</a>
+    <p class="anav-head">Admin &amp; help</p>
+      <a href="{{ url_for('admin_guide') }}" class="{{ 'on' if path == '/admin/guide' }}">{{ ic('book') }}<span>How to use the admin</span></a>
       {% if can('owner') %}
-      <p class="navsub">School administration</p>
-      <a href="{{ url_for('settings_group', group='announce') }}" class="{{ 'on' if path == '/admin/settings/announce' }}">Announcement and maintenance</a>
-      <a href="{{ url_for('admins') }}">Staff access</a>
-      <a href="{{ url_for('teacher_signups_list') }}" class="{{ 'on' if path == '/admin/teacher-signups' }}">Teacher sign-ups</a>
-      <a href="{{ url_for('activity') }}">Activity log</a>
-      <a href="{{ url_for('operations_page') }}">Backups and delivery</a>
-      <a href="{{ url_for('admin_server_keys') }}" class="{{ 'on' if path == '/admin/server-keys' }}">Server keys (PIN)</a>
-      <a href="{{ url_for('backup') }}">Download backup</a>
+      <p class="anav-sub">School administration</p>
+      <a href="{{ url_for('settings_group', group='announce') }}" class="{{ 'on' if path == '/admin/settings/announce' }}">{{ ic('mega') }}<span>Announcement and maintenance</span></a>
+      <a href="{{ url_for('admins') }}" class="{{ 'on' if path == '/admin/admins' }}">{{ ic('users') }}<span>Staff access</span></a>
+      <a href="{{ url_for('teacher_signups_list') }}" class="{{ 'on' if path == '/admin/teacher-signups' }}">{{ ic('user') }}<span>Teacher sign-ups</span></a>
+      <a href="{{ url_for('activity') }}" class="{{ 'on' if path == '/admin/activity' }}">{{ ic('clock') }}<span>Activity log</span></a>
+      <a href="{{ url_for('operations_page') }}" class="{{ 'on' if path == '/admin/operations' }}">{{ ic('db') }}<span>Backups and delivery</span></a>
+      <a href="{{ url_for('admin_server_keys') }}" class="{{ 'on' if path == '/admin/server-keys' }}">{{ ic('key') }}<span>Server keys (PIN)</span></a>
+      <a href="{{ url_for('backup') }}">{{ ic('download') }}<span>Download backup</span></a>
       {% endif %}
-      <p class="navsub">My account</p>
-      <a href="{{ url_for('admin_security') }}" class="{{ 'on' if path == '/admin/security' }}">My security</a>
-      <a href="{{ url_for('staff_alerts') }}" class="{{ 'on' if path == '/admin/alerts' }}">Notifications</a>
-      <a href="{{ url_for('admin_privacy') }}" class="{{ 'on' if path == '/admin/privacy' }}">Privacy</a>
-      <a href="{{ url_for('admin_password') }}" class="{{ 'on' if path == '/admin/password' }}">My password</a>
-      <a href="{{ url_for('home') }}">← School website</a>
-      <form method="post" action="{{ url_for('admin_logout') }}">{{ csrf_field() }}<button class="navbtn">Log out</button></form>
-    {% endcall %}
+      <p class="anav-sub">My account</p>
+      <a href="{{ url_for('admin_security') }}" class="{{ 'on' if path == '/admin/security' }}">{{ ic('shield') }}<span>My security</span></a>
+      <a href="{{ url_for('staff_alerts') }}" class="{{ 'on' if path == '/admin/alerts' }}">{{ ic('bell') }}<span>Notifications</span></a>
+      <a href="{{ url_for('admin_privacy') }}" class="{{ 'on' if path == '/admin/privacy' }}">{{ ic('lock') }}<span>Privacy</span></a>
+      <a href="{{ url_for('admin_password') }}" class="{{ 'on' if path == '/admin/password' }}">{{ ic('key') }}<span>My password</span></a>
+      <a href="{{ url_for('home') }}">{{ ic('globe') }}<span>← School website</span></a>
+      <form method="post" action="{{ url_for('admin_logout') }}">{{ csrf_field() }}<button class="navbtn anav-logout">{{ ic('logout') }}<span>Log out</span></button></form>
   </nav>
 </aside>
 <section class="adminmain">

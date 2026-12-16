@@ -1230,3 +1230,20 @@ form.chatpick:hover{background:var(--primary-soft);border-radius:8px}
 .fbreactionrow .fb-report{background:none;border:0;color:var(--muted);font-size:.78rem;font-weight:600;cursor:pointer;text-decoration:underline}
 @media(max-width:1180px){.hublayout{grid-template-columns:260px minmax(0,620px)}.hubright{display:none}}
 @media(max-width:900px){.hublayout{grid-template-columns:minmax(0,1fr)}.fbrail{position:static}.fbside{display:flex;overflow-x:auto;padding-bottom:6px}.fbside a{flex:0 0 auto}.studsearch{display:none}.fbtabs span{display:none}}
+
+/* Admin sidebar: flat, simply grouped, round colourful icons, clear active
+   state — no dropdown arrows or folds. */
+.anav-head{margin:20px 10px 6px;font-size:.72rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);display:flex;align-items:center;gap:8px}
+.anav-head .badge{margin-left:auto}
+.anav-sub{margin:14px 10px 4px;font-size:.8rem;font-weight:700;color:var(--primary)}
+.side nav.anav a{display:flex;align-items:center;gap:11px;padding:7px 10px;border-radius:999px;margin:2px 0;color:var(--ink);text-decoration:none;font-weight:600}
+.side nav.anav a:hover{background:var(--primary-soft)}
+.side nav.anav a.on{background:linear-gradient(90deg,var(--accent-soft),var(--primary-soft));color:var(--primary-deep);box-shadow:inset 4px 0 0 var(--accent)}
+.side nav.anav a .badge{margin-left:auto}
+.anav-ic{width:32px;height:32px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:var(--primary-soft);color:var(--primary)}
+.anav-ic.pink{background:var(--accent-soft);color:var(--accent)}
+.anav-ic svg{width:18px;height:18px}
+.side nav.anav a.on .anav-ic{background:var(--accent);color:#fff}
+.side nav.anav a.on .anav-ic.blue{background:var(--primary);color:#fff}
+.anav-logout{display:flex;align-items:center;gap:11px;width:100%;padding:7px 10px;border:0;background:none;border-radius:999px;color:var(--ink);font:600 1rem var(--font);cursor:pointer;text-align:left}
+.anav-logout:hover{background:var(--accent-soft);color:var(--accent)}
